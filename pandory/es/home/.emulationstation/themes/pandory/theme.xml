@@ -1,0 +1,5 @@
+<theme>
+	<formatVersion>3</formatVersion>
+	<!-- every system uses the same look: also systems whose folder name (theme= in systems.txt) is not here -->
+	<include>./default/theme.xml</include>
+</theme>

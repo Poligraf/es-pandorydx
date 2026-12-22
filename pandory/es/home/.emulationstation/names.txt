@@ -1,0 +1,1145 @@
+0000	Contra
+0001	Super Contra
+0002	Shadow of the Ninja
+0003	Turtles Tournament Fighters
+0004	Battle City
+0005	Nintendo World Cup
+0006	Hot blood basketball
+0007	Mbounce winning fighter
+0008	Hudson's Adventure Island
+0009	Mitsume Ga Tooru
+0010	Double Dragon 2
+0011	Double Dragon 3
+0012	Chip 'n Dale Rescue Rangers
+0013	Jackal
+0014	contra force 6
+0015	Super Mario
+0016	Mighty Final Fight
+0017	Crash 'n the Boys - Street Challenge
+0018	Teenage Mutant Ninja Turtles 3
+0019	Captain America
+0020	Cat Ninden Teyandee
+0021	Nekketsu Koushin Kyoku
+0022	S.C.A.T. - S C A T
+0023	Aladdin
+0024	F-15 City war
+0025	Bonk's Adventure
+0026	Section-Z
+0027	Abadox
+0028	Addams Family, The
+0029	Addams Family, The - P S H
+0030	Alpha Mission
+0031	Aladdin3
+0032	Dirty Harry
+0033	Battle of Olympus, The
+0034	Buzz and Waldog
+0035	Nightmare on Elm Street, A
+0036	Bugs Bunny Crazy Castle, The
+0037	Bugs Bunny Birthday Bash
+0038	Championship Bowling
+0039	Samurai Zombie Nation
+0040	Crackout
+0041	Fist of the North Star
+0042	Fox.s.Peter.Pan.and.The.Pirates
+0043	Batman - The Video Game
+0044	Batman - Return of the Joker
+0045	Batman Returns
+0046	Stinger
+0047	Demon Sword - Release the Power
+0048	Mission Impossible
+0049	Blues Brothers, The
+0050	Rainbow Islands-Bubble Bobble 2
+0051	Blaster Master
+0052	Hyper Olympic
+0053	Panic Restaurant
+0054	Super Spy Hunter
+0055	SUPER MARIO BROS. 3
+0056	WCW World Championship Wrestling
+0057	Super Pitfall
+0058	Kung-Fu Heroes
+0059	Superman
+0060	Werewolf - The Last Warrior
+0061	Mach Rider
+0062	Jackie Chan
+0063	Castelian
+0064	Punisher, The
+0065	Pac-Man
+0066	Rally Bike
+0067	Mad Max
+0068	Strider
+0069	Legendary Wings
+0070	Darkwing Duck
+0071	Big Nose the Caveman
+0072	Iron Tank - Invasion of Normandy
+0073	Power Blade
+0074	Power Blade 2
+0075	Master Chu & The Drunkard Hu
+0076	Journey to the Center of the Earth!
+0077	Kabuki - Quantum Fighter
+0078	Clash at Demonhead
+0079	Galactic Crusader
+0080	Trojan
+0081	Tetris 2
+0082	Castlevania
+0083	Castlevania II
+0084	Castlevania III
+0085	Adventures of Bayou Billy, The
+0086	Adventures of Dr. Franken, The
+0087	Wayne's World
+0088	Low G Man - The Low Gravity Man
+0089	Flying Dragon - The Secret Scroll
+0090	Felix the Cat
+0091	Astyanax
+0092	Hudson's Adventure Island II
+0093	Hudson's Adventure Island III
+0094	Starship Hector
+0095	Menace Beach
+0096	Tale Spin
+0097	Rad Racket - Deluxe Tennis II
+0098	Bomberman
+0099	Bomberman II
+0100	Hook
+0101	Wario's Woods
+0102	Amagon
+0103	Vice - Project Doom
+0104	RoboCop 2
+0105	RoboCop 3
+0106	Tecmo World Wrestling
+0107	RoadBlasters
+0108	Gun Nac
+0109	Ring King
+0110	Guardian Legend, The
+0111	Spy Hunter
+0112	Sword Master
+0113	Street Fighter 2010
+0114	Mega Man 4
+0115	Air Fortress
+0116	Monster in My Pocket
+0117	Thunderbirds
+0118	Silk Worm
+0119	Hunt for Red October, The
+0120	Rollergames
+0121	Yo! Noid
+0122	Dragon Fighter
+0123	Mega Man
+0124	Mega Man 2
+0125	Mega Man 3
+0126	Mega Man 5
+0127	Mega Man 6
+0128	Isolated Warrior
+0129	Mario is Missing!
+0130	Circus Caper
+0131	Mario's Time Machine!
+0132	Tom & Jerry and Tuffy
+0133	Race America
+0134	Super Spike V'Ball
+0135	Asterix
+0136	Image Fight
+0137	Mickey Mouse - Dream Balloon
+0138	Totally Rad
+0139	Conquest of the Crystal Palace
+0140	Rockin' Kats
+0141	Bubble Bobble Part 2
+0142	Balloon Fight
+0143	Sqoon
+0144	All-Pro Basketball
+0145	River City Ransom
+0146	Squashed
+0147	Teenage Mutant Ninja Turtles
+0148	Ninja Gaiden
+0149	Ninja Gaiden II
+0150	Ninja Gaiden III
+0151	Ninja Crusaders
+0152	Kings of the Beach
+0153	Sky Shark
+0154	Indiana Jones Chronicles, The
+0155	James Bond Jr
+0156	Alfred Chicken
+0157	Secret Ties
+0158	Spiritual Warfare
+0159	Terra Cresta
+0160	Little Samson
+0161	Friday the 13th
+0162	Time Lord
+0163	Time Diver Eon Man
+0164	Snake's Revenge
+0165	Snoopy's Silly Sports Spectacular!
+0166	World Games
+0167	Double Dragon
+0168	Target Renegade
+0169	Tag Team Wrestling
+0170	Twin Eagle - Revenge Joe's Brother
+0171	Double Strike - Aerial Attack Force
+0172	Crystal Mines
+0174	Chip 'n Dale Rescue Rangers 2
+0175	Fire 'n Ice
+0176	T&C - Wood & Water Rage
+0177	T&C 2 - Thrillas Surfari
+0178	Solar Jetman
+0179	Ultimate Basketball
+0180	Punch-Out!!
+0181	Titan Warriors
+0182	Adventures of Tom Sawyer
+0183	Duck Tales
+0184	Duck Tales 2
+0185	Lode Runner
+0186	Shatterhand
+0187	Tecmo NBA Basketball
+0188	G.I. Joe
+0189	G.I. Joe - The Atlantis Factor
+0190	Kick Master
+0191	Kid Kool
+0192	Raid 2020
+0193	Tiny Toon Adventures
+0194	Tiny Toon Adventures 2
+0195	Boulder Dash
+0196	Digger T. Rock
+0197	Bucky O'Hare
+0198	Wacky Races
+0199	King of Kings, The
+0200	Power Punch II
+0201	Wally Bear and the No Gang
+0202	Venice Beach Volleyball
+0203	Widget
+0204	Metal Fighter
+0205	Rygar
+0206	Al Unser Jr. Turbo Racing
+0207	Xexyz
+0208	Wizards & Warriors
+0209	Wizards & Warriors II
+0210	Wizards & Warriors 3
+0211	Burai Fighter
+0212	Cowboy Kid
+0213	Whomp'Em
+0214	Snake Rattle n Roll
+0215	Kid Klown in Night Mayor World
+0216	Donkey Kong Jr. Math
+0217	Pac-Man-set1
+0218	Ms. Pac-Man
+0219	Little Mermaid, The
+0220	Gremlins 2 - The New Batch
+0221	Krion Conquest, The
+0222	Adventures of Dino Riki, The
+0223	Star Wars
+0224	Journey to Silius
+0225	Star Force
+0226	Star Soldier
+0227	Captain Planet
+0228	Kirby's Adventure
+0229	Snow Brothers
+0230	Mermaids of Atlantis
+0231	Mission Cobra
+0232	Cobra Command
+0233	R.C. Pro-Am
+0234	R.C. Pro-Am II
+0235	Yoshi's Cookie
+0236	Yoshi
+0237	Alien 3
+0238	Zanac
+0239	Galaxy 5000
+0240	Zen - Intergalactic Ninja
+0241	Metroid
+0242	Lunar Pool
+0243	Silver Surfer
+0244	Ghoul School
+0245	Maxi 15
+0246	Adventures of Captain Comic, The
+0247	The Trolls in Crazyland
+0248	Star Voyager
+0249	BreakThru
+0250	Quattro Sports
+0251	Double Dribble
+0252	Robo Warrior
+0253	Cybernoid - The Fighting Machine
+0254	Battletoads
+0255	Battletoads - Double Dragon
+0256	Joe & Mac
+0257	Commando
+0258	Puss n Boots
+0259	Slalom
+0260	Swamp Thing
+0261	Wrath of the Black Manta
+0262	Spider-Man - Return of Sinister Six
+0263	Rollerblade Racer
+0264	Lethal Weapon
+0265	Palamedes
+0266	Hudson Hawk
+0267	Predator
+0268	Ultimate League Soccer
+0269	Adventures of Rad Gravity, The
+0270	Metal Storm
+0271	Heavy Barrel
+0272	Jurassic Park
+0273	Goal!
+0274	Goal! Two
+0275	Magmax
+0276	Last Action Hero
+0277	Street Fighter VI 12 Peoples
+0278	Master Fighter II
+0279	Street Fighter III-18
+0280	Contra-Unlimited Life
+0281	Mortal Kombat Trilogy
+0282	The Dream Master
+0283	Hudson's Adventure Island IV
+0284	Wai Wai World 2
+0285	Cross Fire
+0286	Crisis Force
+0287	Tom & Jerry 3
+0288	Summer Carnival '92 - Recca
+0289	King of Fighters 96, The
+0290	Pocket Monster
+0291	Power Rangers III
+0292	Kero Kero Keroppi no Daibouken 2
+0293	Kaiketsu Yanchamaru 3
+0294	Tekken 2
+0295	EarthWorm Jim 3
+0296	Kamen no Ninja - Akakage
+0297	Kyouryuu Sentai Juuranger
+0298	Star Wars - The Empire Strikes Back
+0299	Parasol Stars-Bubble Bobble 3
+0300	Hello Kitty World
+0301	Mitsume Ga Tooru-Unlimited Life
+0302	Shadow of the Ninja Plus
+0303	Jackie Chan Plus
+0304	Spartan X 2
+0305	Sonic 3D Blast 6
+0306	Somari
+0307	Keroppi&Keroleen's Splash Bomb!
+0308	Jurassic Boy 2
+0309	Hello Kitty no Ohanabatake
+0310	Ninja Gaiden III -Infinite energy
+0311	Super Contra-Unlimited Life
+0312	Street Fighter 2010 - Infinite life
+0313	S.C.A.T. - S C A T-Invincible
+0314	Gun Nac-Invincible
+0315	Cat Ninden Teyandee-Infinite energy
+0316	Super Mario-Invincible
+0317	Legend of Zelda, The (E)
+0318	Legend of Zelda, The (U)
+0319	Zelda II - The Adventure of Link (E)
+0320	Zelda II - The Adventure of Link (U)
+0321	3-D Battles of World Runner, The
+0323	8 Eye's
+0324	10-Yard Fight
+0325	1942-Invincible
+0326	AD&D Dragon Strike
+0327	Archon
+0328	Arkista's Ring
+0329	Legends of the Diamond
+0330	Bandai Golf
+0331	Base Wars - Cyber Stadium Series
+0333	Bible Buffet
+0334	B-Wings
+0335	B-Wings-Plus
+0336	Chack 'n Pop
+0337	Chiisana Obake
+0338	Clu Clu Land
+0339	Digger-The Legend of the Lost City
+0340	Exodus
+0341	F-1 Race
+0342	F1 Circus
+0343	Bonk's Adventure-Invincible
+0344	GLK Dance
+0345	Goal!!
+0346	Adventure Island 3 - The Lost Isles
+0347	Toki
+0348	J League Fighting Soccer
+0349	Kickle Cubicle
+0350	King Neptune's Adventure
+0351	Klash Ball
+0352	Klax
+0353	Zombie Hunter
+0354	Zippy Race
+0355	Zen Intergalactic Ninja
+0356	Youkai Douchuuki
+0357	Yie Ar Kung-Fu
+0358	WWF WrestleMania Challenge
+0359	WWF - Steel Cage Challenge
+0360	WWF WrestleMania
+0361	WWF King of the Ring
+0362	Wu Shi Hun
+0363	Wrecking Crew
+0364	World Boxing
+0365	Wonder Rabbit
+0366	Wolverine
+0367	Wit's
+0368	Wing of Madoola, The
+0369	Warpman
+0370	War in the Gulf
+0371	Wagyan Land 3
+0372	Wagyan Land 2
+0373	Wagyan Land
+0374	Volguard II
+0375	Vindicators
+0376	Vigilant
+0377	Vice - Project Doom ; Gun-Dec
+0378	The Adventures of Valkyrie
+0379	Valis - The Fantastic Soldier
+0380	Urusei Yatsura
+0381	Urban Champion
+0382	Uncanny X-Men, The
+0383	Ultimate Stuntman
+0384	Ufouria ; Hebereke
+0385	Uchuu Keibitai SDF
+0386	TwinBee 3 - Poko Poko Dai Maou
+0387	TwinBee
+0388	Twin Eagle
+0389	Twin Cobra
+0390	Treasure Master
+0391	Transformers - Comvoy no Nazo
+0392	Track & Field 2
+0393	Toxic Crusaders
+0394	Toukon Club
+0395	Totally Rad ; Magic John
+0396	Total Recall
+0397	Four Players' Tennis
+0398	Toobin'
+0399	Tokoro San Mamoru mo Semeru mo
+0400	Boat Race
+0401	Titan: Escape the Tower
+0402	Time Zone
+0403	Time Diver Eon Man
+0404	Tiger-Heli
+0405	Thundercade
+0406	Blob Muncher
+0407	Thexder
+0408	Tetsuwan Atom
+0409	Tetris 2 + Bombliss
+0410	Terminator, The
+0411	Terminator 2 - Judgment Day
+0412	Blob Buster
+0413	Tecmo World Cup Soccer
+0414	Princesstual Orgy
+0415	TaleSpin
+0416	Takahashi Meijin no Bugutte Honey
+0417	Taito Chase H.Q
+0418	T&C Surf Design
+0419	T&C 2 - Thrilla's Surfari
+0420	Super Turrican
+0421	Super Star Force
+0422	Super Shinobi, The
+0423	Super Robin Hood
+0424	Super Pitfall II
+0425	Super Hero
+0426	Super Dyna'mix Badminton
+0427	Super Contra X
+0428	Super Contra 7
+0429	Super Cars
+0430	Sunman
+0431	Sukeban Deka 3
+0432	Stunt Kids
+0433	Battle City-200 enemies
+0434	Starship Hector ; Hector 87
+0435	Spot
+0436	Splatter House
+0437	Spelunker 2 - Yuusha heno Chousen
+0438	Spelunker
+0439	Son Son
+0440	Solomon's Key 2
+0441	1942 - Speed Edition
+0442	Soccer League - Winner's Cup
+0443	Simpsons, The - Bartman Meets
+0444	Simpsons, The - Bart Vs. the World
+0445	Simpsons, The - Bart Vs. the Space
+0446	Silkworm
+0447	Silent Assault
+0448	Shufflepuck Cafe
+0449	Shockwave
+0450	Seikima II - Akuma no Gyakushuu
+0451	Secret Scout
+0452	SD Hero Soukessen
+0453	Sanrio Cup - Pon Pon Volley
+0454	Sanrio Carnival 2
+0455	Sakigake!! Otoko Juku
+0456	Saiyuuki World
+0457	Knights of the Zodiac
+0458	Rolling Thunder
+0459	Mega Francesca
+0460	Metroid Genocide
+0461	Rod Land
+0462	New York Nyankies
+0463	Rocketeer, The
+0464	Robodemons
+0465	Krusty's Fun House
+0466	Labyrinth
+0467	Lawn_Mower
+0468	Linus Spacehead's Cosmic Crusade
+0469	Marble Madness
+0470	M.C. Mario
+0471	Nakajima Satoru - F-1 Hero
+0472	Miracle Ropit's Adventure in 2100
+0473	Monster Party
+0474	Moon Ranger
+0475	Mr Gimmick
+0476	Robocco Wars
+0477	Maorio 3
+0478	Ren & Stimpy Show, The
+0479	Raid on Bungeling Bay
+0480	Rad Racer ; Highway Star
+0481	Rad Racer 2
+0482	Rackets & Rivals
+0483	Racket Attack ; Moero!! Pro Tennis
+0484	Quarth
+0485	Pro Wrestling
+0486	Pro Sport Hockey
+0487	Maorio
+0488	Power Soccer
+0489	Power Rangers IV
+0490	Power Blazer
+0491	Porter
+0492	Pooyan
+0493	Poke Block
+0494	Pocket Zaurus - Juu Ouken no Nazo
+0495	Maorio 2
+0496	Platoon
+0497	Plasma Ball
+0498	Plants Vs Zomb
+0499	Pizza Pop!
+0500	Pinball Quest
+0501	Pinball
+0502	Pin Bot
+0503	Phantom Fighter ; Reigen Doushi
+0504	Pesterminator
+0505	Perfect Bowling
+0506	Penguin Kun Wars
+0507	Penguin & Seal, The
+0508	Parodius; Parodius da!
+0509	Parasol Henbee
+0510	Parallel World
+0511	Panda World
+0512	Panda Prince, The
+0513	Palamedes 2 - Star Twinkles
+0514	Pac-Mania
+0515	Pac-Land
+0516	Paaman Part 2
+0517	Paaman - Enban wo Torikaese!!
+0518	P.O.W. Prisoners of War
+0519	Over Horizon
+0520	Operation Wolf
+0521	Operation Secret Storm
+0522	Noah's Ark
+0523	Ninja Kun - Ashura no Shou
+0524	Ninja Kun
+0525	Ninja Jajamaru Kun
+0526	Ninja Jajamaru - Ginga Daisakusen
+0527	Ninja Hattori Kun
+0528	8 Eyes - Playing as Simon Belmont
+0529	Nigel Mansell's World Championship
+0530	New Ghostbusters II
+0531	Mario Open Golf
+0532	Mystery Quest
+0533	Musashi no Ken
+0534	Motocross Champion
+0535	Mortal Kombat V Pro
+0536	Mortal Kombat 4
+0537	Moon Crystal
+0538	Moero!! Juudou Warriors
+0539	Moai Kun
+0540	Mission Cobra ; Sidewinder
+0541	Milon's Secret Castle
+0542	Millipede
+0543	MiG 29 - Soviet Fighter
+0544	Mickey's Safari in Letterland
+0545	Mickey's Adventures in Numberland
+0546	Mickey Mousecapade
+0547	Batman Color Fix
+0548	Metro-Cross
+0549	Metro Mania
+0550	Metal Flame Psybuster
+0551	Mechanized Attack
+0552	Mappy-Land
+0553	Mappy Kids
+0554	Magic Jewelry 2
+0555	Magic Dragon
+0556	Mafat Conspiracy - Golgo 13
+0557	Lupin Sansei
+0558	Lion King III The-Simon and Pumba
+0559	Lion King 5 The - Timon & Pumbaa
+0560	Legend of Prince Valiant, The
+0561	Layla
+0562	Last Starfighter, The
+0563	Last Ninja, The
+0564	Laser Invasion ; Gun Sight
+0565	Kunio Kun Nekketsu Soccer League
+0566	Knight Rider
+0567	New Zealand Story
+0568	Kiteretsu Dai Hyakka
+0569	Kira Kira Star Night DX
+0570	King's Knight
+0571	King Kong 2 - Ikari Megaton Punch
+0572	Kid Niki - Radical Ninja
+0573	Kid Icarus
+0574	Kart Fighter
+0575	Karate Kid, The
+0576	Toukaidou 53 Tsugi
+0577	Kamen no Ninja - Hanamaru
+0578	Kaiketsu Yanchamaru 2
+0579	Juuouki
+0580	Jumpin' Kid
+0581	Joy Mech Fight
+0582	JJ - Tobidase Daisakusen Part 2
+0583	Jim Henson's Muppet Adventure
+0584	Jetsons, The - Cogswell's Caper!
+0585	Jaws
+0586	Jajamaru no Daibouken
+0587	Max Warrior - Wakusei Kaigenrei
+0588	Ironsword - Wizards & Warriors II
+0589	Insector X
+0590	Indivisible
+0591	Incredible Crash Dummies, The
+0592	Ikki
+0593	Ike Ike! Nekketsu Hockey Bu
+0594	Ikari Warriors II - Victory Road
+0595	Ikari III - The Rescue
+0596	Batman - Assassin's Creed
+0597	Huge Insect
+0598	Home Alone 2 - Lost in New York
+0599	Holy Diver
+0600	Hokuto no Ken
+0601	Hit the Ice
+0602	Hi no Tori - Houou Hen
+0603	Hell Fighter
+0604	Harry Wrestle
+0605	Harri's Legend
+0606	Hana no Star Kaidou
+0607	Hammerin' Harry
+0608	Gyruss
+0609	Gun.Smoke
+0610	Guerrilla War
+0611	Air Umbrella
+0612	Great Battle Cyber
+0613	Gradius II
+0614	Gorby no Pipeline Daisakusen
+0615	Go! Dizzy Go!
+0616	Ghosts 'N Goblins
+0617	Ghostbusters II
+0618	Getsufuu Maden
+0619	Gekitotsu Yonku Battle
+0620	Geimos
+0621	Ninja Kid
+0622	Galg
+0623	Gaiapolis
+0624	G.I. Joe:Atlantis Factor
+0625	Bass
+0626	Front Line
+0627	Frankenstein - The Monster Returns
+0628	Forehead Block Guy
+0629	Flying Hero
+0630	Fish Story
+0631	Fire Hawk
+0632	Fire Dragon
+0633	Final Lap
+0634	Final Fight 3
+0635	Final Combat
+0636	Fighting Hero III
+0637	Fighter F-8000
+0638	Fester's Quest
+0639	Ferrari - Grand Prix Challenge
+0640	Felix the Cat by Dragon Co
+0641	Thunder & Lightning
+0642	Exerion - Cult Version
+0643	Exed Exes
+0644	Esper Bouken Tai
+0645	Eliminator Boat Duel
+0646	Elevator Action
+0647	Dynowarz
+0648	Dynamite Bowl
+0649	Drop Zone
+0650	Dreamworld Pogie
+0651	Dream Fighter
+0652	Dragon Spirit - The New Legend
+0653	MacBee's Adventure Island-high
+0654	Downtown Special
+0655	Doraemon
+0656	Donkey Kong Jr.
+0657	Donald Land
+0658	Don Doko Don 2
+0659	Don Doko Don
+0660	Digger - The Legend of the Lost City
+0661	Difference
+0662	Die Hard
+0663	Devil World
+0664	Deformable
+0665	Defenders of Dynatron City
+0666	Deadly Towers
+0667	Darkman
+0668	Danny Sullivan's Indy Heat
+0669	Daiva - Imperial of Nirsartia
+0670	Daiku no Gen San 2
+0671	Cosmo Police Galivan
+0672	Cosmic Epsilon
+0673	Cool World
+0674	Kid Icarus in NES Land Journey
+0675	Legend Of The Blob Bros. 2
+0676	Code Name - Viper
+0677	Cocoron
+0678	Cobra Triangle
+0679	Kirby's Adventure 2
+0680	Hellfire
+0681	City Adventure Touch
+0682	Chubby Cherub
+0683	Choujin Sentai - Jetman
+0684	Choujikuu Yousai
+0685	Let's Kill Iggy!
+0686	Chester Field
+0687	Challenger
+0688	Challenge of the Dragon
+0689	Challenge of the Dragon - Dreams
+0690	Caveman Games
+0691	Castle of Dragon
+0692	Castle of Deceit
+0693	Captain Skyhawk
+0694	Captain Silver
+0695	Magical Rockman
+0696	Captain Ed
+0697	California Raisins
+0698	Bump'n'Jump
+0699	Bram Stoker's Dracula
+0700	Boogerman
+0701	Booby Kids
+0702	Bomberman 2002
+0703	Block Force
+0704	Blade Buster
+0705	Bionic Commando
+0706	Bio Miracle Bokutte Upa
+0707	Bio Force Ape
+0708	Binary Land
+0709	Bigfoot
+0710	Big Nose the Caveman 2
+0711	Bee 52
+0712	Beauty and the Beast
+0713	Battle Kid - Fortress of Peril
+0714	Banana Prince
+0715	Baltron
+0716	Balloon Monster
+0717	Bad Dudes
+0718	Back to the Future II & III
+0719	Attack of the Killer Tomatoes
+0720	Attack Animal Gakuen
+0721	Atlantis no Nazo
+0722	Athena
+0723	Armadillo
+0724	Argus
+0725	Antarctic Adventure
+0726	American Gladiators
+0727	Totsuzen! Machoman
+0728	Alien Syndrome
+0729	Aladdin 2
+0730	Akumajou Special
+0731	Airwolf
+0732	Behind Enemy Lines
+0733	Adventures of Captain Comic
+0734	Adventures in the Magic Kingdom
+0735	Zelda Challenge - Outlands
+0736	Yuletide Bros
+0737	Yoshi Island
+0738	Yamame
+0739	Super Mario Bros Version x
+0740	Xtra Promo Super Mario Bros
+0741	Xian Dou Luo 2017
+0742	Xian Dou Luo
+0743	X Plan
+0744	Wrecking Crew - 2K4
+0745	Wonder Boy
+0746	Wilford Brimley Battle
+0747	When Mario Attacks!
+0748	Wendy 2 - Lost Krion
+0749	MegaMan 3-Bullet enhanced
+0750	MegaMan 2-Bullet enhanced
+0751	Warsaw City-Difficult Edition
+0752	Wario's Woods
+0753	Wario's Woods Enhancer
+0754	Wario Bwast!
+0755	War in Hell
+0756	Vine Man
+0757	Van-1
+0758	Bionic Commando '99
+0759	Double Dragon Plus 2018
+0760	Contra : Terror of the Blue Falcon
+0761	Mighty Final Fight plus
+0762	Contra : Revenge of the Red Falcon
+0763	Double Dragon 2-Perfect shadow
+0764	Shadow of the Ninja-Abnormal
+0765	Turtles Tournament Fighters-Plus
+0766	Double Dragon 2 Super
+0768	Shadow of the Ninja-Unlimited skills
+0769	Super.Mario6
+0770	Skull & Crossbones
+0771	Sky Kid
+0772	Kirby's Adventure-Invincible
+0773	Mitsume Ga Tooru-Bullet plus
+0774	Crisis Force-Invincible
+0775	Double Dragon 2 - Boss version
+0776	Power Blade 2 - Infinite life
+0777	Bad Dudes - Invincible
+0778	Operation Wolf-Infinite bomb
+0779	Astyanax-Invincible
+0780	Battle Tank
+0781	Parodius; Parodius da!-Infinite life
+0782	KickMaster-Invincible version
+0783	Gun.Smoke-Invincible version
+0784	T M N T - Invincible
+0785	Felix the Cat- Infinite life
+0786	Banana Prince-Invincible
+0787	Darkman-Invincible
+0788	Tiger-Heli-Invincible
+0789	Mission Impossible-Invincible
+0790	Shatterhand-Variant Invincible
+0791	Bomberman-Full Weapon Invincible
+0792	Bucky O'Hare-Plus
+0793	Legend of Zelda -Props enhanced
+0794	Crisis Force-Plus
+0795	Darkwing Duck-Invincible
+0796	The Dream Master-Invincible
+0797	Mr Gimmick-Invincible
+0798	Punisher, The-Invincible
+0799	1943-Invincible
+0800	1944-Invincible
+0801	B-Wings-Invincible
+0802	Clu Clu Land-Infinite life
+0803	G.I. Joe - Invincible
+0804	Power Blazer-Invincible
+0805	Sky Shark-Infinite bomb
+0806	Toki-Invincible
+0807	Aladdin-Invincible
+0808	Samurai Zombie Nation-Invincible
+0809	Batman - Unlimited Life
+0810	Batman Returns- Unlimited Life
+0811	Batman - Return of Joker-Invincible
+0812	TwinBee-Infinite life
+0813	Super Spy Hunter-Invincible
+0814	SD Hero Soukessen-Invincible
+0815	Choujikuu Yousai-Invincible
+0816	Spartan X-Infinite life
+0817	Pac-Man-Infinite life
+0818	Jackal-Invincible
+0819	Shadow of the Ninja-Invincible
+0820	Balloon Fight-Invincible
+0821	Arkanoid-Infinite life
+0822	Iron Tank-Invincible
+0823	Captain Planet - Invincible
+0824	Kabuki - Quantum Fighter-Invincible
+0825	Trojan-Invincible
+0826	Doraemon-Invincible
+0827	Castlevania II - Invincible
+0828	Castlevania III - Invincible
+0829	Castlevania-Revision
+0830	Castlevania-Invincible
+0831	Castlevania II - Revision
+0832	Akumajou Special - Invincible
+0833	Adventures of Bayou Billy,-plus
+0834	Don Doko Don-Infinite life
+0835	Guerrilla War-Infinite life
+0836	Guerrilla War-Invincible
+0837	Splatter House-Invincible
+0838	TaleSpin-Invincible
+0839	TaleSpin-Revision
+0840	Side Pocket-Infinite bar version
+0841	Gun.Smoke-Infinite life
+0842	Gun Dec-Invincible
+0843	Hi no Tori - Houou Hen-Invincible
+0844	Robocco Wars-Invincible
+0845	Robocco Wars-Infinite life
+0846	RoboCop 3-Invincible
+0847	T M N T - Plus
+0848	Parodius da!-plus
+0849	Gun Nac-Infinite life bomb
+0850	Guardian Legend, The-Invincible
+0851	Kamen no Ninja Hanamaru-Plus
+0852	Sword Master-Invincible
+0853	Street Fighter 2010 - Invincible
+0854	King Kong2-Infinite life props
+0855	Toxic Crusaders-Invincible
+0856	Twin Cobra-Infinite life bomb
+0857	Twin Cobra-Invincible infinite bomb
+0858	Wai Wai World 2 -Invincible
+0859	Wai Wai World -Invincible
+0860	Airwolf-Invincible
+0861	Kaiketsu Yanchamaru 3-Infinite life
+0862	Star Force-Infinite life
+0863	Layla-Invincible infinite props
+0864	Summer Carnival '92 - Recca-life
+0865	Dragon Spirit - Invincible
+0866	Ninja Crusaders-Invincible
+0867	Dragon Fighter-Invincible
+0868	Lupin Sansei - Invincible
+0869	Super Robin Hood-Invincible
+0870	Mega Man-Invincible
+0871	Mega Man 2-Infinite life
+0872	Mega Man 3-Infinite life
+0873	Mega Man 4-Infinite life
+0874	Mega Man 5-Infinite life
+0875	Mega Man 6-Infinite life
+0876	Mega Man 5-All weapons
+0877	Rush'n Attack-Super hard
+0878	Rush'n Attack-Infinite life
+0879	Super Mario Bros. 3-Invincible
+0880	Super Mario Bros. 3-Revision
+0881	Super Mario Bros. 2-Invincible
+0882	Donald Land-Invincible
+0883	Mappy By Namco-Infinite life
+0884	Hudson's Adventure Island II-Infinite
+0885	Hudson's Adventure Island III-Plus
+0886	Hudson's Adventure Island IV-Plus
+0887	Hudson's Adventure Island-Plus
+0888	Tom & Jerry and Tuffy-Infinite life
+0889	Image Fight-Invincible
+0890	Moai Kun-Selected version
+0891	The Flintstones
+0892	The Flintstones-Invincible
+0893	The Flintstones 2-Plus
+0894	Thundercade-Infinite life
+0895	Totally Rad-Invincible
+0896	Monster in My Pocket-Infinite life
+0897	Ghosts 'N Goblins-Invincible
+0898	Power Blade-Plus
+0899	Power Blade-Infinite life
+0900	Choujin Sentai-Jetman-Invincible
+0901	New York Nyankies-Invincible
+0902	Ikari III - The Rescue-Invincible
+0903	Ikari Warriors II - Invincible
+0904	Bubble Bobble Part 2-Invincible
+0905	Sqoon-Infinite life
+0906	Snake's Revenge-Invincible
+0907	Nekketsu Koukou Dodge Ball Bu
+0908	Hot blood basketball-Infinite jump
+0909	Crash 'n the Boys: Ice Challenge
+0910	Nekketsu Kouha Kunio-Kun
+0911	Code Name - Viper-Invincible
+0912	Ninja Gaiden-Invincible
+0913	Ninja Gaiden-Plus
+0914	Ninja Gaiden II-Invincible
+0915	Ninja Gaiden II-Plus
+0916	Ninja Gaiden III-Plus
+0917	Ninja Gaiden III-Invincible
+0918	T M N T 2- Infinite life
+0919	T M N T 3 - Revision
+0920	T M N T 3 - Plus
+0921	T M N T 3 - Infinite life
+0922	Battletoads-Infinite life
+0923	Battletoads - Double Dragon- life
+0924	Mitsume Ga Tooru-Full Weapon
+0925	Mitsume Ga Tooru-Invincible
+0926	Pooyan-Invincible
+0927	The Jungle Book-Infinite life
+0928	Salamander-Invincible
+0929	Captain America-Invincible
+0930	Indiana Jones Chronicles-Invincible
+0931	Holy Diver-Invincible
+0932	Little Samson-Invincible
+0933	Ms. Pac-Man-Plus
+0934	Super Shinobi, The-Invincible
+0935	Juuouki-Invincible
+0936	Twin Eagle - Infinite life
+0937	Double Dragon 2-Invincible
+0938	Double Dragon 3-Infinite life
+0939	Chip 'n Dale Rescue Rangers 2- life
+0940	Chip 'n Dale Rescue Rangers- life
+0941	Chip 'n Dale Rescue Rangers 3- life
+0942	Duck Tales 2-Infinite life
+0943	Duck Tales-Infinite life
+0944	Shatterhand-Infinite life
+0945	KickMaster-Plus
+0946	Panic Restaurant-Infinite life
+0947	Amagon-Infinite life
+0948	Tiny Toon Adventures-Infinite life
+0949	Tiny Toon Adventures 2-Infinite life
+0950	Cross Fire-Invincible
+0951	P.O.W. Prisoners of War-Invincible
+0952	Wagyan Land-Infinite life
+0953	Bucky O'Hare-Invincible
+0954	Wacky Races-Infinite life
+0955	Rygar-Invincible
+0956	Burai Fighter-Invincible
+0957	Little Mermaid, The-Infinite life
+0958	Krion Conquest, The-Invincible
+0959	Journey to Silius-Invincible
+0960	Star Soldier-Invincible
+0961	Snow Brothers-Plus
+0962	Snow Brothers-Invincible
+0963	Treasure Master-Infinite life
+0964	G.I. Joe:Atlantis Factor-Invincible
+0965	Abadox-Invincible
+0966	Legendary Wings-Infinite life
+0967	Zanac-Infinite life
+0968	Zen Intergalactic Ninja-Invincible
+0969	Captain Silver-Invincible
+0970	Cabal-Invincible
+0971	Gradius-Invincible
+0972	Gradius-Infinite life
+0973	Gradius II-Invincible
+0974	Gradius II-Infinite life
+0975	Excitebike-Plus
+0976	Bomberman-Infinite life
+0977	Bomberman II-Infinite life
+0978	Bomberman-Invincible
+0979	Swamp Thing-Invincible
+0980	Silkworm-Infinite life
+0981	Chuuka Taisen-Invincible
+0982	Terminator 2 -Invincible
+0983	Heavy Barrel-Infinite life
+0984	Battle City-Revision
+0985	Blaster ReMaster
+0986	Jurassic Park-Infinite bullet
+0987	Taito Chase H.Q-Infinite quicken
+0988	Youkai Kurabu
+0989	Blaster Master - AJ Edition
+0990	Willow
+0991	Who Framed Roger Rabbit
+0992	Wayne Gretzky Hockey
+0993	Utsurun Desu
+0994	Ultraman Club - Kaijuu Dai Kessen!!
+0995	Ultimate Air Combat
+0996	Trog
+0997	Triathron, The
+0998	Touch Down Fever
+0999	Top Gun - The Second Mission
+1000	Top Gun
+1001	Titanic
+1002	Tic-Tac XO
+1003	Tetris
+1004	Tetrastar - The Fighter
+1005	Tennis
+1006	Tecmo Super Bowl
+1007	Tecmo Bowl
+1008	Tecmo Baseball
+1009	Tank 1990
+1010	Taiyou no Yuusha Firebird
+1011	Tagin' Dragon
+1012	Super Sprint
+1013	Super Rugby
+1014	Super Pinball
+1015	Super Pang 2
+1016	Adventure Island 3 Danger's Edition
+1017	Super Glove Ball
+1018	Super Donkey Kong
+1019	Super Donkey Kong 2
+1020	Super Aladdin ; Aladdin
+1021	Street Fighter Zero 2
+1022	Street Fighter X Turbo 40
+1023	Street Fighter VI 16 Peoples
+1024	Street Fighter V Turbo 60
+1025	Street Fighter V Turbo
+1026	Street Fighter III
+1027	Sting
+1028	Stick Hunter - Exciting Ice Hockey
+1029	Stealth
+1030	Star Wars-Namco
+1031	Spy Vs Spy
+1032	Star Luster
+1033	Spartan X ; Kung Fu
+1034	Space Invaders
+1035	Space Hunter
+1036	Space Harrier
+1037	Solomon's Key
+1038	Sky Destroyer
+1039	Skate or Die 2
+1040	Seicross
+1041	Roundball - 2-on-2 Challenge
+1042	Rocman X
+1043	Robocop Vs The Terminator
+1044	Robocop
+1045	Rescue - The Embassy Mission
+1046	Rampage
+1047	Rabbit Village
+1048	R.B.I. Baseball
+1049	R.B.I. Baseball 2
+1050	R.B.I. Baseball 3
+1051	Quest of Ki, The
+1052	Quarter Back Scramble
+1053	Qix
+1054	Q-bert
+1055	Pyramid II
+1056	Pyramid
+1057	Puzznic
+1058	Puzslot
+1059	Puyo Puyo
+1060	Pocahontas
+1061	Po Po Team
+1062	Batman Shadows of Gotham
+1063	T M N T 2 - Difficulty version
+1064	Tigger Story
+1065	T M N T - Remake
+1066	T M N T 3 - Change Weapon
+1067	T M N T 3 - Boss Rush
+1068	T M N T 3 - Survival
+1069	Sylvia Saves Thomas
+1070	Super Wario Bros. 3
+1071	Snow Brothers - Return of the King
+1072	Snow Brothers - Happy Edition
+1073	Snow Brothers - Big Head
+1074	S.C.A.T. - Boy and Girl Edition
+1075	Rush'n Attack - Qiang Gong
+1076	Roll.Chan 2
+1077	Roll-chan 4
+1078	Roll-chan
+1079	Rockman2MIN
+1080	Robocop 3 - The Revenge
+1081	Risker
+1082	Remix of Tiny Toon Adventures
+1083	Pokemon 2000
+1084	Pac-Man Xtreme
+1085	Pac-Man III
+1086	Pac-Bomber
+1087	P.O.W. Prisoners of War-2 Player
+1088	Ms. Pac-Man G2
+1089	Mitsume ga Tooru Plus
+1090	Kyatto Ninja Teyandee - Remake
+1091	1919
+1092	2nd by Googie
+1093	Air Contra 2012
+1094	Alice de Climber
+1095	Arkanoid - Dimension of DOH!!
+1096	Back From The Source
+1097	Batman Bros. Co-Op
+1098	Battle City - Nightmare
+1101	Blue Mario Bros. 3
+1102	Boat-Race
+1103	Bomb Man
+1104	Bomber Mario
+1105	Bomberman - 2 Players
+1106	Bomberman II The Revenge
+1107	Boulder Dash - Greed Edition
+1108	Bowser's Jumping Challenge
+1109	Captain America - RPGHack
+1110	Chip & Dale - Tale Spin Levels
+1111	Chip 'n Dale Rescue Rangers
+1112	Chip 'n Dale Rescue Rangers
+1113	Chip 'n Dale Rescue Rangers 4
+1114	Chip and Dale Rescue Rangers
+1115	Contra - Bao Feng Zhou Yu
+1117	Duck Tales 2 - Two Players
+1118	Duck Tales 2 Deluxe 2013
+1120	Jackie Chan - Mario Edition
+snes9x	Snes9x (SNES menu)
+vice	VICE (Commodore 64)
+mame	MAME 2010 (game list)
+mame_test	MAME 2010 self test
+NHL94	NHL 94
+ISSD	International Superstar Soccer Deluxe
+Simpsons	The Simpsons (arcade)
+tmnt	Teenage Mutant Ninja Turtles
+tmnt_arcade	Teenage Mutant Ninja Turtles (arcade)
+outrun	Out Run
+openclaw	Captain Claw
+cgenius_launcher	Commander Keen (Commander Genius)
+ob6297	OpenBOR 6297
+ob6391	OpenBOR 6391
+mpv-launch	MPV media player
+dlair1	Dragon's Lair
+dlair2	Dragon's Lair II
+space_ace	Space Ace
+rblaster	Road Blaster
+asterix	Asterix (laserdisc)
+last_bounty	Last Bounty Hunter
+md2_type	MD2 typing (hypseus)
+moonlight	Moonlight game streaming
+moonlight_list	Moonlight: list PC apps
+moonlight_pair	Moonlight: pair with PC
+dragons_lair_classic	Dragon's Lair
+DL2e	Dragon's Lair II
+lbh	Last Bounty Hunter
+Road_Blaster	Road Blaster
+Asterix	Asterix (laserdisc)
+typing-md2	MD2 typing
+aceeuro	Space Ace

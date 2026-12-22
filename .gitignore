@@ -1,0 +1,9 @@
+# binaries are part of the release zip, not of git
+pandory/es/es
+*.ko
+*.log
+*.bin
+*.zip
+pandory/es/debug
+*.orig
+*.rej

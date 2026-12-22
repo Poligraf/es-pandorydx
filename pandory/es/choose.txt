@@ -1,0 +1,16 @@
+# Choose the emulator per system:   <name> = retroarch | standalone
+# Without a line the standalone emulator is used when it is installed (its script is in roms_pandory/scripts), else RetroArch.
+# <name> can be the system (snes, sfc, nes, megadrive, consoles, arcade), the folder (roms_sfc, roms_fc, gba, c64 ...) or the
+# emulator (snes9x, vice, mame). Only systems that have a standalone rule in emulators.txt are affected.
+#
+# snes = retroarch       # use RetroArch (snes9x2002) although snes9x is installed
+# c64 = retroarch        # RetroArch VICE core instead of the standalone VICE
+# mame2010 = standalone
+#
+# More standalone emulators: add a rule in emulators.txt, e.g.
+#   roms_md = standalone <script>.sh %ROM% || retroarch genesisplusgx picodrive
+# and then this file switches it. (Available now: snes9x, vice, mame 2010.)
+
+# Choose the RetroArch core: <system, folder or file name> core = <one of the cores in the rule>   (the file name wins)
+# arcade core = fbalpha2012
+# kof97.zip core = fbalpha2012

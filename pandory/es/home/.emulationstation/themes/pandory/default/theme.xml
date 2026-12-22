@@ -1,0 +1,112 @@
+<theme>
+	<formatVersion>3</formatVersion>
+	<feature supported="carousel">
+		<view name="system">
+			<text name="bg" extra="true">
+				<pos>0 0</pos>
+				<size>1 1</size>
+				<text></text>
+				<backgroundColor>101820FF</backgroundColor>
+				<zIndex>0</zIndex>
+			</text>
+			<carousel name="systemcarousel">
+				<type>horizontal</type>
+				<size>1 0.30</size>
+				<pos>0 0.35</pos>
+				<color>1F3040FF</color>
+				<logoSize>0.5 0.2</logoSize>
+				<logoScale>1.0</logoScale>
+				<scrollSound>./sounds/tick.wav</scrollSound>
+				<maxLogoCount>1</maxLogoCount>
+				<zIndex>40</zIndex>
+			</carousel>
+			<text name="logoText">
+				<fontPath>:/opensans_hebrew_condensed_regular.ttf</fontPath>
+				<fontSize>0.11</fontSize>
+				<color>FFFFFFFF</color>
+				<forceUppercase>true</forceUppercase>
+			</text>
+			<text name="systemInfo">
+				<pos>0 0.75</pos>
+				<size>1 0.1</size>
+				<fontPath>:/opensans_hebrew_condensed_light.ttf</fontPath>
+				<fontSize>0.06</fontSize>
+				<color>9FB4C8FF</color>
+				<alignment>center</alignment>
+				<zIndex>50</zIndex>
+			</text>
+			<helpsystem name="help">
+				<pos>0.5 0.95</pos>
+				<origin>0.5 0.5</origin>
+				<textColor>9FB4C8FF</textColor>
+				<iconColor>9FB4C8FF</iconColor>
+				<fontPath>:/opensans_hebrew_condensed_light.ttf</fontPath>
+				<fontSize>0.03</fontSize>
+			</helpsystem>
+		</view>
+	</feature>
+
+	<view name="basic, detailed, video">
+		<sound name="launch"><path>./sounds/select.wav</path></sound>
+		<sound name="back"><path>./sounds/back.wav</path></sound>
+		<text name="bg" extra="true">
+			<pos>0 0</pos>
+			<size>1 1</size>
+			<text></text>
+			<backgroundColor>101820FF</backgroundColor>
+			<zIndex>0</zIndex>
+		</text>
+		<text name="logoText">
+			<pos>0 0</pos>
+			<size>1 0.1</size>
+			<fontPath>:/opensans_hebrew_condensed_regular.ttf</fontPath>
+			<fontSize>0.07</fontSize>
+			<color>FFFFFFFF</color>
+			<alignment>center</alignment>
+			<forceUppercase>true</forceUppercase>
+			<zIndex>50</zIndex>
+		</text>
+		<textlist name="gamelist">
+			<scrollSound>./sounds/tick.wav</scrollSound>
+			<pos>0.01 0.11</pos>
+			<size>0.54 0.78</size>
+			<selectorColor>2E7DB8FF</selectorColor>
+			<selectedColor>FFFFFFFF</selectedColor>
+			<primaryColor>C8D6E5FF</primaryColor>
+			<secondaryColor>9FB4C8FF</secondaryColor>
+			<fontPath>:/opensans_hebrew_condensed_light.ttf</fontPath>
+			<fontSize>0.055</fontSize>
+			<horizontalMargin>0.01</horizontalMargin>
+			<zIndex>20</zIndex>
+		</textlist>
+		<helpsystem name="help">
+			<pos>0.5 0.95</pos>
+			<origin>0.5 0.5</origin>
+			<textColor>9FB4C8FF</textColor>
+			<iconColor>9FB4C8FF</iconColor>
+			<fontPath>:/opensans_hebrew_condensed_light.ttf</fontPath>
+			<fontSize>0.03</fontSize>
+		</helpsystem>
+	</view>
+
+	<view name="video">
+		<video name="md_video">
+			<pos>0.77 0.14</pos>
+			<origin>0.5 0</origin>
+			<maxSize>0.42 0.55</maxSize>
+			<delay>0.3</delay>
+			<showSnapshotNoVideo>true</showSnapshotNoVideo>
+			<showSnapshotDelay>true</showSnapshotDelay>
+			<zIndex>30</zIndex>
+		</video>
+		<text name="md_name">
+			<pos>0.56 0.74</pos>
+			<size>0.43 0.1</size>
+			<fontPath>:/opensans_hebrew_condensed_regular.ttf</fontPath>
+			<fontSize>0.05</fontSize>
+			<color>FFFFFFFF</color>
+			<alignment>center</alignment>
+			<zIndex>30</zIndex>
+		</text>
+	</view>
+</theme>

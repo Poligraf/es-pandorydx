@@ -1,0 +1,83 @@
+Pandory ES - change log and older notes (the current guide is README.txt)
+=====================================================================
+libraries removed. Video previews only (no artwork, no sound). Upstream: https://github.com/RetroPie/EmulationStation
+
+Install
+  Copy this folder's "pandory" and "roms_pandory" folders onto the card (merge with the existing ones).
+  Needs mpv.zip installed too: the FFmpeg libraries are taken from <card>/pandory/mpv/libs.
+  Start it from the stock menu: Scripts > EmulationStation.  Start > Quit returns to the stock menu.
+
+Games and previews
+  Systems: roms, roms_fba2012, roms_mame2003 (ZIP files). Names are the real arcade names.
+  Previews: <card>/movies/<romname>.mp4  (kof97.zip -> movies/kof97.mp4). If that folder is missing it tries
+  <card>/pandory/movies.
+
+Controls (cabinet keys)
+  Arrows = move, A = launch, B = back, 1 (Start) = menu, I (Select) = options, D / E = page up / down.
+  In a game the stock RetroArch controls apply (1+2 quits, as in the menu).
+
+Which emulator runs a game: pandory/es/emulators.txt
+  One line per folder, per game ("rom:NAME") or per file type ("ext:nes"). A zip with ONE file inside is treated as
+  that system's game (nes, md, sfc ...), not as an arcade set. Several cores on one line are tried in order: if one
+  crashes, the next is used. The front end closes while a game runs and comes back on the same system afterwards.
+  One line per folder or per game. "retroarch <core>" goes through the stock launcher, so pandory.xml (cores,
+  keymaps, rotation, speed, scanlines) applies exactly as in the stock menu. "cmd <program> %ROM%" starts any
+  program: this is where snes9x, dosbox, mame2010, hypseus and nestopia go later.
+
+Files it creates (in pandory/es): es.log (start, memory, exit code), launch.log (every game start: zip content, rule, core
+  tried, crash or not),
+  home/.emulationstation (settings, game history).  Delete home/.emulationstation/es_settings.cfg to reset settings.
+
+Switches (environment variables, set in es.sh)
+  ES_RES="640 480"        window size (the screen is 640x480; OpenGL windows of other sizes are not scaled)
+  ES_VIDEO_MAX_WIDTH=320  width the previews are decoded and drawn at
+  ES_VIDEO_THREADS=2      decoder threads for the previews (1 to 4)
+  ES_EXIT_ON_LAUNCH=1     1 = front end closes during a game (default); 0 = it stays running
+
+Licences: licenses/ (EmulationStation MIT, FreeType FTL, pugixml MIT, nanosvg zlib, stb public domain, Open Sans).
+Built with Linaro GCC 6.3.1 against SDL 2.0.7 and the device's libGLESv2, FFmpeg 4.4.4 (from mpv.zip).
+
+STANDALONE EMULATORS AND PORTS (v19)
+  Packages from github.com/Poligraf/pandorydx-binaries install the usual way (pandory/<name>/ + roms_pandory/scripts/<name>.sh).
+  * Ports list: every script in roms_pandory/scripts is shown there (OutRun, Simpsons, TMNT, NHL94, ISSD, OpenBOR, Captain
+    Claw, Commander Genius, Hypseus games, CPS2 recomps...). A new port appears by copying its script.
+  * SNES (roms_sfc, SNES list), C64 (roms_pandory/c64) and MAME 2010 (roms/mame2010) use snes9x.sh, vice.sh and mame.sh when
+    installed; otherwise RetroArch as before (rules "standalone" in emulators.txt).
+  * choose.txt (in this folder) picks RetroArch or the standalone emulator per system: "snes = retroarch", "c64 = standalone" ...
+  * Standalone logs are in their own folders (snes9x.log, vice.log, mame.log).
+
+v21: Ports list shows pictures/videos from movies/ ; Chinese/Japanese/Korean names (pandory-cjk.otf) ; scraper with HTTPS
+(curl/OpenSSL in the front end, net.sh brings up USB-Ethernet from pandory/mods) ; images were drawn upside down: fixed.
+See HOW-IT-WORKS.txt for how emulators and lists are chosen.
+
+v22: ONE file defines the systems: systems.txt (name ; full name ; folder ; extensions ; emulator ; options). A port can add its own
+system with a commented line at the top of its script in roms_pandory/scripts:  #ES-SYSTEM: ...   (also #ES-NAME: and #ES-HIDE).
+es_systems.template is gone; emulators.txt only keeps rom: and ext: rules. See HOW-IT-WORKS.txt.
+
+v23: OpenBOR paks (roms_pandory/openbor) and Hypseus games (pandory/hypseus) are listed as games with name, picture and video (movies/<name>.mp4).
+v23b: Commander Keen (CGenius) games listed from pandory/CGenius-package/games/.
+v25: launcher scripts of OpenBOR/Hypseus/CGenius carry their own #ES-SYSTEM header (amended copies in roms_pandory/scripts, backwards compatible).
+v26: CGenius games are found in pandory/CGenius-package/home/.CommanderGenius/games (CG's own search path).
+v31: launch splash + options menu (choices.txt), hooks/onstart.sh + onend.sh.
+v32: launch menu opens only on press-and-hold (LaunchHold, 500 ms).
+v33: CRT theme (CC-BY-NC-SA, Anthony Caccese / Carbon) is the default; systems.txt got theme=; pandory theme kept.
+v34: system-list safety net (temp file check, last good, prebuilt fallback), old-awk-safe mksystems.sh; hold the launch button = menu; OpenBOR FAT fallback (move pak); videos= option; picture before the theme's default video; CRT fixes.
+v35: crash report in es.log; SystemView mShowing initialised; hold detection no longer pumps SDL events.
+v36: FIX video preview crash (bus error, exit 135): conversion into aligned buffer; crash report lists all libraries.
+v36: OpenBOR is a Port again (OpenBOR 6391 / 6297 in Ports, own pak menu); mame.sh named 'MAME 2010 (game list)' in Ports; video preview crash fixed.
+v39: Commander Genius is a Port again (own launcher picks the game; the per-game .cg stubs black-screened on the device).
+v40: launch menu has a CORE row when a retroarch rule lists several cores (arcade: mame2003 fbalpha2012 mame2003_plus); saved in choices.txt as '<name> core = <core>'; choose.txt accepts the same lines.
+v42: faster start: zip class cache saved at start (it was only saved on a clean quit, so a power-off lost it), new zips classified on up to 4 threads, shared folder read once, list views built when opened (PreloadUI), governor performance from the first line of es.sh, net.sh 30 s later, 'es timing' lines in es.log.
+v43: faster cold start: the zip caches (zipclass3.txt, zipnames4.txt in home/.emulationstation) are keyed by file name only, so known zips are not stat-ed or opened (on a cold USB stick the first scan of the big roms folder took 26 s); new zips are read on up to 4 threads; both files are written at start. A zip replaced under the same name: delete the two files.
+v44: faster start: es.sh no longer rebuilds the system list when systems.txt, mksystems.sh, emulators.txt, the scripts and the Hypseus game folders are unchanged since the last start (stamp in home/.emulationstation/systems.stamp, delete it to force a rebuild); es.log shows what each list spends its time on (files / gamelist / sort) and all scans together.
+v46: ES loads NO kernel modules by default. The USB-Ethernet drivers (.ko, Linux 4.4.159) are only in the 'ethernet' edition (pandory/es/drivers); with them net.sh runs 30 s after the start, only while the front end is on screen (never next to an emulator) and reads nothing from pandory/mods. es.log: 'read folder' timing.
+v47: fixed: after some games ES read every zip again (titles found through the MAME list were dropped from the cache). Faster start: MAME device check no longer copies the 3988-name list per game, themes only for lists with games, names uppercased once for sorting, the shared roms folder sorted into arcade/NES/SNES/MD once; 'list unchanged' check uses file contents, not dates.
+v48: es.log boot timeline shows only programs (no kernel threads), all of them.
+v48: boot timeline removed from es.log again.
+v48: boot timeline lists programs only (no kernel threads, no cut-off); both patches in pandory/es/patches (pandory-es.patch, dxnative-boothook.patch).
+v49: SEARCH filters the list: only games whose name contains the text are shown (like %text%), in name order; the options menu shows the active search; open it and delete the text to see every game again.
+v50: diagnostics for missing sound: launch.log shows which programs hold the sound card before each game; a game record the stock menu made is kept per folder (pandory/es/records/<folder>.rec) and used at boot for games of that folder (Mega Drive no sound with the arcade record?); a failed Hypseus start copies the end of its log into launch.log.
+v51: one edition: the USB-Ethernet drivers are always included but never loaded at boot; main menu START NETWORK (USB ETHERNET), and opening SCRAPER loads them. QUIT menu: restart / reboot / power off now work (restart no longer drops to the stock menu). Hypseus: uses the 'internal' sound device (the default one was busy) and creates its ram folder.
+v52: menus (main menu, options, quit, settings, message boxes) are dark with gold accents like the CRT theme; the search keyboard too. Sound: sound.sh does what the stock menu does at its start (playback on the internal card, output path HP) once per boot, from es.sh and before the first game and for Hypseus; launch.log shows the mixer state. Hypseus: its ram folder is created.
+v53: Sound: during a game the ALSA device "default" (what Hypseus and other SDL ports open) is pointed at "internal" (what RetroArch uses) through a temporary copy of /etc/asound.conf (alsa.sh, bind mount, undone when the game ends; an empty file "noalsafix" in pandory/es switches it off). The sound set-up of v52 runs before every standalone program (RetroArch games: once per boot as in v52). launch.log shows the mixer path and the sound device names. START NETWORK looks at what is really loaded (/proc/modules) instead of a marker file; nothing is loaded at boot.
+v54: Hypseus: the game plays on "internal" again and its software volume is lifted for the game when it sits low (it was at 3% = -38 dB, so the game was nearly silent), then put back; the old rblaster launcher, started from the stock menu, opens "default" at full volume. The v53 override of the "default" device (alsa.sh) is gone: other ports use the device they always used. launch.log shows the mixer path and level.

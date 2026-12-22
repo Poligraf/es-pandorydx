@@ -1,0 +1,19 @@
+diff -ru base/src/DXNative.cpp new/src/DXNative.cpp
+--- a/src/DXNative.cpp	2026-08-15 11:04:57.000000000 +0000
++++ b/src/DXNative.cpp	2026-12-11 06:19:52.921426435 +0000
+@@ -125,6 +125,15 @@
+             logger.log("PARSING GAMES...");
+             romFolderTransmogrifier.scanFolders("../roms_pandory");
+             dajoho::file_put_contents("/tmp/pandory.done", "1");
++
++            // Boot hook: <card>/pandory/boot.sh runs once per boot, before the first menu.
++            // pandory.done is already written, so a script that crashes cannot loop:
++            // the next start goes to the menu. Delete boot.sh to turn the hook off.
++            if (dajoho::file_exists("boot.sh")) {
++                logger.log("BOOT HOOK: running boot.sh");
++                tools.shell("bash boot.sh 2>&1");
++                logger.log("BOOT HOOK: finished");
++            }
+         }
+ 
+         if (menuMusic == "true") {

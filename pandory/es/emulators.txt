@@ -1,0 +1,24 @@
+# Single-game and zip-content rules. Systems (lists, folders, which emulator) are in systems.txt: edit that file first.
+#   rom:NAME.zip = <how>     one game gets its own emulator (wins over everything)    e.g.  rom:kof97.zip = retroarch fbneo
+#   ext:xxx = <how>          zips in the shared roms/ folder that hold ONE game file of this type (used when the list is "Other consoles")
+# <how> is the same as in systems.txt: retroarch core ... | cmd command (%ROM% %NAME%) | standalone script.sh args || fallback
+
+
+ext:nes = retroarch fceumm
+ext:fds = retroarch fceumm
+ext:md = retroarch genesisplusgx
+ext:gen = retroarch genesisplusgx
+ext:smd = retroarch genesisplusgx
+ext:sms = retroarch genesisplusgx
+ext:gg = retroarch genesisplusgx
+ext:sfc = standalone snes9x.sh %ROM% || retroarch snes9x2002
+ext:smc = standalone snes9x.sh %ROM% || retroarch snes9x2002
+ext:swc = standalone snes9x.sh %ROM% || retroarch snes9x2002
+ext:fig = standalone snes9x.sh %ROM% || retroarch snes9x2002
+ext:32x = retroarch picodrive
+ext:gb = retroarch gambatte
+ext:gbc = retroarch gambatte
+ext:gba = retroarch mgba
+ext:pce = retroarch mednafen_pce_fast
+ext:a26 = retroarch stella2014
+ext:vb = retroarch mednafen_vb

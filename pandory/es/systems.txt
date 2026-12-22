@@ -1,0 +1,36 @@
+# Systems: one line per list in the front end. This file is the ONE place to edit to add or change a system.
+#   name ; Full name ; folder on the card ; extensions ; how to start a game ; options
+# How (empty = look at emulators.txt and guess from the zip):
+#   retroarch core1 core2 ...        RetroArch, next core is tried if one crashes or quits at once
+#   standalone script.sh %ROM% || retroarch core     the standalone emulator's launcher in roms_pandory/scripts if installed, else RetroArch
+#   cmd <command>                    any program; %ROM% = full path, %NAME% = name without extension
+# Options (space separated):  platform=arcade (arcade names)  zipclass=arcade|nes|sfc|md|console (for the shared roms folder: only the zips
+#   whose content is of that kind)  skip=name1,name2 (hide files or folders)  theme=FOLDER (folder of the theme set for this system, default: default)
+#   videos=yes|no (look for previews in movies/; default yes, but no for the roms_pandory/* emulator lists, except Ports)
+# After editing: start ES again. choose.txt can switch a system between retroarch and standalone. Single games: emulators.txt (rom:NAME = ...).
+arcade    ; Arcade (roms)              ; roms                   ; .zip                                    ; retroarch mame2003 fbalpha2012 mame2003_plus                  ; platform=arcade zipclass=arcade skip=mame2010 theme=arcade
+nes       ; NES                        ; roms                   ; .zip                                    ; retroarch fceumm                                              ; platform=nes zipclass=nes theme=nes
+snes      ; Super Nintendo (roms)      ; roms                   ; .zip                                    ; standalone snes9x.sh %ROM% || retroarch snes9x2002 snes9x2005 ; platform=snes zipclass=sfc theme=snes
+megadrive ; Mega Drive (roms)          ; roms                   ; .zip                                    ; retroarch genesisplusgx picodrive                             ; platform=megadrive zipclass=md theme=megadrive
+consoles  ; Other consoles             ; roms                   ; .zip                                    ;                                                               ; zipclass=console
+fba2012   ; Arcade (FBA 2012)          ; roms_fba2012           ; .zip                                    ; retroarch fbalpha2012 mame2003                                ; platform=arcade theme=fba
+mame2003  ; Arcade (MAME 2003)         ; roms_mame2003          ; .zip                                    ; retroarch mame2003 fbalpha2012 mame2003_plus                  ; platform=arcade theme=mame
+fc        ; NES / Famicom              ; roms_fc                ; .nes .fds .unf .unif .zip               ; retroarch fceumm                                              ; platform=nes theme=famicom
+sfc       ; Super Nintendo             ; roms_sfc               ; .sfc .smc .swc .fig .zip                ; standalone snes9x.sh %ROM% || retroarch snes9x2002 snes9x2005 ; platform=snes theme=sfc
+md        ; Mega Drive                 ; roms_md                ; .md .gen .smd .bin .sms .gg .zip        ; retroarch genesisplusgx picodrive                             ; platform=megadrive theme=megadrive
+genesis   ; Genesis (PicoDrive)        ; roms_pandory/genesis   ; .md .gen .smd .bin .zip                 ; retroarch picodrive genesisplusgx                             ; platform=genesis theme=genesis
+32x       ; Sega 32X                   ; roms_pandory/32x       ; .32x .bin .zip                          ; retroarch picodrive                                           ; platform=sega32x theme=sega32x
+gb        ; Game Boy                   ; roms_pandory/gb        ; .gb .zip                                ; retroarch gambatte                                            ; platform=gb theme=gb
+gbc       ; Game Boy Color             ; roms_pandory/gbc       ; .gbc .gb .zip                           ; retroarch gambatte                                            ; platform=gbc theme=gbc
+gba       ; Game Boy Advance           ; roms_pandory/gba       ; .gba .zip                               ; retroarch mgba                                                ; platform=gba theme=gba
+gblink    ; Game Boy (2 players)       ; roms_pandory/gblink    ; .gb .gbc .zip                           ; retroarch tgbdual                                             ; platform=gb theme=gb
+pce       ; PC Engine                  ; roms_pandory/pce       ; .pce .sgx .cue .zip                     ; retroarch mednafen_pce_fast                                   ; platform=pcengine theme=pcengine
+atari2600 ; Atari 2600                 ; roms_pandory/atari2600 ; .a26 .bin .zip                          ; retroarch stella2014                                          ; platform=atari2600 theme=atari2600
+atari800  ; Atari 800                  ; roms_pandory/atari800  ; .atr .xex .bin .car .rom .zip           ; retroarch atari800                                            ; platform=atari800 theme=atari800
+atarist   ; Atari ST                   ; roms_pandory/atarist   ; .st .stx .msa .dim .ipf .zip            ; retroarch hatari                                              ; platform=atarist theme=atarist
+amiga     ; Amiga                      ; roms_pandory/amiga     ; .adf .adz .dms .ipf .lha .uae .zip      ; retroarch puae                                                ; platform=amiga theme=amiga
+amiga1200 ; Amiga 1200                 ; roms_pandory/amiga1200 ; .adf .adz .dms .ipf .lha .uae .hdf .zip ; retroarch puae                                                ; platform=amiga theme=amiga
+c64       ; Commodore 64               ; roms_pandory/c64       ; .d64 .t64 .prg .crt .tap .x64 .zip      ; standalone vice.sh %ROM% || retroarch vice_x64                ; platform=c64 theme=c64
+vb        ; Virtual Boy                ; roms_pandory/vb        ; .vb .vboy .zip                          ; retroarch mednafen_vb                                         ; platform=virtualboy theme=virtualboy
+ports     ; Ports and standalone games ; roms_pandory/scripts   ; .sh                                     ; cmd sh %ROM%                                                  ; skip=EmulationStation.sh,ES_Copy_GameTxt.sh theme=ports
+mame2010  ; Arcade (MAME 2010)         ; roms/mame2010          ; .zip                                    ; standalone mame.sh %NAME%                                     ; platform=arcade theme=mame

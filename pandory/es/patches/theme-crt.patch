@@ -1,0 +1,67 @@
+diff -ruN orig/NOTICE-PANDORY.txt mod/NOTICE-PANDORY.txt
+--- orig/NOTICE-PANDORY.txt	1970-01-01 00:00:00.000000000 +0000
++++ mod/NOTICE-PANDORY.txt	2026-12-11 20:02:03.610830152 +0000
+@@ -0,0 +1,16 @@
++CRT theme, adapted for the Pandory DX front end ("Pandory ES")
++
++Original work: "CRT" by Anthony Caccese - https://github.com/anthonycaccese/es-theme-crt (version 1.0, commit dd918d0)
++It is based on "Carbon" by Eric Hettervik (https://github.com/RetroPie/es-theme-carbon/); the logo graphics come from Carbon.
++Also credited by the original: the "Static.mp4" default video from the OldRoom theme by Nismo.
++License: Creative Commons CC-BY-NC-SA (as stated in theme.xml of the original): attribution, NON-COMMERCIAL use, and changes
++must be shared under the same license.  This adapted copy is shared under the same license; the original files keep their notices.
++
++Changes made for Pandory DX (all of them; the patch crt-pandory.patch holds the exact diff against the original):
++ 1. theme.xml          uses the 4:3 layout (_inc/templates/4x3.xml) instead of 16:9, for the 640x480 screen; header notes the modification;
++                       systems without a logo here show their name in light text (logoText) instead of black on the dark carousel.
++ 2. _inc/templates/4x3.xml   showSnapshotNoVideo and showSnapshotDelay are true, so a game without a video still shows its picture
++                       (the front end plays the theme's static.mp4 only for games that have neither a video nor a picture).
++ 3. default/theme.xml  new: used by systems that have no theme folder of their own (the system name is shown as text).
++ 4. this file.
++The front end maps its systems to this theme's folders with the "theme=" option in systems.txt.
+diff -ruN orig/_inc/templates/4x3.xml mod/_inc/templates/4x3.xml
+--- orig/_inc/templates/4x3.xml	2017-09-25 23:11:30.000000000 +0000
++++ mod/_inc/templates/4x3.xml	2026-12-11 19:46:26.153227613 +0000
+@@ -203,8 +203,8 @@
+             <maxSize>0.3333333333333333 0.3333333333333333</maxSize>
+             <delay>0.5</delay>
+             <default>./../videos/static.mp4</default>
+-            <showSnapshotNoVideo>false</showSnapshotNoVideo>
+-            <showSnapshotDelay>false</showSnapshotDelay>
++            <showSnapshotNoVideo>true</showSnapshotNoVideo>
++            <showSnapshotDelay>true</showSnapshotDelay>
+          </video>
+       </view>
+    </feature>
+diff -ruN orig/default/theme.xml mod/default/theme.xml
+--- orig/default/theme.xml	1970-01-01 00:00:00.000000000 +0000
++++ mod/default/theme.xml	2026-12-11 19:46:26.153227613 +0000
+@@ -0,0 +1,4 @@
++<theme>
++	<formatVersion>4</formatVersion>
++	<include>./../theme.xml</include>
++</theme>
+diff -ruN orig/theme.xml mod/theme.xml
+--- orig/theme.xml	2017-09-25 23:11:30.000000000 +0000
++++ mod/theme.xml	2026-12-11 20:05:08.113901132 +0000
+@@ -5,8 +5,19 @@
+ author:         Anthony
+ license:        creative commons CC-BY-NC-SA
+ based on:       "Carbon" by Eric Hettervik
++source:         https://github.com/anthonycaccese/es-theme-crt
++modified:       for the Pandory DX front end (see NOTICE-PANDORY.txt); modifications under the same license
+ -->
+ <theme>
+    <formatVersion>4</formatVersion>
+-   <include>./_inc/templates/16x9.xml</include>
++   <include>./_inc/templates/4x3.xml</include>
++   <!-- Pandory: systems without a logo in this theme show their name; make it readable on the dark carousel -->
++   <view name="system">
++      <text name="logoText">
++         <fontPath>./_inc/fonts/Cabin-Bold-TTF.ttf</fontPath>
++         <color>eaeaea</color>
++         <fontSize>0.05</fontSize>
++         <forceUppercase>1</forceUppercase>
++      </text>
++   </view>
+ </theme>
+\ No newline at end of file

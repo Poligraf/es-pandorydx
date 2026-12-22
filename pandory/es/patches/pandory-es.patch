@@ -1,0 +1,3936 @@
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/build.done ../src/EmulationStation-master/build.done
+--- EmulationStation-master/build.done	1970-01-01 00:00:00.000000000 +0000
++++ ../src/EmulationStation-master/build.done	2026-12-12 06:58:56.429980971 +0000
+@@ -0,0 +1 @@
++2
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/build.log ../src/EmulationStation-master/build.log
+--- EmulationStation-master/build.log	1970-01-01 00:00:00.000000000 +0000
++++ ../src/EmulationStation-master/build.log	2026-12-12 06:58:56.425916745 +0000
+@@ -0,0 +1 @@
++make: *** No rule to make target 'es'.  Stop.
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/CMakeLists.txt ../src/EmulationStation-master/es-app/CMakeLists.txt
+--- EmulationStation-master/es-app/CMakeLists.txt	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/CMakeLists.txt	2026-12-11 09:21:45.742861317 +0000
+@@ -25,6 +25,7 @@
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiMetaDataEd.h
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGameScraper.h
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGamelistOptions.h
++    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiSearch.h
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScreensaverOptions.h
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGeneralScreensaverOptions.h
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiVideoScreensaverOptions.h
+@@ -84,6 +85,7 @@
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiMetaDataEd.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGameScraper.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGamelistOptions.cpp
++    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiSearch.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScreensaverOptions.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGeneralScreensaverOptions.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiVideoScreensaverOptions.cpp
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/FileData.cpp ../src/EmulationStation-master/es-app/src/FileData.cpp
+--- EmulationStation-master/es-app/src/FileData.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/FileData.cpp	2026-12-12 03:49:47.427261623 +0000
+@@ -1,4 +1,15 @@
+ #include "FileData.h"
++#include <sys/stat.h>
++#include <cstring>
++#include <map>
++#include <unistd.h>
++#include <atomic>
++#include <thread>
++#include <mutex>
++#include <set>
++#include <vector>
++#include <sstream>
++#include <stdio.h>
+ 
+ #include "utils/FileSystemUtil.h"
+ #include "utils/StringUtil.h"
+@@ -15,7 +26,11 @@
+ #include "SystemData.h"
+ #include "VolumeControl.h"
+ #include "Window.h"
++#include "guis/GuiLaunchMenu.h"
++#include "Settings.h"
++#include "renderers/Renderer.h"
+ #include <assert.h>
++#include <SDL.h>
+ 
+ FileData::FileData(FileType type, const std::string& path, SystemEnvironmentData* envData, SystemData* system)
+ 	: mType(type), mPath(path), mSystem(system), mEnvData(envData), mSourceFileData(NULL), mParent(NULL), metadata(type == GAME ? GAME_METADATA : FOLDER_METADATA) // metadata is REALLY set in the constructor!
+@@ -38,12 +53,284 @@
+ 	mChildren.clear();
+ }
+ 
++// What kind of game a zip holds, judged by the first file inside (cached in zipclass.txt).
++static std::string zipGameEntry(const std::string& path);
++
++// Two small text caches in home/.emulationstation, both keyed by the zip's PATH only:
++//   zipclass3.txt  path -> class (arcade, nes, sfc, md, console)      zipnames4.txt  path -> title of the single game file inside
++// Looking at a file (stat, open) is slow on a cold FAT/exFAT stick: every name is searched for in the folder, so a folder of thousands
++// of zips costs tens of seconds the first time. A zip that is in the cache is therefore NOT touched again: only new names are read,
++// on up to 4 threads. Both files are written right after the systems are loaded (and replaced in one step), not only at exit: the
++// console is mostly switched off at the power, and ES is stopped by a signal whenever a game starts.
++// A zip replaced by another game under the SAME name keeps its old class and title: delete the two files (or start with ES_RESCAN=1).
++struct ZipTextCache
++{
++	std::map<std::string, std::string> map, used;
++	bool dirty;
++	std::string file;
++	std::mutex mtx;
++	explicit ZipTextCache(const char* name) : dirty(false)
++	{
++		file = Utils::FileSystem::getHomePath() + "/.emulationstation/" + name;
++		if(getenv("ES_RESCAN")) return;
++		FILE* in = fopen(file.c_str(), "r");
++		if(!in) return;
++		char line[1024];
++		while(fgets(line, sizeof(line), in))
++		{
++			std::string l(line);
++			while(!l.empty() && (l[l.size() - 1] == '\n' || l[l.size() - 1] == '\r')) l.erase(l.size() - 1);
++			size_t tab = l.find('\t');
++			if(tab != std::string::npos) map[l.substr(0, tab)] = l.substr(tab + 1);
++		}
++		fclose(in);
++	}
++	bool get(const std::string& key, std::string& value)
++	{
++		std::lock_guard<std::mutex> l(mtx);
++		std::map<std::string, std::string>::const_iterator it = map.find(key);
++		if(it == map.end()) return false;
++		used[key] = it->second;
++		value = it->second;
++		return true;
++	}
++	bool has(const std::string& key) { std::lock_guard<std::mutex> l(mtx); return map.find(key) != map.end(); }
++	void put(const std::string& key, const std::string& value)
++	{
++		std::lock_guard<std::mutex> l(mtx);
++		map[key] = value; used[key] = value; dirty = true;
++	}
++	void flush()
++	{
++		std::lock_guard<std::mutex> l(mtx);
++		// every known entry is kept: a title found through the MAME list is never looked up here, and dropping it made the next
++		// start read all those zips again (v46 bug)
++		if(!dirty) return;
++		const std::string tmp = file + ".tmp";
++		FILE* out = fopen(tmp.c_str(), "w");
++		if(!out) return;
++		for(std::map<std::string, std::string>::const_iterator i = map.begin(); i != map.end(); ++i)
++			fprintf(out, "%s\t%s\n", i->first.c_str(), i->second.c_str());
++		fflush(out);
++		fsync(fileno(out));
++		fclose(out);
++		if(rename(tmp.c_str(), file.c_str()) == 0) dirty = false;   // old or new file after a power cut, never half of one
++	}
++	~ZipTextCache() { flush(); }
++};
++static ZipTextCache& classCache() { static ZipTextCache c("zipclass3.txt"); return c; }
++static ZipTextCache& nameCache() { static ZipTextCache c("zipnames4.txt"); return c; }
++static std::set<std::string>& prefetchedDirs() { static std::set<std::string> s; return s; }
++static std::string computeSingleEntryName(const std::string& path);
++void zipClassFlush() { classCache().flush(); nameCache().flush(); }
++
++static std::string classifyZip(const std::string& path)
++{
++	std::string name = zipGameEntry(path);
++	std::string ext;
++	size_t dot = name.find_last_of('.');
++	if(dot != std::string::npos && name.size() - dot <= 6)
++		ext = Utils::String::toLower(name.substr(dot + 1));
++	// a readable title ("Name (USA)", with spaces) is a console game; short codes (buf1, 11676, 064boss-p1.bin) are arcade sets
++	bool title = name.find(' ') != std::string::npos || name.find('(') != std::string::npos;
++	std::string cls = "arcade";
++	if(ext == "nes" || ext == "fds" || ext == "unf" || ext == "unif") cls = "nes";
++	else if(ext == "sfc" || ext == "smc" || ext == "swc" || ext == "fig") cls = "sfc";
++	else if(ext == "md" || ext == "gen" || ext == "smd" || ext == "sms" || ext == "gg" || ext == "32x") cls = "md";
++	else if(ext == "gb" || ext == "gbc" || ext == "gba" || ext == "pce" || ext == "a26" || ext == "vb") cls = "console";
++	else if(title) cls = "console";
++	// many boxes name console zips with a system prefix: md_xxx.zip, sfc_xxx.zip, fc_xxx.zip ...
++	std::string stem = Utils::String::toLower(Utils::FileSystem::getStem(path));
++	static const char* pre[][2] = { {"fc_","nes"},{"nes_","nes"},{"sfc_","sfc"},{"snes_","sfc"},{"md_","md"},{"gen_","md"},{"sms_","md"},{"gg_","md"},
++		{"gb_","console"},{"gbc_","console"},{"gba_","console"},{"pce_","console"},{NULL,NULL} };
++	if(cls == "arcade" || cls == "console")
++		for(int i = 0; pre[i][0]; i++)
++			if(stem.compare(0, strlen(pre[i][0]), pre[i][0]) == 0) { cls = pre[i][1]; break; }
++	return cls;
++}
++
++// The first time a folder is asked about, every zip in it that is in neither cache is read at once on up to 4 threads.
++static void zipClassPrefetch(const std::string& dir)
++{
++	{
++		static std::mutex pm;
++		std::lock_guard<std::mutex> l(pm);
++		if(!prefetchedDirs().insert(dir).second) return;
++	}
++	ZipTextCache& cc = classCache(); ZipTextCache& nc = nameCache();
++	std::vector<std::string> todo;
++	Utils::FileSystem::stringList content = Utils::FileSystem::getDirContent(dir);
++	for(Utils::FileSystem::stringList::const_iterator it = content.cbegin(); it != content.cend(); ++it)
++	{
++		const std::string ext = Utils::String::toLower(Utils::FileSystem::getExtension(*it));
++		if(ext == ".zip" && (!cc.has(*it) || !nc.has(*it))) todo.push_back(*it);
++	}
++	if(todo.empty()) return;
++	const Uint32 t0 = SDL_GetTicks();
++	unsigned n = todo.size() < 8 ? 1 : std::thread::hardware_concurrency(); if(n < 2 && todo.size() >= 8) n = 2; if(n > 4) n = 4;
++	std::atomic<size_t> next(0);
++	std::vector<std::thread> pool;
++	auto work = [&]() {
++		for(;;)
++		{
++			size_t i = next.fetch_add(1);
++			if(i >= todo.size()) return;
++			if(!cc.has(todo[i])) cc.put(todo[i], classifyZip(todo[i]));
++			if(!nc.has(todo[i])) nc.put(todo[i], computeSingleEntryName(todo[i]));
++		}
++	};
++	for(unsigned t = 1; t < n; t++) pool.push_back(std::thread(work));
++	work();
++	for(size_t t = 0; t < pool.size(); t++) pool[t].join();
++	fprintf(stderr, "es timing: %u new zips in %s read on %u threads: %u ms\n", (unsigned)todo.size(), dir.c_str(), n, (unsigned)(SDL_GetTicks() - t0));
++}
++
++std::string zipClassOf(const std::string& path)
++{
++	zipClassPrefetch(Utils::FileSystem::getParent(path));
++	ZipTextCache& cc = classCache();
++	std::string cls;
++	if(cc.get(path, cls)) return cls;   // known: the file is not touched
++	cls = classifyZip(path);
++	cc.put(path, cls);
++	return cls;
++}
++
++// A zip that holds exactly one file (NES, Mega Drive ... games stored as 0017.zip) is shown under that file's name.
++// The game file inside a zip: one with a known console extension, else the first file that is not text.
++// Walks the file headers, so zip comments, extra files (readme.txt, .srm) and any entry count work.
++static std::string zipGameEntry(const std::string& path)
++{
++	std::string result;
++	FILE* f = fopen(path.c_str(), "rb");
++	if(f)
++	{
++		static const char* romExt[] = { "nes","fds","unf","sfc","smc","swc","fig","md","gen","smd","bin","sms","gg","32x","gb","gbc","gba","pce","a26","vb", NULL };
++		static const char* skipExt[] = { "txt","nfo","diz","doc","htm","html","jpg","png","url","pdf", NULL };
++		std::string first, best;
++		for(int entry = 0; entry < 32 && best.empty(); entry++)
++		{
++			unsigned char h[30];
++			if(fread(h, 1, 30, f) != 30 || !(h[0] == 0x50 && h[1] == 0x4b && h[2] == 3 && h[3] == 4))
++				break;
++			unsigned int flags = h[6] | (h[7] << 8);
++			unsigned long csize = h[18] | (h[19] << 8) | (h[20] << 16) | ((unsigned long)h[21] << 24);
++			unsigned int n = h[26] | (h[27] << 8), x = h[28] | (h[29] << 8);
++			if(n == 0 || n >= 400) break;
++			std::vector<char> nb(n + 1, 0);
++			if(fread(&nb[0], 1, n, f) != n) break;
++			std::string name(&nb[0], n);
++			if(name[name.size() - 1] != '/')
++			{
++				size_t dot = name.find_last_of('.');
++				std::string ext = dot == std::string::npos ? "" : Utils::String::toLower(name.substr(dot + 1));
++				bool skip = false, rom = false;
++				for(int i = 0; skipExt[i]; i++) if(ext == skipExt[i]) skip = true;
++				for(int i = 0; romExt[i]; i++) if(ext == romExt[i]) rom = true;
++				if(rom) best = name;
++				else if(!skip && first.empty()) first = name;
++			}
++			// sizes not stored in the header (streamed zip): stop here, the first name is still known
++			if(flags & 8) break;
++			if(fseek(f, (long)x + (long)csize, SEEK_CUR) != 0) break;
++		}
++		fclose(f);
++		result = best.empty() ? first : best;
++	}
++	return result;
++}
++
++static std::string computeSingleEntryName(const std::string& path)
++{
++	std::string result = zipGameEntry(path);
++	{
++		// names that are not valid UTF-8 (old GBK / Shift-JIS zips) fall back to the file name; Chinese, Japanese and Korean
++		// names are drawn with the bundled font (resources/pandory-cjk.otf).
++		for(size_t i = 0; i < result.size();)
++		{
++			unsigned char c = (unsigned char)result[i];
++			size_t len = c < 0x80 ? 1 : (c >= 0xC2 && c < 0xE0) ? 2 : (c >= 0xE0 && c < 0xF0) ? 3 : 0;
++			bool ok = len > 0 && i + len <= result.size();
++			for(size_t k = 1; ok && k < len; k++)
++				ok = ((unsigned char)result[i + k] & 0xC0) == 0x80;
++			if(!ok) { result.clear(); break; }
++			i += len;
++		}
++		size_t slash = result.find_last_of("/\\");
++		if(slash != std::string::npos)
++			result = result.substr(slash + 1);
++		size_t dot = result.find_last_of('.');
++		if(dot != std::string::npos && result.size() - dot <= 5)
++			result = result.substr(0, dot);
++		// arcade-style short codes (no space, no bracket) are not titles
++		if(result.find(' ') == std::string::npos && result.find('(') == std::string::npos)
++			result.clear();
++	}
++	return result;
++}
++
++static std::string zipSingleEntryName(const std::string& path)
++{
++	std::string name;
++	if(nameCache().get(path, name)) return name;   // known: the file is not touched
++	name = computeSingleEntryName(path);
++	nameCache().put(path, name);
++	return name;
++}
++
++// Titles for the numbered zips of the stock menu (0017.zip ...), from home/.emulationstation/names.txt (stem<TAB>title)
++static const std::string& titleFromList(const std::string& stem)
++{
++	static std::map<std::string, std::string> names;
++	static bool loaded = false;
++	static std::string empty;
++	if(!loaded)
++	{
++		loaded = true;
++		// names.txt (kept by hand) and names_auto.txt (written at start from the "#ES-NAME:" lines in roms_pandory/scripts/*.sh)
++		static const char* nameFiles[] = { "names_auto.txt", "names.txt" };
++		for(int nf = 0; nf < 2; nf++)
++		{
++		FILE* in = fopen((Utils::FileSystem::getHomePath() + "/.emulationstation/" + nameFiles[nf]).c_str(), "r");
++		if(in)
++		{
++			char line[512];
++			while(fgets(line, sizeof(line), in))
++			{
++				std::string l(line);
++				while(!l.empty() && (l[l.size() - 1] == '\n' || l[l.size() - 1] == '\r')) l.erase(l.size() - 1);
++				size_t tab = l.find('\t');
++				if(tab != std::string::npos) names[l.substr(0, tab)] = l.substr(tab + 1);
++			}
++			fclose(in);
++		}
++		}
++	}
++	std::map<std::string, std::string>::const_iterator it = names.find(stem);
++	return it == names.end() ? empty : it->second;
++}
++
+ std::string FileData::getDisplayName() const
+ {
+ 	std::string stem = Utils::FileSystem::getStem(mPath);
+-	if(mSystem && mSystem->hasPlatformId(PlatformIds::ARCADE) || mSystem->hasPlatformId(PlatformIds::NEOGEO))
++	if(mSystem && (mSystem->hasPlatformId(PlatformIds::ARCADE) || mSystem->hasPlatformId(PlatformIds::NEOGEO)))
+ 		stem = MameNames::getInstance()->getRealName(stem);
+ 
++	if(mType == GAME && stem == Utils::FileSystem::getStem(mPath))
++	{
++		const std::string& listed = titleFromList(stem);
++		if(!listed.empty())
++			return listed;
++
++		std::string ext = Utils::FileSystem::getExtension(mPath);
++		if(ext == ".zip" || ext == ".ZIP")
++		{
++			std::string inner = zipSingleEntryName(mPath);
++			if(!inner.empty())
++				return inner;
++		}
++	}
++
+ 	return stem;
+ }
+ 
+@@ -59,7 +346,7 @@
+ 	// no thumbnail, try image
+ 	if(thumbnail.empty())
+ 	{
+-		thumbnail = metadata.get("image");
++		thumbnail = getImagePath();   // metadata image, else movies/<name>.png/.jpg (Pandory)
+ 
+ 		// no image, try to use local image
+ 		if(thumbnail.empty() && Settings::getInstance()->getBool("LocalArt"))
+@@ -93,16 +380,30 @@
+ 		return metadata.get("sortname");
+ }
+ 
++static std::map<SystemData*, std::string>& nameFilters() { static std::map<SystemData*, std::string> m; return m; }
++static std::string lowerAscii(std::string s) { for(size_t i = 0; i < s.size(); i++) s[i] = (char)tolower((unsigned char)s[i]); return s; }
++void FileData::setNameFilter(SystemData* system, const std::string& text) { if(text.empty()) nameFilters().erase(system); else nameFilters()[system] = lowerAscii(text); }
++const std::string& FileData::getNameFilter(SystemData* system)
++{
++	static std::string none;
++	std::map<SystemData*, std::string>::const_iterator it = nameFilters().find(system);
++	return it == nameFilters().end() ? none : it->second;
++}
++
+ const std::vector<FileData*>& FileData::getChildrenListToDisplay() {
+ 
+ 	FileFilterIndex* idx = CollectionSystemManager::get()->getSystemToView(mSystem)->getIndex();
+-	if (idx->isFiltered()) {
++	const std::string& q = getNameFilter(CollectionSystemManager::get()->getSystemToView(mSystem));
++	if (idx->isFiltered() || !q.empty()) {
+ 		mFilteredChildren.clear();
+ 		for(auto it = mChildren.cbegin(); it != mChildren.cend(); it++)
+ 		{
+-			if (idx->showFile((*it))) {
+-				mFilteredChildren.push_back(*it);
+-			}
++			if (idx->isFiltered() && !idx->showFile((*it)))
++				continue;
++			// folders stay, so a game in a sub-folder can still be reached
++			if (!q.empty() && (*it)->getType() == GAME && lowerAscii((*it)->getName()).find(q) == std::string::npos)
++				continue;
++			mFilteredChildren.push_back(*it);
+ 		}
+ 
+ 		return mFilteredChildren;
+@@ -117,6 +418,33 @@
+ {
+ 	std::string video = metadata.get("video");
+ 
++	// Pandory: previews live in one folder, named after the ROM file (kof97.zip -> kof97.mp4).
++	// The folder comes from the setting "VideoDir" or the environment variable ES_VIDEO_DIR.
++	// no previews for the roms_pandory/* emulator systems (gba, gb, pce ...); the ports list does use them
++	// a system can say so itself (option videos=yes|no in systems.txt), e.g. OpenBOR in roms_pandory/openbor has previews
++	bool noPreviews = mEnvData && (mEnvData->mVideos == "no" || (mEnvData->mVideos.empty() &&
++		mEnvData->mStartPath.find("roms_pandory") != std::string::npos &&
++		mEnvData->mStartPath.find("roms_pandory/scripts") == std::string::npos));   // ports (scripts) use movies/<script name>.mp4
++	if(video.empty() && !noPreviews)
++	{
++		std::string dir = Settings::getInstance()->getString("VideoDir");
++		if(dir.empty())
++		{
++			const char* env = getenv("ES_VIDEO_DIR");
++			if(env) dir = env;
++		}
++		if(!dir.empty())
++		{
++			const char* exts[] = { ".mp4", ".mpg", ".avi", ".mkv" };
++			for(size_t i = 0; i < sizeof(exts) / sizeof(exts[0]); i++)
++			{
++				std::string path = dir + "/" + Utils::FileSystem::getStem(mPath) + exts[i];
++				if(Utils::FileSystem::exists(path))
++					return path;
++			}
++		}
++	}
++
+ 	// no video, try to use local video
+ 	if(video.empty() && Settings::getInstance()->getBool("LocalArt"))
+ 	{
+@@ -154,6 +482,23 @@
+ {
+ 	std::string image = metadata.get("image");
+ 
++	// Pandory: pictures next to the previews: movies/<rom name>.png or .jpg
++	if(image.empty())
++	{
++		std::string dir = Settings::getInstance()->getString("VideoDir");
++		if(dir.empty()) { const char* env = getenv("ES_VIDEO_DIR"); if(env) dir = env; }
++		if(!dir.empty())
++		{
++			const char* ie[] = { ".png", ".jpg" };
++			for(int i = 0; i < 2 && image.empty(); i++)
++			{
++				std::string path = dir + "/" + Utils::FileSystem::getStem(mPath) + ie[i];
++				if(Utils::FileSystem::exists(path))
++					image = path;
++			}
++		}
++	}
++
+ 	// no image, try to use local image
+ 	if(image.empty())
+ 	{
+@@ -250,6 +595,25 @@
+ 
+ void FileData::sort(ComparisonFunction& comparator, bool ascending)
+ {
++	// Pandory: sorting by name uppercased both names at every comparison; here each name is uppercased once (same order)
++	if(&comparator == FileSorts::SortTypes.at(0).comparisonFunction || &comparator == FileSorts::SortTypes.at(1).comparisonFunction)
++	{
++		std::vector<std::pair<std::string, FileData*> > keyed;
++		keyed.reserve(mChildren.size());
++		for(auto it = mChildren.cbegin(); it != mChildren.cend(); ++it)
++		{
++			std::string k = (*it)->metadata.get("sortname");
++			if(k.empty()) k = (*it)->metadata.get("name");
++			keyed.push_back(std::make_pair(Utils::String::toUpper(k), *it));
++		}
++		std::stable_sort(keyed.begin(), keyed.end(), [](const std::pair<std::string, FileData*>& a, const std::pair<std::string, FileData*>& b) { return a.first.compare(b.first) < 0; });
++		if(!ascending) std::reverse(keyed.begin(), keyed.end());
++		for(size_t i = 0; i < keyed.size(); i++) mChildren[i] = keyed[i].second;
++		for(auto it = mChildren.cbegin(); it != mChildren.cend(); ++it)
++			if((*it)->getChildren().size() > 0)
++				(*it)->sort(comparator, ascending);
++		return;
++	}
+ 	if (ascending)
+ 	{
+ 		std::stable_sort(mChildren.begin(), mChildren.end(), comparator);
+@@ -280,6 +644,47 @@
+ {
+ 	LOG(LogInfo) << "Attempting to launch game...";
+ 
++	// launch splash + options: picture of the game, "press any button for options", then the game starts
++	if (Settings::getInstance()->getBool("LaunchMenu") && getenv("ES_DIR") && Settings::getInstance()->getInt("LaunchDelay") > 0)
++	{
++		// can the game use two emulators?  launch.sh --options prints "both" when it can
++		bool both = false;
++		std::vector<std::string> cores;   // second line "cores a b c" when a RetroArch rule lists several cores
++		FILE* p = popen(("sh \"$ES_DIR/launch.sh\" --options " + Utils::FileSystem::getEscapedPath(getPath()) + " " +
++			getSourceFileData()->getSystem()->getName() + " 2>/dev/null").c_str(), "r");
++		if (p)
++		{
++			char b[512] = {0};
++			if (fgets(b, sizeof b, p)) both = strncmp(b, "both", 4) == 0;
++			if (fgets(b, sizeof b, p) && strncmp(b, "cores ", 6) == 0)
++			{
++				std::istringstream ss(b + 6); std::string w;
++				while (ss >> w) cores.push_back(w);
++			}
++			pclose(p);
++		}
++		GuiLaunchMenu* menu = new GuiLaunchMenu(window, this, getImagePath(), both, cores);
++		window->pushGui(menu);
++		int last = SDL_GetTicks();
++		while (!menu->done())
++		{
++			SDL_Event ev;
++			while (SDL_PollEvent(&ev)) InputManager::getInstance()->parseEvent(ev, window);
++			int now = SDL_GetTicks(), dt = now - last; last = now; if (dt < 0) dt = 1;
++			window->update(dt);
++			// draw the splash (and a popup it opened) only, not the game list and its video underneath
++			Transform4x4f t = Transform4x4f::Identity();
++			menu->render(t);
++			if (window->peekGui() != menu) window->peekGui()->render(t);
++			Renderer::swapBuffers();
++			SDL_Delay(5);
++		}
++		bool go = menu->start();
++		window->removeGui(menu);
++		delete menu;
++		if (!go) { window->normalizeNextUpdate(); return; }
++	}
++
+ 	AudioManager::getInstance()->deinit();
+ 	VolumeControl::getInstance()->deinit();
+ 	InputManager::getInstance()->deinit();
+@@ -294,6 +699,7 @@
+ 
+ 	command = Utils::String::replace(command, "%ROM%", rom);
+ 	command = Utils::String::replace(command, "%BASENAME%", basename);
++	command = Utils::String::replace(command, "%SYSTEM%", getSourceFileData()->getSystem()->getName());
+ 	command = Utils::String::replace(command, "%ROM_RAW%", rom_raw);
+ 
+ 	Scripting::fireEvent("game-start", rom, basename, name);
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/FileData.h ../src/EmulationStation-master/es-app/src/FileData.h
+--- EmulationStation-master/es-app/src/FileData.h	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/FileData.h	2026-12-12 03:49:47.426175213 +0000
+@@ -30,6 +30,10 @@
+ FileType stringToFileType(const char* str);
+ 
+ // A tree node that holds information for a file.
++// Pandory: what a zip holds: arcade, nes, sfc, md or console (a console game of unknown system)
++std::string zipClassOf(const std::string& path);
++void zipClassFlush();   // write the zip class cache now (so a power cut or a kill does not lose it)
++
+ class FileData
+ {
+ public:
+@@ -51,6 +55,9 @@
+ 	virtual const std::string getImagePath() const;
+ 
+ 	const std::vector<FileData*>& getChildrenListToDisplay();
++	// Pandory: text typed in SEARCH; while it is set, a list shows only the games whose name contains it (like %text%)
++	static void setNameFilter(SystemData* system, const std::string& text);
++	static const std::string& getNameFilter(SystemData* system);
+ 	std::vector<FileData*> getFilesRecursive(unsigned int typeMask, bool displayedOnly = false) const;
+ 
+ 	void addChild(FileData* file); // Error if mType != FOLDER
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/SystemData.cpp ../src/EmulationStation-master/es-app/src/SystemData.cpp
+--- EmulationStation-master/es-app/src/SystemData.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/SystemData.cpp	2026-12-12 03:27:41.218478326 +0000
+@@ -1,4 +1,8 @@
+ #include "SystemData.h"
++#include <SDL.h>
++#include <sys/stat.h>
++#include <map>
++#include <stdio.h>
+ 
+ #include "utils/FileSystemUtil.h"
+ #include "CollectionSystemManager.h"
+@@ -23,6 +27,8 @@
+ std::ranlux48 SystemData::sURNG = std::ranlux48(std::random_device()());
+ 
+ 
++unsigned& scanTotalMs() { static unsigned t = 0; return t; }
++
+ SystemData::SystemData(const std::string& name, const std::string& fullName, SystemEnvironmentData* envData, const std::string& themeFolder, bool CollectionSystem) :
+ 	mName(name), mFullName(fullName), mEnvData(envData), mThemeFolder(themeFolder), mIsCollectionSystem(CollectionSystem), mIsGameSystem(true)
+ {
+@@ -34,15 +40,22 @@
+ 		mRootFolder = new FileData(FOLDER, mEnvData->mStartPath, mEnvData, this);
+ 		mRootFolder->metadata.set("name", mFullName);
+ 
++		const Uint32 t0 = SDL_GetTicks();
+ 		if(!Settings::getInstance()->getBool("ParseGamelistOnly"))
+ 			populateFolder(mRootFolder);
++		const Uint32 t1 = SDL_GetTicks();
+ 
+ 		if(!Settings::getInstance()->getBool("IgnoreGamelist"))
+ 			parseGamelist(this);
++		const Uint32 t2 = SDL_GetTicks();
+ 
+ 		mRootFolder->sort(FileSorts::SortTypes.at(0));
+ 
+ 		indexAllGameFilters(mRootFolder);
++		const Uint32 t3 = SDL_GetTicks();
++		scanTotalMs() += t3 - t0;
++		// slow systems show up in es.log: list files / gamelist.xml / sort and index
++		if(t3 - t0 >= 100) fprintf(stderr, "es timing: scan %s: %u ms (files %u, gamelist %u, sort %u)\n", mName.c_str(), (unsigned)(t3 - t0), (unsigned)(t1 - t0), (unsigned)(t2 - t1), (unsigned)(t3 - t2));
+ 	}
+ 	else
+ 	{
+@@ -50,7 +63,9 @@
+ 		mRootFolder = new FileData(FOLDER, "" + name, mEnvData, this);
+ 	}
+ 	setIsGameSystemStatus();
+-	loadTheme();
++	// Pandory: an empty system is thrown away right after this, so its theme is not loaded (27 themes cost about a second)
++	if(CollectionSystem || mRootFolder->getChildren().size() > 0)
++		loadTheme();
+ }
+ 
+ SystemData::~SystemData()
+@@ -94,15 +109,60 @@
+ 	std::string extension;
+ 	bool isGame;
+ 	bool showHidden = Settings::getInstance()->getBool("ShowHiddenFiles");
+-	Utils::FileSystem::stringList dirContent = Utils::FileSystem::getDirContent(folderPath);
++	// Pandory: several systems list the same folder (roms: arcade, nes, snes, megadrive, consoles); read it once per start.
++	// Kept with the folder's change time, so a changed folder is read again.
++	static std::map<std::string, std::pair<long long, Utils::FileSystem::stringList> > dirMemo;
++	Utils::FileSystem::stringList dirContent;
++	{
++		struct stat dst; long long mt = stat(folderPath.c_str(), &dst) == 0 ? (long long)dst.st_mtime * 1000003LL + (long long)dst.st_size : -1;
++		std::map<std::string, std::pair<long long, Utils::FileSystem::stringList> >::iterator mi = dirMemo.find(folderPath);
++		if(mt != -1 && mi != dirMemo.end() && mi->second.first == mt)
++			dirContent = mi->second.second;
++		else
++		{
++			const Uint32 tl = SDL_GetTicks();
++			dirContent = Utils::FileSystem::getDirContent(folderPath);
++			if(SDL_GetTicks() - tl >= 100) fprintf(stderr, "es timing: read folder %s: %u entries, %u ms\n", folderPath.c_str(), (unsigned)dirContent.size(), (unsigned)(SDL_GetTicks() - tl));
++			if(mt != -1) dirMemo[folderPath] = std::make_pair(mt, dirContent);
++		}
++	}
++	// Pandory: the class of every zip of a shared folder is worked out once; the other systems of that folder skip the zips of
++	// another class straight away
++	static std::map<std::string, std::map<std::string, std::string> > classMemo;
++	std::map<std::string, std::string>* classes = NULL;
++	if(!mEnvData->mZipClass.empty())
++	{
++		std::map<std::string, std::map<std::string, std::string> >::iterator ci = classMemo.find(folderPath);
++		if(ci == classMemo.end())
++		{
++			std::map<std::string, std::string>& m = classMemo[folderPath];
++			for(Utils::FileSystem::stringList::const_iterator it = dirContent.cbegin(); it != dirContent.cend(); ++it)
++			{
++				const std::string e = Utils::FileSystem::getExtension(*it);
++				if(e == ".zip" || e == ".ZIP") m[*it] = zipClassOf(*it);
++			}
++			classes = &m;
++		}
++		else classes = &ci->second;
++	}
+ 	for(Utils::FileSystem::stringList::const_iterator it = dirContent.cbegin(); it != dirContent.cend(); ++it)
+ 	{
+ 		filePath = *it;
++		if(classes)
++		{
++			std::map<std::string, std::string>::const_iterator k = classes->find(filePath);
++			if(k != classes->end() && k->second != mEnvData->mZipClass)
++				continue;
++		}
+ 
+ 		// skip hidden files and folders
+ 		if(!showHidden && Utils::FileSystem::isHidden(filePath))
+ 			continue;
+ 
++		// Pandory: files or folders the system config asks to hide
++		if(!mEnvData->mSkipNames.empty() && ("," + mEnvData->mSkipNames + ",").find("," + Utils::FileSystem::getFileName(filePath) + ",") != std::string::npos)
++			continue;
++
+ 		//this is a little complicated because we allow a list of extensions to be defined (delimited with a space)
+ 		//we first get the extension of the file itself:
+ 		extension = Utils::FileSystem::getExtension(filePath);
+@@ -113,6 +173,9 @@
+ 		isGame = false;
+ 		if(std::find(mEnvData->mSearchExtensions.cbegin(), mEnvData->mSearchExtensions.cend(), extension) != mEnvData->mSearchExtensions.cend())
+ 		{
++			// Pandory: the numbered stock zips mix arcade, NES, SNES, Mega Drive ... games in one folder; sort them by what is inside
++			if(!mEnvData->mZipClass.empty() && (extension == ".zip" || extension == ".ZIP") && !classes && zipClassOf(filePath) != mEnvData->mZipClass)
++				continue;
+ 			FileData* newGame = new FileData(GAME, filePath, mEnvData, this);
+ 
+ 			// preventing new arcade assets to be added
+@@ -245,6 +308,9 @@
+ 	envData->mStartPath = path;
+ 	envData->mSearchExtensions = extensions;
+ 	envData->mLaunchCommand = cmd;
++	envData->mZipClass = system.child("zipclass").text().as_string("");
++	envData->mSkipNames = system.child("skip").text().as_string("");
++	envData->mVideos = system.child("videos").text().as_string("");
+ 	envData->mPlatformIds = platformIds;
+ 
+ 	SystemData* newSys = new SystemData(name, fullname, envData, themeFolder);
+@@ -493,9 +559,14 @@
+ {
+ 	std::string filePath;
+ 
+-	filePath = mRootFolder->getPath() + "/gamelist.xml";
+-	if(Utils::FileSystem::exists(filePath))
+-		return filePath;
++	// Pandory: several systems share the roms folder (sorted by zip content); each keeps its own gamelist/favorites
++	// in the home folder, otherwise they overwrite each other's roms/gamelist.xml and favorites vanish
++	if(mEnvData == NULL || mEnvData->mZipClass.empty())
++	{
++		filePath = mRootFolder->getPath() + "/gamelist.xml";
++		if(Utils::FileSystem::exists(filePath))
++			return filePath;
++	}
+ 
+ 	filePath = Utils::FileSystem::getHomePath() + "/.emulationstation/gamelists/" + mName + "/gamelist.xml";
+ 	if(forWrite) // make sure the directory exists if we're going to write to it, or crashes will happen
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/SystemData.h ../src/EmulationStation-master/es-app/src/SystemData.h
+--- EmulationStation-master/es-app/src/SystemData.h	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/SystemData.h	2026-12-11 20:01:24.381460812 +0000
+@@ -21,6 +21,9 @@
+ 	std::string mStartPath;
+ 	std::vector<std::string> mSearchExtensions;
+ 	std::string mLaunchCommand;
++	std::string mSkipNames; // Pandory: space-free names of files to hide (comma separated)
++	std::string mZipClass; // Pandory: only show zips of this kind (arcade, nes, sfc, md, console); empty = all
++	std::string mVideos;   // Pandory: "yes"/"no" = look for previews in the movies folder; empty = no for roms_pandory/* emulator systems
+ 	std::vector<PlatformIds::PlatformId> mPlatformIds;
+ };
+ 
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/SystemScreenSaver.cpp ../src/EmulationStation-master/es-app/src/SystemScreenSaver.cpp
+--- EmulationStation-master/es-app/src/SystemScreenSaver.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/SystemScreenSaver.cpp	2026-12-11 07:41:12.979114451 +0000
+@@ -4,7 +4,7 @@
+ #ifdef _OMX_
+ #include "components/VideoPlayerComponent.h"
+ #endif
+-#include "components/VideoVlcComponent.h"
++#include "components/VideoFFmpegComponent.h"
+ #include "CollectionSystemManager.h"
+ #include "utils/FileSystemUtil.h"
+ #include "views/gamelist/IGameListView.h"
+@@ -123,9 +123,9 @@
+ 	if (Settings::getInstance()->getBool("ScreenSaverOmxPlayer"))
+ 		mVideoScreensaver = new VideoPlayerComponent(mWindow, getTitlePath());
+ 	else
+-		mVideoScreensaver = new VideoVlcComponent(mWindow, getTitlePath());
++		mVideoScreensaver = new VideoFFmpegComponent(mWindow, getTitlePath());
+ #else
+-	mVideoScreensaver = new VideoVlcComponent(mWindow, getTitlePath());
++	mVideoScreensaver = new VideoFFmpegComponent(mWindow, getTitlePath());
+ #endif
+ 
+ 	mVideoScreensaver->topWindow(true);
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/components/ScraperSearchComponent.cpp ../src/EmulationStation-master/es-app/src/components/ScraperSearchComponent.cpp
+--- EmulationStation-master/es-app/src/components/ScraperSearchComponent.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/components/ScraperSearchComponent.cpp	2026-12-12 06:45:16.967908045 +0000
+@@ -26,7 +26,7 @@
+ 	mGrid.setEntry(std::make_shared<GuiComponent>(mWindow), Vector2i(0, 0), false, false, Vector2i(1, 3), GridFlags::BORDER_TOP | GridFlags::BORDER_BOTTOM);
+ 
+ 	// selected result name
+-	mResultName = std::make_shared<TextComponent>(mWindow, "Result name", Font::get(FONT_SIZE_MEDIUM), 0x777777FF);
++	mResultName = std::make_shared<TextComponent>(mWindow, "Result name", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF);
+ 
+ 	// selected result thumbnail
+ 	mResultThumbnail = std::make_shared<ImageComponent>(mWindow);
+@@ -34,13 +34,13 @@
+ 
+ 	// selected result desc + container
+ 	mDescContainer = std::make_shared<ScrollableContainer>(mWindow);
+-	mResultDesc = std::make_shared<TextComponent>(mWindow, "Result desc", Font::get(FONT_SIZE_SMALL), 0x777777FF);
++	mResultDesc = std::make_shared<TextComponent>(mWindow, "Result desc", Font::get(FONT_SIZE_SMALL), 0xC8CDD2FF);
+ 	mDescContainer->addChild(mResultDesc.get());
+ 	mDescContainer->setAutoScroll(true);
+ 
+ 	// metadata
+ 	auto font = Font::get(FONT_SIZE_SMALL); // this gets replaced in onSizeChanged() so its just a placeholder
+-	const unsigned int mdColor = 0x777777FF;
++	const unsigned int mdColor = 0xC8CDD2FF;
+ 	const unsigned int mdLblColor = 0x666666FF;
+ 	mMD_Rating = std::make_shared<RatingComponent>(mWindow);
+ 	mMD_ReleaseDate = std::make_shared<DateTimeEditComponent>(mWindow);
+@@ -228,7 +228,7 @@
+ 	mScraperResults = results;
+ 
+ 	auto font = Font::get(FONT_SIZE_MEDIUM);
+-	unsigned int color = 0x777777FF;
++	unsigned int color = 0xC8CDD2FF;
+ 	if(results.empty())
+ 	{
+ 		// Check if the scraper used is still valid
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiCollectionSystemsOptions.cpp ../src/EmulationStation-master/es-app/src/guis/GuiCollectionSystemsOptions.cpp
+--- EmulationStation-master/es-app/src/guis/GuiCollectionSystemsOptions.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/guis/GuiCollectionSystemsOptions.cpp	2026-12-12 06:45:16.970101589 +0000
+@@ -27,13 +27,13 @@
+ 	addSystemsToMenu();
+ 
+ 	// manage random collection
+-	addEntry("RANDOM GAME COLLECTION SETTINGS", 0x777777FF, true, [this] { openRandomCollectionSettings(); });
++	addEntry("RANDOM GAME COLLECTION SETTINGS", 0xC8CDD2FF, true, [this] { openRandomCollectionSettings(); });
+ 
+ 
+ 	ComponentListRow row;
+ 	if(CollectionSystemManager::get()->isEditing())
+ 	{
+-		row.addElement(std::make_shared<TextComponent>(mWindow, "FINISH EDITING '" + Utils::String::toUpper(CollectionSystemManager::get()->getEditingCollection()) + "' COLLECTION", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++		row.addElement(std::make_shared<TextComponent>(mWindow, "FINISH EDITING '" + Utils::String::toUpper(CollectionSystemManager::get()->getEditingCollection()) + "' COLLECTION", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+ 		row.makeAcceptInputHandler(std::bind(&GuiCollectionSystemsOptions::exitEditMode, this));
+ 		mMenu.addRow(row);
+ 	}
+@@ -43,7 +43,7 @@
+ 		std::vector<std::string> unusedFolders = CollectionSystemManager::get()->getUnusedSystemsFromTheme();
+ 		if (unusedFolders.size() > 0)
+ 		{
+-			addEntry("CREATE NEW CUSTOM COLLECTION FROM THEME", 0x777777FF, true,
++			addEntry("CREATE NEW CUSTOM COLLECTION FROM THEME", 0xC8CDD2FF, true,
+ 			[this, unusedFolders] {
+ 				auto s = new GuiSettings(mWindow, "SELECT THEME FOLDER");
+ 				std::shared_ptr< OptionListComponent<std::string> > folderThemes = std::make_shared< OptionListComponent<std::string> >(mWindow, "SELECT THEME FOLDER", true);
+@@ -59,7 +59,7 @@
+ 					};
+ 					row.makeAcceptInputHandler(createCollectionCall);
+ 
+-					auto themeFolder = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(name), Font::get(FONT_SIZE_SMALL), 0x777777FF);
++					auto themeFolder = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(name), Font::get(FONT_SIZE_SMALL), 0xC8CDD2FF);
+ 					row.addElement(themeFolder, true);
+ 					s->addRow(row);
+ 				}
+@@ -67,7 +67,7 @@
+ 			});
+ 		}
+ 
+-		row.addElement(std::make_shared<TextComponent>(mWindow, "CREATE NEW CUSTOM COLLECTION", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++		row.addElement(std::make_shared<TextComponent>(mWindow, "CREATE NEW CUSTOM COLLECTION", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+ 		auto createCustomCollection = [this](const std::string& newVal) {
+ 			std::string name = newVal;
+ 			// we need to store the first Gui and remove it, as it'll be deleted by the actual Gui
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiGameScraper.cpp ../src/EmulationStation-master/es-app/src/guis/GuiGameScraper.cpp
+--- EmulationStation-master/es-app/src/guis/GuiGameScraper.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/guis/GuiGameScraper.cpp	2026-12-12 06:45:16.970631632 +0000
+@@ -20,7 +20,7 @@
+ 	// row 0 is a spacer
+ 
+ 	mGameName = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(Utils::FileSystem::getFileName(mSearchParams.game->getPath())),
+-		Font::get(FONT_SIZE_MEDIUM), 0x777777FF, ALIGN_CENTER);
++		Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF, ALIGN_CENTER);
+ 	mGrid.setEntry(mGameName, Vector2i(0, 1), false, true);
+ 
+ 	// row 2 is a spacer
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiGamelistFilter.cpp ../src/EmulationStation-master/es-app/src/guis/GuiGamelistFilter.cpp
+--- EmulationStation-master/es-app/src/guis/GuiGamelistFilter.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/guis/GuiGamelistFilter.cpp	2026-12-12 06:45:16.970981535 +0000
+@@ -21,7 +21,7 @@
+ 
+ 	// show filtered menu
+ 	row.elements.clear();
+-	row.addElement(std::make_shared<TextComponent>(mWindow, "RESET ALL FILTERS", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++	row.addElement(std::make_shared<TextComponent>(mWindow, "RESET ALL FILTERS", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+ 	row.makeAcceptInputHandler(std::bind(&GuiGamelistFilter::resetAllFilters, this));
+ 	mMenu.addRow(row);
+ 	row.elements.clear();
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiGamelistOptions.cpp ../src/EmulationStation-master/es-app/src/guis/GuiGamelistOptions.cpp
+--- EmulationStation-master/es-app/src/guis/GuiGamelistOptions.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/guis/GuiGamelistOptions.cpp	2026-12-12 06:45:16.971336230 +0000
+@@ -1,6 +1,7 @@
+ #include "GuiGamelistOptions.h"
+ 
+ #include "guis/GuiGamelistFilter.h"
++#include "guis/GuiSearch.h"
+ #include "scrapers/Scraper.h"
+ #include "views/gamelist/IGameListView.h"
+ #include "views/UIModeController.h"
+@@ -10,6 +11,7 @@
+ #include "FileSorts.h"
+ #include "GuiMetaDataEd.h"
+ #include "SystemData.h"
++#include "utils/StringUtil.h"
+ #include "components/TextListComponent.h"
+ 
+ GuiGamelistOptions::GuiGamelistOptions(Window* window, SystemData* system) : GuiComponent(window),
+@@ -26,6 +28,19 @@
+ 	if (!mFromPlaceholder) {
+ 		row.elements.clear();
+ 
++		// search with an on-screen keyboard
++		row.elements.clear();
++		const std::string& nf = FileData::getNameFilter(CollectionSystemManager::get()->getSystemToView(system));
++		row.addElement(std::make_shared<TextComponent>(mWindow, nf.empty() ? std::string("SEARCH (VIRTUAL KEYBOARD)") : "SEARCH: " + Utils::String::toUpper(nf) + " (CHANGE / CLEAR)", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
++		row.addElement(makeArrow(mWindow), false);
++		row.makeAcceptInputHandler([this] {
++			IGameListView* list = getGamelist();
++			Window* w = mWindow;
++			delete this;
++			w->pushGui(new GuiSearch(w, list));
++		});
++		mMenu.addRow(row);
++
+ 		std::string currentSort = mSystem->getRootFolder()->getSortDescription();
+ 		std::string reqSort = FileSorts::SortTypes.at(0).description;
+ 
+@@ -60,7 +75,9 @@
+ 				}
+ 			}
+ 
+-			row.addElement(std::make_shared<TextComponent>(mWindow, "JUMP TO ...", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++			row.elements.clear();
++			row.input_handler = nullptr;
++			row.addElement(std::make_shared<TextComponent>(mWindow, "JUMP TO ...", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+ 			row.addElement(mJumpToLetterList, false);
+ 			row.input_handler = [&](InputConfig* config, Input input) {
+ 				if(config->isMappedTo("a", input) && input.value)
+@@ -85,7 +102,7 @@
+ 
+ 		if (!rpConfigSelected && useGamelistMedia && (!collectionsSelected || collectionsSelected && file->getType() == GAME)) {
+ 			row.elements.clear();
+-			row.addElement(std::make_shared<TextComponent>(mWindow, "LAUNCH SYSTEM SCREENSAVER", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++			row.addElement(std::make_shared<TextComponent>(mWindow, "LAUNCH SYSTEM SCREENSAVER", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+ 			row.makeAcceptInputHandler(std::bind(&GuiGamelistOptions::launchSystemScreenSaver, this));
+ 			mMenu.addRow(row);
+ 		}
+@@ -106,7 +123,7 @@
+ 	if(!Settings::getInstance()->getBool("ForceDisableFilters"))
+ 	{
+ 		row.elements.clear();
+-		row.addElement(std::make_shared<TextComponent>(mWindow, "FILTER GAMELIST", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++		row.addElement(std::make_shared<TextComponent>(mWindow, "FILTER GAMELIST", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+ 		row.addElement(makeArrow(mWindow), false);
+ 		row.makeAcceptInputHandler(std::bind(&GuiGamelistOptions::openGamelistFilter, this));
+ 		mMenu.addRow(row);
+@@ -119,7 +136,7 @@
+ 		CollectionSystemManager::get()->getCustomCollectionsBundle()->getName() == system->getName()))
+ 	{
+ 		row.elements.clear();
+-		row.addElement(std::make_shared<TextComponent>(mWindow, "ADD/REMOVE GAMES TO THIS GAME COLLECTION", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++		row.addElement(std::make_shared<TextComponent>(mWindow, "ADD/REMOVE GAMES TO THIS GAME COLLECTION", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+ 		row.makeAcceptInputHandler(std::bind(&GuiGamelistOptions::startEditMode, this));
+ 		mMenu.addRow(row);
+ 	}
+@@ -127,7 +144,7 @@
+ 	if(UIModeController::getInstance()->isUIModeFull() && CollectionSystemManager::get()->isEditing())
+ 	{
+ 		row.elements.clear();
+-		row.addElement(std::make_shared<TextComponent>(mWindow, "FINISH EDITING '" + Utils::String::toUpper(CollectionSystemManager::get()->getEditingCollection()) + "' COLLECTION", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++		row.addElement(std::make_shared<TextComponent>(mWindow, "FINISH EDITING '" + Utils::String::toUpper(CollectionSystemManager::get()->getEditingCollection()) + "' COLLECTION", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+ 		row.makeAcceptInputHandler(std::bind(&GuiGamelistOptions::exitEditMode, this));
+ 		mMenu.addRow(row);
+ 	}
+@@ -135,7 +152,7 @@
+ 	if(UIModeController::getInstance()->isUIModeFull() && system == CollectionSystemManager::get()->getRandomCollection())
+ 	{
+ 		row.elements.clear();
+-		row.addElement(std::make_shared<TextComponent>(mWindow, "GET NEW RANDOM GAMES", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++		row.addElement(std::make_shared<TextComponent>(mWindow, "GET NEW RANDOM GAMES", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+ 		row.makeAcceptInputHandler(std::bind(&GuiGamelistOptions::recreateCollection, this));
+ 		mMenu.addRow(row);
+ 	}
+@@ -146,7 +163,7 @@
+ 		std::string lblTxt = std::string("EDIT THIS ");
+ 		lblTxt += std::string((file->getType() == FOLDER ? "FOLDER" : "GAME"));
+ 		lblTxt += std::string("'S METADATA");
+-		row.addElement(std::make_shared<TextComponent>(mWindow, lblTxt, Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++		row.addElement(std::make_shared<TextComponent>(mWindow, lblTxt, Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+ 		row.addElement(makeArrow(mWindow), false);
+ 		row.makeAcceptInputHandler(std::bind(&GuiGamelistOptions::openMetaDataEd, this));
+ 		mMenu.addRow(row);
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiGeneralScreensaverOptions.cpp ../src/EmulationStation-master/es-app/src/guis/GuiGeneralScreensaverOptions.cpp
+--- EmulationStation-master/es-app/src/guis/GuiGeneralScreensaverOptions.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/guis/GuiGeneralScreensaverOptions.cpp	2026-12-12 06:45:16.968484810 +0000
+@@ -50,13 +50,13 @@
+ 
+ 	// show filtered menu
+ 	row.elements.clear();
+-	row.addElement(std::make_shared<TextComponent>(mWindow, "VIDEO SCREENSAVER SETTINGS", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++	row.addElement(std::make_shared<TextComponent>(mWindow, "VIDEO SCREENSAVER SETTINGS", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+ 	row.addElement(makeArrow(mWindow), false);
+ 	row.makeAcceptInputHandler(std::bind(&GuiGeneralScreensaverOptions::openVideoScreensaverOptions, this));
+ 	addRow(row);
+ 
+ 	row.elements.clear();
+-	row.addElement(std::make_shared<TextComponent>(mWindow, "SLIDESHOW SCREENSAVER SETTINGS", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++	row.addElement(std::make_shared<TextComponent>(mWindow, "SLIDESHOW SCREENSAVER SETTINGS", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+ 	row.addElement(makeArrow(mWindow), false);
+ 	row.makeAcceptInputHandler(std::bind(&GuiGeneralScreensaverOptions::openSlideshowScreensaverOptions, this));
+ 	addRow(row);
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiLaunchMenu.cpp ../src/EmulationStation-master/es-app/src/guis/GuiLaunchMenu.cpp
+--- EmulationStation-master/es-app/src/guis/GuiLaunchMenu.cpp	1970-01-01 00:00:00.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/guis/GuiLaunchMenu.cpp	2026-12-11 22:05:15.847352220 +0000
+@@ -0,0 +1,200 @@
++#include "GuiLaunchMenu.h"
++
++#include "renderers/Renderer.h"
++#include "utils/FileSystemUtil.h"
++#include "utils/StringUtil.h"
++#include "FileData.h"
++#include "InputManager.h"
++#include "Settings.h"
++#include "SystemData.h"
++#include "Window.h"
++#include <fstream>
++#include <vector>
++
++// choices.txt (in ES_DIR): lines "<rom file name or system name> = retroarch|standalone"; launch.sh reads it after choose.txt.
++static std::string choicesPath()
++{
++	const char* d = getenv("ES_DIR");
++	return std::string(d ? d : ".") + "/choices.txt";
++}
++
++static std::string readChoice(const std::string& key)
++{
++	std::ifstream f(choicesPath());
++	std::string line, found = "auto";
++	while (std::getline(f, line))
++	{
++		size_t eq = line.find('=');
++		if (eq == std::string::npos) continue;
++		std::string k = line.substr(0, eq), v = line.substr(eq + 1);
++		while (!k.empty() && k.back() == ' ') k.pop_back();
++		while (!v.empty() && v.front() == ' ') v.erase(0, 1);
++		while (!v.empty() && (v.back() == ' ' || v.back() == '\r')) v.pop_back();
++		if (k == key) found = v;
++	}
++	return found;
++}
++
++static void writeChoice(const std::string& key, const std::string& value)
++{
++	std::vector<std::string> lines;
++	{
++		std::ifstream f(choicesPath());
++		std::string line;
++		while (std::getline(f, line))
++		{
++			size_t eq = line.find('=');
++			std::string k = eq == std::string::npos ? line : line.substr(0, eq);
++			while (!k.empty() && k.back() == ' ') k.pop_back();
++			if (k != key && !line.empty()) lines.push_back(line);
++		}
++	}
++	if (value != "auto") lines.push_back(key + " = " + value);
++	std::ofstream o(choicesPath(), std::ios::trunc);
++	for (size_t i = 0; i < lines.size(); i++) o << lines[i] << "\n";
++}
++
++GuiLaunchMenu::GuiLaunchMenu(Window* window, FileData* game, const std::string& imagePath, bool canChooseEngine, const std::vector<std::string>& cores) : GuiComponent(window),
++	mGame(game), mImage(window), mTitle(window), mHint(window), mMenu(nullptr), mCores(cores), mCanEngine(canChooseEngine), mCanChoose(canChooseEngine || cores.size() >= 2),
++	mDone(false), mStart(false), mElapsed(0), mDelay(Settings::getInstance()->getInt("LaunchDelay")), mHold(Settings::getInstance()->getInt("LaunchHold")), mHoldTime(0), mHolding(false)
++{
++	mHolding = InputManager::getInstance()->anyButtonHeld();   // still holding the button that started the game = a hold
++	const float w = Renderer::getScreenWidth(), h = Renderer::getScreenHeight();
++	setSize(w, h);
++	if (!imagePath.empty())
++	{
++		mImage.setImage(imagePath);
++		mImage.setOrigin(0.5f, 0.5f);
++		mImage.setPosition(w * 0.5f, h * 0.42f);
++		mImage.setMaxSize(w * 0.7f, h * 0.6f);
++	}
++	mTitle.setFont(Font::get(FONT_SIZE_LARGE));
++	mTitle.setText(game->getName());
++	mTitle.setColor(0xFFFFFFFF);
++	mTitle.setHorizontalAlignment(ALIGN_CENTER);
++	mTitle.setSize(w, 0);
++	mTitle.setPosition(0, h * 0.74f);
++	mHint.setFont(Font::get(FONT_SIZE_SMALL));
++	mHint.setText(mCanChoose ? "HOLD ANY BUTTON FOR OPTIONS" : "STARTING...");
++	mHint.setColor(0xAAAAAAFF);
++	mHint.setHorizontalAlignment(ALIGN_CENTER);
++	mHint.setSize(w, 0);
++	mHint.setPosition(0, h * 0.88f);
++}
++
++GuiLaunchMenu::~GuiLaunchMenu() { delete mMenu; }
++
++void GuiLaunchMenu::update(int deltaTime)
++{
++	if (mMenu) return;
++	mElapsed += deltaTime;
++	if (mHolding)
++	{
++		mHoldTime += deltaTime;
++		if (mCanChoose && mHoldTime >= mHold) { openMenu(); return; }
++		if (!mCanChoose && mHoldTime >= mHold) mHint.setText("NO OTHER EMULATOR OR CORE FOR THIS GAME");
++	}
++	// time is up: start the game, unless a button is being held (then wait for the hold to finish or the button to be released)
++	if (mElapsed >= mDelay && !(mHolding && mCanChoose)) finish(true);
++}
++
++void GuiLaunchMenu::render(const Transform4x4f& parentTrans)
++{
++	Renderer::setMatrix(parentTrans);
++	Renderer::drawRect(0.f, 0.f, (float)Renderer::getScreenWidth(), (float)Renderer::getScreenHeight(), 0x000000FF, 0x000000FF);
++	if (!mMenu)
++	{
++		mImage.render(parentTrans);
++		mTitle.render(parentTrans);
++		mHint.render(parentTrans);
++	}
++	else
++		mMenu->render(parentTrans);
++}
++
++void GuiLaunchMenu::finish(bool start)
++{
++	if (start && mMenu && mCanChoose)
++	{
++		const std::string gameKey = Utils::FileSystem::getFileName(mGame->getPath());
++		const std::string sysKey = mGame->getSourceFileData()->getSystem()->getName();
++		const bool whole = mWholeSystem->getState();
++		if (mEngine && mCanEngine)
++		{
++			const std::string sel = mEngine->getSelected();
++			if (whole)
++			{
++				writeChoice(sysKey, sel);        // the whole system ...
++				writeChoice(gameKey, "auto");    // ... and this game follows it
++			}
++			else if (sel != mInitial)
++				writeChoice(gameKey, sel);       // only this game; nothing is written when nothing was changed
++		}
++		if (mCore)
++		{
++			const std::string sel = mCore->getSelected();   // "<name> core = <core>" lines, read by launch.sh
++			if (whole)
++			{
++				writeChoice(sysKey + " core", sel);
++				writeChoice(gameKey + " core", "auto");
++			}
++			else if (sel != mInitialCore)
++				writeChoice(gameKey + " core", sel);
++		}
++	}
++	mStart = start;
++	mDone = true;
++}
++
++void GuiLaunchMenu::openMenu()
++{
++	mMenu = new MenuComponent(mWindow, "LAUNCH OPTIONS");
++	mMenu->setPosition((Renderer::getScreenWidth() - mMenu->getSize().x()) / 2, Renderer::getScreenHeight() * 0.12f);
++	const std::string gameKey = Utils::FileSystem::getFileName(mGame->getPath());
++	const std::string sysKey = mGame->getSourceFileData()->getSystem()->getName();
++	std::string cur = readChoice(gameKey);
++	if (cur == "auto") cur = readChoice(sysKey);
++	mInitial = cur;
++	mEngine = std::make_shared< OptionListComponent<std::string> >(mWindow, "EMULATOR", false);
++	mEngine->add("AUTO", "auto", cur == "auto");
++	mEngine->add("STANDALONE", "standalone", cur == "standalone");
++	mEngine->add("RETROARCH", "retroarch", cur == "retroarch");
++	mWholeSystem = std::make_shared<SwitchComponent>(mWindow);
++	if (mCores.size() >= 2)
++	{
++		std::string curCore = readChoice(gameKey + " core");
++		if (curCore == "auto") curCore = readChoice(sysKey + " core");
++		mInitialCore = curCore;
++		mCore = std::make_shared< OptionListComponent<std::string> >(mWindow, "CORE", false);
++		mCore->add("AUTO", "auto", curCore == "auto");
++		for (size_t i = 0; i < mCores.size(); i++)
++			mCore->add(Utils::String::toUpper(mCores[i]), mCores[i], curCore == mCores[i]);
++	}
++	if (mCanChoose)
++	{
++		if (mCanEngine) mMenu->addWithLabel("EMULATOR", mEngine);
++		if (mCore) mMenu->addWithLabel("CORE", mCore);
++		mMenu->addWithLabel("FOR THE WHOLE SYSTEM", mWholeSystem);
++	}
++	mMenu->addButton("START", "start", [this] { finish(true); });
++	mMenu->addButton("CANCEL", "cancel", [this] { finish(false); });
++	mMenu->setPosition((Renderer::getScreenWidth() - mMenu->getSize().x()) / 2, Renderer::getScreenHeight() * 0.12f);
++}
++
++bool GuiLaunchMenu::input(InputConfig* config, Input input)
++{
++	if (!mMenu)
++	{
++		bool held = InputManager::getInstance()->anyButtonHeld();   // a quick tap does nothing; holding opens the menu
++		if (held && !mHolding) mHoldTime = 0;
++		mHolding = held || input.value != 0;
++		return true;
++	}
++	if (config->isMappedTo("b", input) && input.value != 0) { finish(false); return true; }
++	return mMenu->input(config, input);
++}
++
++std::vector<HelpPrompt> GuiLaunchMenu::getHelpPrompts()
++{
++	return mMenu ? mMenu->getHelpPrompts() : std::vector<HelpPrompt>();
++}
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiLaunchMenu.h ../src/EmulationStation-master/es-app/src/guis/GuiLaunchMenu.h
+--- EmulationStation-master/es-app/src/guis/GuiLaunchMenu.h	1970-01-01 00:00:00.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/guis/GuiLaunchMenu.h	2026-12-11 22:05:15.844382115 +0000
+@@ -0,0 +1,56 @@
++#pragma once
++#ifndef ES_APP_GUIS_GUI_LAUNCH_MENU_H
++#define ES_APP_GUIS_GUI_LAUNCH_MENU_H
++
++#include "components/ImageComponent.h"
++#include "components/MenuComponent.h"
++#include "components/OptionListComponent.h"
++#include "components/SwitchComponent.h"
++#include "components/TextComponent.h"
++#include "GuiComponent.h"
++
++class FileData;
++
++// Shown for a moment before a game starts: the game's picture and "press any button for options".
++// A button press opens a small menu (which emulator to use for this game or the whole system); no press starts the game.
++class GuiLaunchMenu : public GuiComponent
++{
++public:
++	GuiLaunchMenu(Window* window, FileData* game, const std::string& imagePath, bool canChooseEngine, const std::vector<std::string>& cores);
++	~GuiLaunchMenu();
++
++	void update(int deltaTime) override;
++	void render(const Transform4x4f& parentTrans) override;
++	bool input(InputConfig* config, Input input) override;
++	std::vector<HelpPrompt> getHelpPrompts() override;
++
++	bool done() const { return mDone; }
++	bool start() const { return mStart; }
++
++private:
++	void openMenu();
++	void finish(bool start);
++
++	FileData* mGame;
++	ImageComponent mImage;
++	TextComponent mTitle;
++	TextComponent mHint;
++	MenuComponent* mMenu;
++	std::shared_ptr< OptionListComponent<std::string> > mEngine;
++	std::shared_ptr< OptionListComponent<std::string> > mCore;   // RetroArch core, when the rule lists several
++	std::shared_ptr<SwitchComponent> mWholeSystem;
++	std::vector<std::string> mCores;
++	std::string mInitialCore;
++	bool mCanEngine;
++	std::string mInitial;   // emulator shown when the menu opened
++	bool mCanChoose;   // anything to choose: an emulator or a core
++	bool mDone;
++	bool mStart;
++	int mElapsed;
++	int mDelay;
++	int mHold;      // ms a button must be held to open the menu
++	int mHoldTime;      // how long the current press has been held
++	bool mHolding;
++};
++
++#endif
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiMenu.cpp ../src/EmulationStation-master/es-app/src/guis/GuiMenu.cpp
+--- EmulationStation-master/es-app/src/guis/GuiMenu.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/guis/GuiMenu.cpp	2026-12-12 06:58:19.432039392 +0000
+@@ -22,23 +22,63 @@
+ #include "FileSorts.h"
+ #include "views/gamelist/IGameListView.h"
+ #include "guis/GuiInfoPopup.h"
++#include <stdlib.h>
++#include <string.h>
++#include <stdio.h>
++#include <sys/stat.h>
++
++// Pandory: the USB-Ethernet drivers (pandory/es/drivers) are not loaded at boot; this loads them and asks for an address, once per boot
++static bool networkAvailable()
++{
++	const char* d = getenv("ES_DIR");
++	struct stat st;
++	return d && stat((std::string(d) + "/drivers/usbnet.ko").c_str(), &st) == 0;
++}
++static bool netLoaded()
++{
++	bool loaded = false;
++	FILE* f = fopen("/proc/modules", "r");
++	if(f)
++	{
++		char line[256];
++		while(fgets(line, sizeof(line), f)) if(strncmp(line, "usbnet ", 7) == 0) { loaded = true; break; }
++		fclose(f);
++	}
++	return loaded;
++}
++// 0 = started now, 1 = drivers were already loaded (only the address is asked for again), 2 = a start is still running, -1 = no drivers shipped
++// Decided from what is really loaded (/proc/modules), not from a marker file: nothing is loaded at boot.
++static int startNetwork()
++{
++	struct stat st;
++	if(!networkAvailable()) return -1;
++	if(stat("/tmp/es-net.running", &st) == 0) return 2;
++	const bool loaded = netLoaded();
++	system("( touch /tmp/es-net.running; sh \"$ES_DIR/net.sh\"; rm -f /tmp/es-net.running ) >/dev/null 2>&1 &");
++	return loaded ? 1 : 0;
++}
+ 
+ GuiMenu::GuiMenu(Window* window) : GuiComponent(window), mMenu(window, "MAIN MENU"), mVersion(window)
+ {
+ 	bool isFullUI = UIModeController::getInstance()->isUIModeFull();
+ 
+ 	if (isFullUI) {
+-		addEntry("SCRAPER", 0x777777FF, true, [this] { openScraperSettings(); });
+-		addEntry("SOUND SETTINGS", 0x777777FF, true, [this] { openSoundSettings(); });
+-		addEntry("UI SETTINGS", 0x777777FF, true, [this] { openUISettings(); });
+-		addEntry("GAME COLLECTION SETTINGS", 0x777777FF, true, [this] { openCollectionSystemSettings(); });
+-		addEntry("OTHER SETTINGS", 0x777777FF, true, [this] { openOtherSettings(); });
+-		addEntry("CONFIGURE INPUT", 0x777777FF, true, [this] { openConfigInput(); });
++		addEntry("SCRAPER", 0xC8CDD2FF, true, [this] { openScraperSettings(); });
++		if(networkAvailable())
++			addEntry("START NETWORK (USB ETHERNET)", 0xC8CDD2FF, false, [this] {
++				const int r = startNetwork();
++				mWindow->pushGui(new GuiMsgBox(mWindow, r == 0 ? "LOADING THE USB-ETHERNET DRIVERS AND ASKING FOR AN ADDRESS. THIS TAKES ABOUT 20 SECONDS (SEE PANDORY/ES/NET.LOG)." : r == 1 ? "THE DRIVERS ARE LOADED ALREADY. ASKING FOR AN ADDRESS AGAIN (SEE PANDORY/ES/NET.LOG)." : "THE NETWORK IS BEING STARTED, PLEASE WAIT (SEE PANDORY/ES/NET.LOG).", "OK", nullptr));
++			});
++		addEntry("SOUND SETTINGS", 0xC8CDD2FF, true, [this] { openSoundSettings(); });
++		addEntry("UI SETTINGS", 0xC8CDD2FF, true, [this] { openUISettings(); });
++		addEntry("GAME COLLECTION SETTINGS", 0xC8CDD2FF, true, [this] { openCollectionSystemSettings(); });
++		addEntry("OTHER SETTINGS", 0xC8CDD2FF, true, [this] { openOtherSettings(); });
++		addEntry("CONFIGURE INPUT", 0xC8CDD2FF, true, [this] { openConfigInput(); });
+ 	} else {
+-		addEntry("SOUND SETTINGS", 0x777777FF, true, [this] { openSoundSettings(); });
++		addEntry("SOUND SETTINGS", 0xC8CDD2FF, true, [this] { openSoundSettings(); });
+ 	}
+ 
+-	addEntry("QUIT", 0x777777FF, true, [this] {openQuitMenu(); });
++	addEntry("QUIT", 0xC8CDD2FF, true, [this] {openQuitMenu(); });
+ 
+ 	addChild(&mMenu);
+ 	addVersionInfo();
+@@ -48,6 +88,7 @@
+ 
+ void GuiMenu::openScraperSettings()
+ {
++	if(networkAvailable() && !netLoaded()) startNetwork();   // the scraper needs the network: drivers are loaded now if they were not yet
+ 	auto s = new GuiSettings(mWindow, "SCRAPER");
+ 
+ 	// scrape from
+@@ -74,7 +115,7 @@
+ 	openAndSave = [s, openAndSave] { s->save(); openAndSave(); };
+ 	row.makeAcceptInputHandler(openAndSave);
+ 
+-	auto scrape_now = std::make_shared<TextComponent>(mWindow, "SCRAPE NOW", Font::get(FONT_SIZE_MEDIUM), 0x777777FF);
++	auto scrape_now = std::make_shared<TextComponent>(mWindow, "SCRAPE NOW", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF);
+ 	auto bracket = makeArrow(mWindow);
+ 	row.addElement(scrape_now, true);
+ 	row.addElement(bracket, false);
+@@ -227,7 +268,7 @@
+ 	// screensaver
+ 	ComponentListRow screensaver_row;
+ 	screensaver_row.elements.clear();
+-	screensaver_row.addElement(std::make_shared<TextComponent>(mWindow, "SCREENSAVER SETTINGS", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++	screensaver_row.addElement(std::make_shared<TextComponent>(mWindow, "SCREENSAVER SETTINGS", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+ 	screensaver_row.addElement(makeArrow(mWindow), false);
+ 	screensaver_row.makeAcceptInputHandler(std::bind(&GuiMenu::openScreensaverOptions, this));
+ 	s->addRow(screensaver_row);
+@@ -550,7 +591,7 @@
+ 		} else {
+ 			row.makeAcceptInputHandler(restart_es_fx);
+ 		}
+-		row.addElement(std::make_shared<TextComponent>(window, "RESTART EMULATIONSTATION", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++		row.addElement(std::make_shared<TextComponent>(window, "RESTART EMULATIONSTATION", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+ 		s->addRow(row);
+ 
+ 		if(Settings::getInstance()->getBool("ShowExit"))
+@@ -568,7 +609,7 @@
+ 			} else {
+ 				row.makeAcceptInputHandler(quit_es_fx);
+ 			}
+-			row.addElement(std::make_shared<TextComponent>(window, "QUIT EMULATIONSTATION", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++			row.addElement(std::make_shared<TextComponent>(window, "QUIT EMULATIONSTATION", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+ 			s->addRow(row);
+ 		}
+ 	}
+@@ -589,7 +630,7 @@
+ 	} else {
+ 		row.makeAcceptInputHandler(reboot_sys_fx);
+ 	}
+-	row.addElement(std::make_shared<TextComponent>(window, "RESTART SYSTEM", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++	row.addElement(std::make_shared<TextComponent>(window, "RESTART SYSTEM", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+ 	s->addRow(row);
+ 
+ 	auto static shutdown_sys_fx = [] {
+@@ -608,7 +649,7 @@
+ 	} else {
+ 		row.makeAcceptInputHandler(shutdown_sys_fx);
+ 	}
+-	row.addElement(std::make_shared<TextComponent>(window, "SHUTDOWN SYSTEM", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++	row.addElement(std::make_shared<TextComponent>(window, "SHUTDOWN SYSTEM", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+ 	s->addRow(row);
+ 	mWindow->pushGui(s);
+ }
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiMetaDataEd.cpp ../src/EmulationStation-master/es-app/src/guis/GuiMetaDataEd.cpp
+--- EmulationStation-master/es-app/src/guis/GuiMetaDataEd.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/guis/GuiMetaDataEd.cpp	2026-12-12 06:45:16.970389315 +0000
+@@ -42,7 +42,7 @@
+ 	mTitle = std::make_shared<TextComponent>(mWindow, "EDIT METADATA", Font::get(FONT_SIZE_LARGE), 0x555555FF, ALIGN_CENTER);
+ 	std::string tgt = md->getType() == GAME_METADATA ? "GAME" : "FOLDER";
+ 	std::string subt = tgt + ": " + Utils::String::toUpper(Utils::FileSystem::getFileName(scraperParams.game->getPath()));
+-	mSubtitle = std::make_shared<TextComponent>(mWindow, subt, Font::get(FONT_SIZE_SMALL), 0x777777FF, ALIGN_CENTER);
++	mSubtitle = std::make_shared<TextComponent>(mWindow, subt, Font::get(FONT_SIZE_SMALL), 0xC8CDD2FF, ALIGN_CENTER);
+ 	mHeaderGrid->setEntry(mTitle, Vector2i(0, 1), false, true);
+ 	mHeaderGrid->setEntry(mSubtitle, Vector2i(0, 3), false, true);
+ 
+@@ -67,7 +67,7 @@
+ 		if (iter->type == MD_DATE) {
+ 			lblTxt += " (" + DateTimeComponent::getDateformatTip() + ")";
+ 		}
+-		auto lbl = std::make_shared<TextComponent>(mWindow, lblTxt, Font::get(FONT_SIZE_SMALL), 0x777777FF);
++		auto lbl = std::make_shared<TextComponent>(mWindow, lblTxt, Font::get(FONT_SIZE_SMALL), 0xC8CDD2FF);
+ 		row.addElement(lbl, true); // label
+ 
+ 		switch(iter->type)
+@@ -118,7 +118,7 @@
+ 		default:
+ 			{
+ 				// MD_STRING
+-				ed = std::make_shared<TextComponent>(window, "", Font::get(FONT_SIZE_SMALL, FONT_PATH_LIGHT), 0x777777FF, ALIGN_RIGHT);
++				ed = std::make_shared<TextComponent>(window, "", Font::get(FONT_SIZE_SMALL, FONT_PATH_LIGHT), 0xC8CDD2FF, ALIGN_RIGHT);
+ 				const float height = lbl->getSize().y() * 0.71f;
+ 				ed->setSize(0, height);
+ 				row.addElement(ed, true);
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiRandomCollectionOptions.cpp ../src/EmulationStation-master/es-app/src/guis/GuiRandomCollectionOptions.cpp
+--- EmulationStation-master/es-app/src/guis/GuiRandomCollectionOptions.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/guis/GuiRandomCollectionOptions.cpp	2026-12-12 06:45:16.970807073 +0000
+@@ -24,9 +24,9 @@
+ void GuiRandomCollectionOptions::initializeMenu()
+ {
+ 	// get collections
+-	addEntry("INCLUDE SYSTEMS", 0x777777FF, true, [this] { selectSystems(); });
+-	addEntry("INCLUDE AUTO COLLECTIONS", 0x777777FF, true, [this] { selectAutoCollections(); });
+-	addEntry("INCLUDE CUSTOM COLLECTIONS", 0x777777FF, true, [this] { selectCustomCollections(); });
++	addEntry("INCLUDE SYSTEMS", 0xC8CDD2FF, true, [this] { selectSystems(); });
++	addEntry("INCLUDE AUTO COLLECTIONS", 0xC8CDD2FF, true, [this] { selectAutoCollections(); });
++	addEntry("INCLUDE CUSTOM COLLECTIONS", 0xC8CDD2FF, true, [this] { selectCustomCollections(); });
+ 
+ 	// Add option to exclude games from a collection
+ 	exclusionCollection = std::make_shared< OptionListComponent<std::string> >(mWindow, "EXCLUDE GAMES FROM", false);
+@@ -155,7 +155,7 @@
+ 			{
+ 				colItems->add(std::to_string(i), i, i == selectedValue);
+ 			}
+-			row.addElement(std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(label), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++			row.addElement(std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(label), Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+ 			row.addElement(colItems, false);
+ 
+ 			s->addRow(row);
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiScraperMulti.cpp ../src/EmulationStation-master/es-app/src/guis/GuiScraperMulti.cpp
+--- EmulationStation-master/es-app/src/guis/GuiScraperMulti.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/guis/GuiScraperMulti.cpp	2026-12-12 06:45:16.971944564 +0000
+@@ -32,7 +32,7 @@
+ 	mTitle = std::make_shared<TextComponent>(mWindow, "SCRAPING IN PROGRESS", Font::get(FONT_SIZE_LARGE), 0x555555FF, ALIGN_CENTER);
+ 	mGrid.setEntry(mTitle, Vector2i(0, 0), false, true);
+ 
+-	mSystem = std::make_shared<TextComponent>(mWindow, "SYSTEM", Font::get(FONT_SIZE_MEDIUM), 0x777777FF, ALIGN_CENTER);
++	mSystem = std::make_shared<TextComponent>(mWindow, "SYSTEM", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF, ALIGN_CENTER);
+ 	mGrid.setEntry(mSystem, Vector2i(0, 1), false, true);
+ 
+ 	mSubtitle = std::make_shared<TextComponent>(mWindow, "subtitle text", Font::get(FONT_SIZE_SMALL), 0x888888FF, ALIGN_CENTER);
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiScreensaverOptions.cpp ../src/EmulationStation-master/es-app/src/guis/GuiScreensaverOptions.cpp
+--- EmulationStation-master/es-app/src/guis/GuiScreensaverOptions.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/guis/GuiScreensaverOptions.cpp	2026-12-12 06:45:16.972082842 +0000
+@@ -73,7 +73,7 @@
+ {
+ 	row.elements.clear();
+ 
+-	auto lbl = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(label), Font::get(FONT_SIZE_MEDIUM), 0x777777FF);
++	auto lbl = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(label), Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF);
+ 	row.addElement(lbl, true); // label
+ 
+ 	row.addElement(ed, true);
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiSearch.cpp ../src/EmulationStation-master/es-app/src/guis/GuiSearch.cpp
+--- EmulationStation-master/es-app/src/guis/GuiSearch.cpp	1970-01-01 00:00:00.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/guis/GuiSearch.cpp	2026-12-12 06:47:25.158660995 +0000
+@@ -0,0 +1,172 @@
++#include "guis/GuiSearch.h"
++
++#include "views/gamelist/IGameListView.h"
++#include "FileData.h"
++#include "CollectionSystemManager.h"
++#include "SystemData.h"
++#include "InputManager.h"
++#include "Window.h"
++#include "renderers/Renderer.h"
++#include "resources/Font.h"
++#include <memory>
++#include <algorithm>
++#include <ctype.h>
++
++static std::string lower(std::string s)
++{
++	for(size_t i = 0; i < s.size(); i++) s[i] = (char)tolower((unsigned char)s[i]);
++	return s;
++}
++
++GuiSearch::GuiSearch(Window* window, IGameListView* list) : GuiComponent(window), mList(list), mRow(1), mCol(0), mMatches(0)
++{
++	const char* keys[] = { "1234567890", "QWERTYUIOP", "ASDFGHJKL-", "ZXCVBNM'.:" };
++	for(int r = 0; r < 4; r++)
++	{
++		std::vector<std::string> row;
++		for(const char* c = keys[r]; *c; c++) row.push_back(std::string(1, *c));
++		mRows.push_back(row);
++	}
++	std::vector<std::string> last;
++	last.push_back("SPACE"); last.push_back("DEL"); last.push_back("NEXT"); last.push_back("DONE");
++	mRows.push_back(last);
++	setSize((float)Renderer::getScreenWidth(), (float)Renderer::getScreenHeight());
++	// a search that is still filtering the list is shown again, so it can be changed or deleted (delete it all: every game again)
++	if(list->getCursor())
++	{
++		mText = FileData::getNameFilter(CollectionSystemManager::get()->getSystemToView(list->getCursor()->getSystem()));
++		for(size_t i = 0; i < mText.size(); i++) mText[i] = (char)toupper((unsigned char)mText[i]);
++	}
++	mMatches = countMatches();
++}
++
++int GuiSearch::countMatches() const
++{
++	if(mText.empty()) return 0;
++	SystemData* sys = CollectionSystemManager::get()->getSystemToView(mList->getCursor()->getSystem());
++	const std::string saved = FileData::getNameFilter(sys);
++	FileData::setNameFilter(sys, "");
++	const std::vector<FileData*> files = mList->getCursor()->getParent()->getChildrenListToDisplay();
++	FileData::setNameFilter(sys, saved);
++	std::string q = lower(mText);
++	int n = 0;
++	for(size_t i = 0; i < files.size(); i++)
++		if(lower(files[i]->getName()).find(q) != std::string::npos) n++;
++	return n;
++}
++
++void GuiSearch::jump(bool next)
++{
++	if(mText.empty()) return;
++	const std::vector<FileData*>& files = mList->getCursor()->getParent()->getChildrenListToDisplay();
++	if(files.empty()) return;
++	std::string q = lower(mText);
++	size_t cur = 0;
++	for(size_t i = 0; i < files.size(); i++)
++		if(files[i] == mList->getCursor()) { cur = i; break; }
++	size_t start = next ? cur + 1 : 0;
++	// typing: stay on the current game if it still matches, otherwise the first game that starts with the text, then one that contains it
++	if(!next)
++	{
++		if(lower(files[cur]->getName()).find(q) != std::string::npos) return;
++		for(size_t i = 0; i < files.size(); i++)
++			if(lower(files[i]->getName()).compare(0, q.size(), q) == 0) { mList->setCursor(files[i]); return; }
++	}
++	for(size_t k = 0; k < files.size(); k++)
++	{
++		size_t i = (start + k) % files.size();
++		if(lower(files[i]->getName()).find(q) != std::string::npos) { mList->setCursor(files[i]); return; }
++	}
++}
++
++void GuiSearch::press()
++{
++	const std::string& k = mRows[mRow][mCol];
++	if(k == "SPACE") mText += " ";
++	else if(k == "DEL") { if(!mText.empty()) mText.erase(mText.size() - 1); }
++	else if(k == "NEXT") { jump(true); return; }
++	else if(k == "DONE") { delete this; return; }
++	else mText += k;
++	mMatches = countMatches();
++	applyFilter();
++	jump(false);
++}
++
++// the list behind shows only the matching games (nothing typed, or nothing matches: every game)
++void GuiSearch::applyFilter()
++{
++	FileData* cur = mList->getCursor();
++	if(!cur || cur->isPlaceHolder()) return;
++	SystemData* sys = CollectionSystemManager::get()->getSystemToView(cur->getSystem());
++	FileData::setNameFilter(sys, mMatches > 0 ? mText : "");
++	mList->onFileChanged(cur, FILE_SORTED);
++}
++
++bool GuiSearch::input(InputConfig* config, Input input)
++{
++	if(input.value == 0) return true;
++	if(config->isMappedLike("up", input)) { if(mRow > 0) mRow--; }
++	else if(config->isMappedLike("down", input)) { if(mRow < (int)mRows.size() - 1) mRow++; }
++	else if(config->isMappedLike("left", input)) { if(mCol > 0) mCol--; else mCol = (int)mRows[mRow].size() - 1; }
++	else if(config->isMappedLike("right", input)) { if(mCol < (int)mRows[mRow].size() - 1) mCol++; else mCol = 0; }
++	else if(config->isMappedTo("a", input)) { press(); return true; }
++	else if(config->isMappedTo("b", input))
++	{
++		if(mText.empty()) { applyFilter(); delete this; return true; }
++		mText.erase(mText.size() - 1); mMatches = countMatches(); applyFilter(); jump(false);
++		return true;
++	}
++	else if(config->isMappedTo("start", input) || config->isMappedTo("select", input)) { delete this; return true; }
++	if(mCol >= (int)mRows[mRow].size()) mCol = (int)mRows[mRow].size() - 1;
++	return true;
++}
++
++void GuiSearch::render(const Transform4x4f& parentTrans)
++{
++	Transform4x4f trans = parentTrans * getTransform();
++	Renderer::setMatrix(trans);
++	float W = Renderer::getScreenWidth(), H = Renderer::getScreenHeight();
++	Renderer::drawRect(0.f, 0.f, W, H, 0x000000F6, 0x000000F6);
++
++	std::shared_ptr<Font> font = Font::get(FONT_SIZE_MEDIUM);
++	std::string shown = "SEARCH: " + mText + "_";
++	{
++		std::unique_ptr<TextCache> tc(font->buildTextCache(shown, W * 0.06f, H * 0.05f, 0xFFFFFFFF));
++		font->renderTextCache(tc.get());
++	}
++	char buf[64];
++	snprintf(buf, sizeof(buf), "%d found", mMatches);
++	{
++		std::unique_ptr<TextCache> tc(font->buildTextCache(buf, W * 0.06f, H * 0.05f + font->getHeight(), 0xD4B85AFF));
++		font->renderTextCache(tc.get());
++	}
++
++	float keyW = W * 0.075f, keyH = H * 0.1f, gap = W * 0.008f;
++	float top = H * 0.28f;
++	for(size_t r = 0; r < mRows.size(); r++)
++	{
++		bool last = (r == mRows.size() - 1);
++		size_t n = mRows[r].size();
++		float cw = last ? W * 0.18f : keyW;
++		float rowW = n * cw + (n - 1) * gap;
++		float x0 = (W - rowW) / 2;
++		for(size_t c = 0; c < n; c++)
++		{
++			float x = x0 + c * (cw + gap), y = top + r * (keyH + gap);
++			bool sel = ((int)r == mRow && (int)c == mCol);
++			Renderer::drawRect(x, y, cw, keyH, sel ? 0xD4B85AFF : 0x1B2630FF, sel ? 0xD4B85AFF : 0x1B2630FF);
++			Vector2f sz = font->sizeText(mRows[r][c]);
++			std::unique_ptr<TextCache> tc(font->buildTextCache(mRows[r][c], x + (cw - sz.x()) / 2, y + (keyH - sz.y()) / 2, (sel ? 0x11171DFF : 0xFFFFFFFF)));
++			font->renderTextCache(tc.get());
++		}
++	}
++}
++
++std::vector<HelpPrompt> GuiSearch::getHelpPrompts()
++{
++	std::vector<HelpPrompt> prompts;
++	prompts.push_back(HelpPrompt("up/down/left/right", "choose"));
++	prompts.push_back(HelpPrompt("a", "type"));
++	prompts.push_back(HelpPrompt("b", "delete / close"));
++	return prompts;
++}
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiSearch.h ../src/EmulationStation-master/es-app/src/guis/GuiSearch.h
+--- EmulationStation-master/es-app/src/guis/GuiSearch.h	1970-01-01 00:00:00.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/guis/GuiSearch.h	2026-12-12 03:49:47.429682852 +0000
+@@ -0,0 +1,35 @@
++#pragma once
++#ifndef ES_APP_GUIS_GUI_SEARCH_H
++#define ES_APP_GUIS_GUI_SEARCH_H
++
++#include "GuiComponent.h"
++#include <string>
++#include <vector>
++
++class IGameListView;
++
++// On-screen keyboard that jumps the game list to the first game whose name contains the typed text.
++class GuiSearch : public GuiComponent
++{
++public:
++	GuiSearch(Window* window, IGameListView* list);
++
++	bool input(InputConfig* config, Input input) override;
++	void render(const Transform4x4f& parentTrans) override;
++	std::vector<HelpPrompt> getHelpPrompts() override;
++
++private:
++	void press();
++	void jump(bool next);
++	void applyFilter();
++	int countMatches() const;
++
++	IGameListView* mList;
++	std::string mText;
++	std::vector<std::vector<std::string> > mRows;
++	int mRow;
++	int mCol;
++	int mMatches;
++};
++
++#endif
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiSlideshowScreensaverOptions.cpp ../src/EmulationStation-master/es-app/src/guis/GuiSlideshowScreensaverOptions.cpp
+--- EmulationStation-master/es-app/src/guis/GuiSlideshowScreensaverOptions.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/guis/GuiSlideshowScreensaverOptions.cpp	2026-12-12 06:45:16.971778960 +0000
+@@ -30,7 +30,7 @@
+ 	});
+ 
+ 	// background audio file
+-	auto sss_bg_audio_file = std::make_shared<TextComponent>(mWindow, "", Font::get(FONT_SIZE_SMALL), 0x777777FF);
++	auto sss_bg_audio_file = std::make_shared<TextComponent>(mWindow, "", Font::get(FONT_SIZE_SMALL), 0xC8CDD2FF);
+ 	addEditableTextComponent(row, "BACKGROUND AUDIO", sss_bg_audio_file, Settings::getInstance()->getString("SlideshowScreenSaverBackgroundAudioFile"));
+ 	addSaveFunc([sss_bg_audio_file] {
+ 		Settings::getInstance()->setString("SlideshowScreenSaverBackgroundAudioFile", sss_bg_audio_file->getValue());
+@@ -43,7 +43,7 @@
+ 	addSaveFunc([sss_custom_source] { Settings::getInstance()->setBool("SlideshowScreenSaverCustomMediaSource", sss_custom_source->getState()); });
+ 
+ 	// custom media directory
+-	auto sss_media_dir = std::make_shared<TextComponent>(mWindow, "", Font::get(FONT_SIZE_SMALL), 0x777777FF);
++	auto sss_media_dir = std::make_shared<TextComponent>(mWindow, "", Font::get(FONT_SIZE_SMALL), 0xC8CDD2FF);
+ 	addEditableTextComponent(row, "CUSTOM MEDIA DIR", sss_media_dir, Settings::getInstance()->getString("SlideshowScreenSaverMediaDir"));
+ 	addSaveFunc([sss_media_dir] {
+ 		Settings::getInstance()->setString("SlideshowScreenSaverMediaDir", sss_media_dir->getValue());
+@@ -58,14 +58,14 @@
+ 	});
+ 
+ 	// custom image filter
+-	auto sss_image_filter = std::make_shared<TextComponent>(mWindow, "", Font::get(FONT_SIZE_SMALL), 0x777777FF);
++	auto sss_image_filter = std::make_shared<TextComponent>(mWindow, "", Font::get(FONT_SIZE_SMALL), 0xC8CDD2FF);
+ 	addEditableTextComponent(row, "CUSTOM IMAGE FILTER", sss_image_filter, Settings::getInstance()->getString("SlideshowScreenSaverImageFilter"));
+ 	addSaveFunc([sss_image_filter] {
+ 		Settings::getInstance()->setString("SlideshowScreenSaverImageFilter", sss_image_filter->getValue());
+ 	});
+ 
+ 	// custom video filter
+-	auto sss_video_filter = std::make_shared<TextComponent>(mWindow, "", Font::get(FONT_SIZE_SMALL), 0x777777FF);
++	auto sss_video_filter = std::make_shared<TextComponent>(mWindow, "", Font::get(FONT_SIZE_SMALL), 0xC8CDD2FF);
+ 	// set y-size >0 on last TextComponent in menu to assure proper fit into available row height
+ 	sss_video_filter->setSize(Vector2f(0, Font::get(FONT_SIZE_SMALL)->getLetterHeight()));
+ 	addEditableTextComponent(row, "CUSTOM VIDEO FILTER", sss_video_filter, Settings::getInstance()->getString("SlideshowScreenSaverVideoFilter"));
+@@ -82,7 +82,7 @@
+ {
+ 	row.elements.clear();
+ 
+-	auto lbl = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(label), Font::get(FONT_SIZE_MEDIUM), 0x777777FF);
++	auto lbl = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(label), Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF);
+ 	row.addElement(lbl, true); // label
+ 
+ 	row.addElement(component, false, true);
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiVideoScreensaverOptions.cpp ../src/EmulationStation-master/es-app/src/guis/GuiVideoScreensaverOptions.cpp
+--- EmulationStation-master/es-app/src/guis/GuiVideoScreensaverOptions.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/guis/GuiVideoScreensaverOptions.cpp	2026-12-12 06:45:16.969749023 +0000
+@@ -82,14 +82,14 @@
+ 	});
+ 
+ 	// Define subtitle font
+-	auto ss_omx_font_file = std::make_shared<TextComponent>(mWindow, "", Font::get(FONT_SIZE_SMALL), 0x777777FF);
++	auto ss_omx_font_file = std::make_shared<TextComponent>(mWindow, "", Font::get(FONT_SIZE_SMALL), 0xC8CDD2FF);
+ 	addEditableTextComponent(row, "OMX: PATH TO FONT FILE", ss_omx_font_file, Settings::getInstance()->getString("SubtitleFont"));
+ 	addSaveFunc([ss_omx_font_file] {
+ 		Settings::getInstance()->setString("SubtitleFont", ss_omx_font_file->getValue());
+ 	});
+ 
+ 	// Define subtitle italic font
+-	auto ss_omx_italic_font_file = std::make_shared<TextComponent>(mWindow, "", Font::get(FONT_SIZE_SMALL), 0x777777FF);
++	auto ss_omx_italic_font_file = std::make_shared<TextComponent>(mWindow, "", Font::get(FONT_SIZE_SMALL), 0xC8CDD2FF);
+ 	addEditableTextComponent(row, "OMX: PATH TO ITALIC FONT FILE", ss_omx_italic_font_file, Settings::getInstance()->getString("SubtitleItalicFont"));
+ 	addSaveFunc([ss_omx_italic_font_file] {
+ 		Settings::getInstance()->setString("SubtitleItalicFont", ss_omx_italic_font_file->getValue());
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/main.cpp ../src/EmulationStation-master/es-app/src/main.cpp
+--- EmulationStation-master/es-app/src/main.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/main.cpp	2026-12-12 02:19:51.511392503 +0000
+@@ -1,6 +1,65 @@
+ //EmulationStation, a graphical front-end for ROM browsing. Created by Alec "Aloshi" Lofquist.
+ //http://www.aloshi.com
+ 
++#include <signal.h>
++static volatile sig_atomic_t g_es_term = 0;
++static void esTermHandler(int) { g_es_term = 1; }
++
++// Pandory: when ES crashes, write where (fault address, program counter, return addresses, memory map of "es") to stderr = es.log.
++// With the unstripped build (es.debug) addr2line turns the numbers into function names and lines.
++#include <execinfo.h>
++#include <ucontext.h>
++#include <fcntl.h>
++#include <unistd.h>
++#include <string.h>
++static void esPutHex(unsigned long v)
++{
++	char b[24]; int n = 0; b[n++] = '0'; b[n++] = 'x';
++	for(int sh = (int)sizeof(unsigned long) * 8 - 4; sh >= 0; sh -= 4) b[n++] = "0123456789abcdef"[(v >> sh) & 15];
++	b[n++] = ' '; if(write(2, b, n) < 0) {}
++}
++static void esPutStr(const char* t) { if(write(2, t, strlen(t)) < 0) {} }
++static void esCrashHandler(int sig, siginfo_t* si, void* ctx)
++{
++	esPutStr("\n*** CRASH signal "); esPutHex((unsigned long)sig); esPutStr("fault address "); esPutHex((unsigned long)si->si_addr);
++#ifdef __arm__
++	ucontext_t* uc = (ucontext_t*)ctx;
++	esPutStr("pc "); esPutHex(uc->uc_mcontext.arm_pc); esPutStr("lr "); esPutHex(uc->uc_mcontext.arm_lr); esPutStr("sp "); esPutHex(uc->uc_mcontext.arm_sp);
++#else
++	(void)ctx;
++#endif
++	esPutStr("\nbacktrace:\n");
++	void* bt[32]; int n = backtrace(bt, 32); backtrace_symbols_fd(bt, n, 2);
++	esPutStr("maps (es and libraries):\n");
++	int fd = open("/proc/self/maps", O_RDONLY);
++	if(fd >= 0)
++	{
++		// whole file in pieces; a line is printed when it names a file (a library or es itself) or is the heap
++		static char buf[4096]; size_t have = 0; ssize_t len;
++		while((len = read(fd, buf + have, sizeof(buf) - 1 - have)) > 0)
++		{
++			have += (size_t)len; buf[have] = 0;
++			char* line = buf; char* nl;
++			while((nl = strchr(line, '\n')) != 0)
++			{
++				*nl = 0;
++				if(strchr(line, '/') || strstr(line, "[heap]")) { esPutStr(line); esPutStr("\n"); }
++				line = nl + 1;
++			}
++			have = strlen(line); memmove(buf, line, have);
++		}
++		close(fd);
++	}
++	esPutStr("*** end of crash report\n");
++	signal(sig, SIG_DFL); raise(sig);
++}
++static void esInstallCrashHandler()
++{
++	struct sigaction sa; memset(&sa, 0, sizeof(sa));
++	sa.sa_sigaction = esCrashHandler; sa.sa_flags = SA_SIGINFO | SA_RESETHAND; sigemptyset(&sa.sa_mask);
++	int sigs[] = { SIGBUS, SIGSEGV, SIGILL, SIGFPE, SIGABRT };
++	for(unsigned i = 0; i < sizeof(sigs) / sizeof(sigs[0]); i++) sigaction(sigs[i], &sa, NULL);
++}
+ #include "guis/GuiDetectDevice.h"
+ #include "guis/GuiMsgBox.h"
+ #include "utils/FileSystemUtil.h"
+@@ -18,7 +77,7 @@
+ #include "Settings.h"
+ #include "SystemData.h"
+ #include "SystemScreenSaver.h"
+-#include "components/VideoVlcComponent.h"
++#include "components/VideoFFmpegComponent.h"
+ #include <SDL_events.h>
+ #include <SDL_main.h>
+ #include <SDL_timer.h>
+@@ -28,7 +87,6 @@
+ #include <Windows.h>
+ #endif
+ 
+-#include <FreeImage.h>
+ 
+ bool scrape_cmdline = false;
+ 
+@@ -291,6 +349,8 @@
+ 	Log::close();
+ }
+ 
++unsigned& scanTotalMs();
++
+ int main(int argc, char* argv[])
+ {
+ 	std::locale::global(std::locale("C"));
+@@ -373,6 +433,7 @@
+ 		}
+ 	}
+ 
++	fprintf(stderr, "es timing: window up at %u ms\n", (unsigned)SDL_GetTicks());
+ 	const char* errorMsg = NULL;
+ 	if(!loadSystemConfigFile(splashScreen ? &window : nullptr, &errorMsg))
+ 	{
+@@ -403,7 +464,13 @@
+ 
+ 	// preload what we can right away instead of waiting for the user to select it
+ 	// this makes for no delays when accessing content, but a longer startup time
+-	ViewController::get()->preload();
++	zipClassFlush();
++	fprintf(stderr, "es timing: systems loaded at %u ms (all scans together %u ms)\n", (unsigned)SDL_GetTicks(), scanTotalMs());
++	// Pandory: building every system's list view at start costs seconds on this CPU (worst on a cold boot); by default each is
++	// built when it is first opened. <bool name="PreloadUI" value="true" /> in es_settings.cfg brings the old behaviour back.
++	if(Settings::getInstance()->getBool("PreloadUI"))
++		ViewController::get()->preload();
++	fprintf(stderr, "es timing: ready at %u ms\n", (unsigned)SDL_GetTicks());
+ 
+ 	if(splashScreen)
+ 		window.renderLoadingScreen("Done.");
+@@ -426,9 +493,13 @@
+ 	int ps_time = SDL_GetTicks();
+ 
+ 	bool running = true;
++	esInstallCrashHandler();
++	signal(SIGTERM, esTermHandler);
++	signal(SIGINT, esTermHandler);
+ 
+ 	while(running)
+ 	{
++		if(g_es_term) { running = false; break; }
+ 		SDL_Event event;
+ 		bool ps_standby = PowerSaver::getState() && (int) SDL_GetTicks() - ps_time > PowerSaver::getMode();
+ 
+@@ -486,9 +557,9 @@
+ 	window.deinit();
+ 
+ 	// Join the VLC cleanup worker and release the VLC instance. Must happen after
+-	// window.deinit() so all VideoVlcComponents are destroyed and their final
++	// window.deinit() so all VideoFFmpegComponents are destroyed and their final
+ 	// stopVideo() cleanup tasks are already posted to the queue.
+-	VideoVlcComponent::deinit();
++	VideoFFmpegComponent::deinit();
+ 
+ 	MameNames::deinit();
+ 	CollectionSystemManager::deinit();
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/scrapers/Scraper.cpp ../src/EmulationStation-master/es-app/src/scrapers/Scraper.cpp
+--- EmulationStation-master/es-app/src/scrapers/Scraper.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/scrapers/Scraper.cpp	2026-12-11 07:41:43.829613522 +0000
+@@ -6,7 +6,6 @@
+ #include "Log.h"
+ #include "Settings.h"
+ #include "SystemData.h"
+-#include <FreeImage.h>
+ #include <fstream>
+ 
+ const std::map<std::string, generate_scraper_requests_func> scraper_request_funcs {
+@@ -247,59 +246,12 @@
+ //you can pass 0 for width or height to keep aspect ratio
+ bool resizeImage(const std::string& path, int maxWidth, int maxHeight)
+ {
+-	// nothing to do
++	// Image resizing was done with FreeImage, which this build does not use.
++	// Scraping needs the internet, which this build does not have anyway.
+ 	if(maxWidth == 0 && maxHeight == 0)
+ 		return true;
+-
+-	FREE_IMAGE_FORMAT format = FIF_UNKNOWN;
+-	FIBITMAP* image = NULL;
+-
+-	//detect the filetype
+-	format = FreeImage_GetFileType(path.c_str(), 0);
+-	if(format == FIF_UNKNOWN)
+-		format = FreeImage_GetFIFFromFilename(path.c_str());
+-	if(format == FIF_UNKNOWN)
+-	{
+-		LOG(LogError) << "Error - could not detect filetype for image \"" << path << "\"!";
+-		return false;
+-	}
+-
+-	//make sure we can read this filetype first, then load it
+-	if(FreeImage_FIFSupportsReading(format))
+-	{
+-		image = FreeImage_Load(format, path.c_str());
+-	}else{
+-		LOG(LogError) << "Error - file format reading not supported for image \"" << path << "\"!";
+-		return false;
+-	}
+-
+-	float width = (float)FreeImage_GetWidth(image);
+-	float height = (float)FreeImage_GetHeight(image);
+-
+-	if(maxWidth == 0)
+-	{
+-		maxWidth = (int)((maxHeight / height) * width);
+-	}else if(maxHeight == 0)
+-	{
+-		maxHeight = (int)((maxWidth / width) * height);
+-	}
+-
+-	FIBITMAP* imageRescaled = FreeImage_Rescale(image, maxWidth, maxHeight, FILTER_BILINEAR);
+-	FreeImage_Unload(image);
+-
+-	if(imageRescaled == NULL)
+-	{
+-		LOG(LogError) << "Could not resize image! (not enough memory? invalid bitdepth?)";
+-		return false;
+-	}
+-
+-	bool saved = (FreeImage_Save(format, imageRescaled, path.c_str()) != 0);
+-	FreeImage_Unload(imageRescaled);
+-
+-	if(!saved)
+-		LOG(LogError) << "Failed to save resized image!";
+-
+-	return saved;
++	LOG(LogError) << "Resizing images is not supported in this build (\"" << path << "\")";
++	return false;
+ }
+ 
+ std::string getSaveAsPath(const ScraperSearchParams& params, const std::string& suffix, const std::string& extension)
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/views/SystemView.cpp ../src/EmulationStation-master/es-app/src/views/SystemView.cpp
+--- EmulationStation-master/es-app/src/views/SystemView.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/views/SystemView.cpp	2026-12-11 20:28:49.392703639 +0000
+@@ -15,7 +15,7 @@
+ const int logoBuffersRight[] = { 1, 2, 5 };
+ 
+ SystemView::SystemView(Window* window) : IList<SystemViewData, SystemData*>(window, LIST_SCROLL_STYLE_SLOW, LIST_ALWAYS_LOOP),
+-										 mViewNeedsReload(true),
++										 mViewNeedsReload(true), mShowing(false),
+ 										 mSystemInfo(window, "SYSTEM INFO", Font::get(FONT_SIZE_SMALL), 0x33333300, ALIGN_CENTER)
+ {
+ 	mCamOffset = 0;
+@@ -228,11 +228,11 @@
+ 	// it's one of these...
+ 
+ 	float endPos = target; // directly
+-	float dist = abs(endPos - startPos);
++	float dist = std::abs(endPos - startPos);
+ 
+-	if(abs(target + posMax - startPos) < dist)
++	if(std::abs(target + posMax - startPos) < dist)
+ 		endPos = target + posMax; // loop around the end (0 -> max)
+-	if(abs(target - posMax - startPos) < dist)
++	if(std::abs(target - posMax - startPos) < dist)
+ 		endPos = target - posMax; // loop around the start (max - 1 -> -1)
+ 
+ 
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/views/gamelist/GridGameListView.cpp ../src/EmulationStation-master/es-app/src/views/gamelist/GridGameListView.cpp
+--- EmulationStation-master/es-app/src/views/gamelist/GridGameListView.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/views/gamelist/GridGameListView.cpp	2026-12-11 07:41:12.979510770 +0000
+@@ -9,7 +9,7 @@
+ #ifdef _OMX_
+ #include "components/VideoPlayerComponent.h"
+ #endif
+-#include "components/VideoVlcComponent.h"
++#include "components/VideoFFmpegComponent.h"
+ 
+ GridGameListView::GridGameListView(Window* window, FileData* root) :
+ 	ISimpleGameListView(window, root),
+@@ -33,9 +33,9 @@
+ 	if (Settings::getInstance()->getBool("VideoOmxPlayer"))
+ 		mVideo = new VideoPlayerComponent(window, "");
+ 	else
+-		mVideo = new VideoVlcComponent(window, getTitlePath());
++		mVideo = new VideoFFmpegComponent(window, getTitlePath());
+ #else
+-	mVideo = new VideoVlcComponent(window, getTitlePath());
++	mVideo = new VideoFFmpegComponent(window, getTitlePath());
+ #endif
+ 
+ 	mGrid.setPosition(mSize.x() * 0.1f, mSize.y() * 0.1f);
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/views/gamelist/VideoGameListView.cpp ../src/EmulationStation-master/es-app/src/views/gamelist/VideoGameListView.cpp
+--- EmulationStation-master/es-app/src/views/gamelist/VideoGameListView.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/views/gamelist/VideoGameListView.cpp	2026-12-11 20:01:24.385080813 +0000
+@@ -4,7 +4,7 @@
+ #ifdef _OMX_
+ #include "components/VideoPlayerComponent.h"
+ #endif
+-#include "components/VideoVlcComponent.h"
++#include "components/VideoFFmpegComponent.h"
+ #include "utils/FileSystemUtil.h"
+ #include "views/ViewController.h"
+ #ifdef _OMX_
+@@ -35,9 +35,9 @@
+ 	if (Settings::getInstance()->getBool("VideoOmxPlayer"))
+ 		mVideo = new VideoPlayerComponent(window, "");
+ 	else
+-		mVideo = new VideoVlcComponent(window, getTitlePath());
++		mVideo = new VideoFFmpegComponent(window, getTitlePath());
+ #else
+-	mVideo = new VideoVlcComponent(window, getTitlePath());
++	mVideo = new VideoFFmpegComponent(window, getTitlePath());
+ #endif
+ 
+ 	mList.setPosition(mSize.x() * (0.50f + padding), mList.getPosition().y());
+@@ -261,7 +261,10 @@
+ 	}else{
+ 		if (!mVideo->setVideo(file->getVideoPath()))
+ 		{
+-			mVideo->setDefaultVideo();
++			// Pandory: a game without a video shows its picture when the theme asks for that (showSnapshotNoVideo);
++			// the theme's default video is only for games that have no picture either
++			if (!mVideo->showsSnapshotWithoutVideo() || file->getThumbnailPath().empty())
++				mVideo->setDefaultVideo();
+ 		}
+ 		mVideoPlaying = true;
+ 
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/CMakeLists.txt ../src/EmulationStation-master/es-core/CMakeLists.txt
+--- EmulationStation-master/es-core/CMakeLists.txt	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/CMakeLists.txt	2026-12-11 07:41:12.975508103 +0000
+@@ -47,7 +47,7 @@
+ 	${CMAKE_CURRENT_SOURCE_DIR}/src/components/TextEditComponent.h
+ 	${CMAKE_CURRENT_SOURCE_DIR}/src/components/VideoComponent.h
+ 	${CMAKE_CURRENT_SOURCE_DIR}/src/components/VideoPlayerComponent.h
+-	${CMAKE_CURRENT_SOURCE_DIR}/src/components/VideoVlcComponent.h
++	${CMAKE_CURRENT_SOURCE_DIR}/src/components/VideoFFmpegComponent.h
+ 
+ 	# Guis
+ 	${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiDetectDevice.h
+@@ -123,7 +123,7 @@
+ 	${CMAKE_CURRENT_SOURCE_DIR}/src/components/TextEditComponent.cpp
+ 	${CMAKE_CURRENT_SOURCE_DIR}/src/components/VideoComponent.cpp
+ 	${CMAKE_CURRENT_SOURCE_DIR}/src/components/VideoPlayerComponent.cpp
+-	${CMAKE_CURRENT_SOURCE_DIR}/src/components/VideoVlcComponent.cpp
++	${CMAKE_CURRENT_SOURCE_DIR}/src/components/VideoFFmpegComponent.cpp
+ 
+ 	# Guis
+ 	${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiDetectDevice.cpp
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/HttpReq.cpp ../src/EmulationStation-master/es-core/src/HttpReq.cpp
+--- EmulationStation-master/es-core/src/HttpReq.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/HttpReq.cpp	2026-12-11 12:14:06.473905955 +0000
+@@ -1,13 +1,11 @@
+ #include "HttpReq.h"
++#include <unistd.h>
++#include <ctime>
+ 
+ #include "utils/FileSystemUtil.h"
+ #include "Log.h"
+ #include <assert.h>
+ 
+-CURLM* HttpReq::s_multi_handle = curl_multi_init();
+-
+-std::map<CURL*, HttpReq*> HttpReq::s_requests;
+-
+ std::string HttpReq::urlEncode(const std::string &s)
+ {
+     const std::string unreserved = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.~";
+@@ -37,175 +35,117 @@
+ 		(str.find("http://") != std::string::npos || str.find("https://") != std::string::npos || str.find("www.") != std::string::npos));
+ }
+ 
+-HttpReq::HttpReq(const std::string& url)
+-	: mStatus(REQ_IN_PROGRESS), mHandle(NULL)
+-{
+-	mHandle = curl_easy_init();
+-
+-	if(mHandle == NULL)
+-	{
+-		mStatus = REQ_IO_ERROR;
+-		onError("curl_easy_init failed");
+-		return;
+-	}
+-
+-	//set the url
+-	CURLcode err = curl_easy_setopt(mHandle, CURLOPT_URL, url.c_str());
+-	if(err != CURLE_OK)
+-	{
+-		mStatus = REQ_IO_ERROR;
+-		onError(curl_easy_strerror(err));
+-		return;
+-	}
+-
+-	//set curl to handle redirects
+-	err = curl_easy_setopt(mHandle, CURLOPT_FOLLOWLOCATION, 1L);
+-	if(err != CURLE_OK)
+-	{
+-		mStatus = REQ_IO_ERROR;
+-		onError(curl_easy_strerror(err));
+-		return;
+-	}
+-
+-	//set curl max redirects
+-	err = curl_easy_setopt(mHandle, CURLOPT_MAXREDIRS, 2L);
+-	if(err != CURLE_OK)
+-	{
+-		mStatus = REQ_IO_ERROR;
+-		onError(curl_easy_strerror(err));
+-		return;
+-	}
+-
+-	//set curl restrict redirect protocols
+-	//starting with 7.85.0, CURLOPT_REDIR_PROTOCOLS is deprecated
+-	// and CURLOPT_REDIR_PROTOCOLS_STR should be used instead
+-#if CURL_AT_LEAST_VERSION(7,85,0)
+-	err = curl_easy_setopt(mHandle, CURLOPT_REDIR_PROTOCOLS_STR, "http,https");
+-#else
+-	err = curl_easy_setopt(mHandle, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+-#endif
+-	if(err != CURLE_OK)
+-	{
+-		mStatus = REQ_IO_ERROR;
+-		onError(curl_easy_strerror(err));
+-		return;
+-	}
+-
+-	//tell curl how to write the data
+-	err = curl_easy_setopt(mHandle, CURLOPT_WRITEFUNCTION, &HttpReq::write_content);
+-	if(err != CURLE_OK)
+-	{
+-		mStatus = REQ_IO_ERROR;
+-		onError(curl_easy_strerror(err));
+-		return;
+-	}
+-
+-	//give curl a pointer to this HttpReq so we know where to write the data *to* in our write function
+-	err = curl_easy_setopt(mHandle, CURLOPT_WRITEDATA, this);
+-	if(err != CURLE_OK)
++#ifdef PANDORY_CURL
++#include <curl/curl.h>
++#include <atomic>
++#include <mutex>
++#include <thread>
++#include <cstdlib>
++
++struct HttpReq::State
++{
++	std::atomic<int> status;
++	std::string error;
++	std::string content;
++	std::mutex mutex;
++	State() : status(REQ_IN_PROGRESS) {}
++};
++
++static size_t httpWrite(char* ptr, size_t size, size_t nmemb, void* userdata)
++{
++	std::string* out = (std::string*)userdata;
++	if(out->size() + size * nmemb > 64 * 1024 * 1024)   // nothing a scraper needs is bigger (videos excepted)
++		return 0;
++	out->append(ptr, size * nmemb);
++	return size * nmemb;
++}
++
++static void httpRun(std::shared_ptr<HttpReq::State> st, std::string url)
++{
++	static std::once_flag once;
++	std::call_once(once, [] { curl_global_init(CURL_GLOBAL_DEFAULT); });
++	CURL* curl = curl_easy_init();
++	if(!curl) { st->error = "curl_easy_init failed"; st->status = HttpReq::REQ_IO_ERROR; return; }
++	std::string body;
++	char err[CURL_ERROR_SIZE]; err[0] = 0;
++	std::string ca;
++	const char* dir = getenv("ES_DIR");
++	if(dir) ca = std::string(dir) + "/cacert.pem";
++	curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
++	curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, httpWrite);
++	curl_easy_setopt(curl, CURLOPT_WRITEDATA, &body);
++	curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, err);
++	curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
++	curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 5L);
++	curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 15L);
++	curl_easy_setopt(curl, CURLOPT_TIMEOUT, 120L);
++	curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
++	curl_easy_setopt(curl, CURLOPT_USERAGENT, "EmulationStation-Pandory");
++	if(!ca.empty() && access(ca.c_str(), R_OK) == 0)
++		curl_easy_setopt(curl, CURLOPT_CAINFO, ca.c_str());
++	else if(access("/etc/ssl/certs/ca-certificates.crt", R_OK) == 0)
++		curl_easy_setopt(curl, CURLOPT_CAINFO, "/etc/ssl/certs/ca-certificates.crt");
++	CURLcode rc = curl_easy_perform(curl);
++	long code = 0;
++	curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &code);
++	curl_easy_cleanup(curl);
++	if(rc != CURLE_OK)
++	{
++		st->error = std::string("network error: ") + (err[0] ? err : curl_easy_strerror(rc));
++		if(time(NULL) < 1704067200)
++			st->error += " (the clock says before 2024, so certificates cannot be checked: the date must be set, see net.log)";
++		st->status = HttpReq::REQ_IO_ERROR;
++	}
++	else if(code != 200)
+ 	{
+-		mStatus = REQ_IO_ERROR;
+-		onError(curl_easy_strerror(err));
+-		return;
++		st->error = "HTTP status " + std::to_string(code);
++		st->status = HttpReq::REQ_BAD_STATUS_CODE;
+ 	}
+-
+-	//add the handle to our multi
+-	CURLMcode merr = curl_multi_add_handle(s_multi_handle, mHandle);
+-	if(merr != CURLM_OK)
++	else
+ 	{
+-		mStatus = REQ_IO_ERROR;
+-		onError(curl_multi_strerror(merr));
+-		return;
++		{ std::lock_guard<std::mutex> lock(st->mutex); st->content.swap(body); }
++		st->status = HttpReq::REQ_SUCCESS;
+ 	}
+-
+-	s_requests[mHandle] = this;
+ }
+ 
+-HttpReq::~HttpReq()
++HttpReq::HttpReq(const std::string& url)
++	: mState(std::make_shared<State>())
+ {
+-	if(mHandle)
+-	{
+-		s_requests.erase(mHandle);
+-
+-		CURLMcode merr = curl_multi_remove_handle(s_multi_handle, mHandle);
+-
+-		if(merr != CURLM_OK)
+-			LOG(LogError) << "Error removing curl_easy handle from curl_multi: " << curl_multi_strerror(merr);
+-
+-		curl_easy_cleanup(mHandle);
+-	}
++	std::thread(httpRun, mState, url).detach();
+ }
+-
+-HttpReq::Status HttpReq::status()
++#else
++struct HttpReq::State
+ {
+-	if(mStatus == REQ_IN_PROGRESS)
+-	{
+-		int handle_count;
+-		CURLMcode merr = curl_multi_perform(s_multi_handle, &handle_count);
+-		if(merr != CURLM_OK && merr != CURLM_CALL_MULTI_PERFORM)
+-		{
+-			mStatus = REQ_IO_ERROR;
+-			onError(curl_multi_strerror(merr));
+-			return mStatus;
+-		}
+-
+-		int msgs_left;
+-		CURLMsg* msg;
+-		while((msg = curl_multi_info_read(s_multi_handle, &msgs_left)) != nullptr)
+-		{
+-			if(msg->msg == CURLMSG_DONE)
+-			{
+-				HttpReq* req = s_requests[msg->easy_handle];
+-
+-				if(req == NULL)
+-				{
+-					LOG(LogError) << "Cannot find easy handle!";
+-					continue;
+-				}
+-
+-				if(msg->data.result == CURLE_OK)
+-				{
+-					req->mStatus = REQ_SUCCESS;
+-				}else{
+-					req->mStatus = REQ_IO_ERROR;
+-					req->onError(curl_easy_strerror(msg->data.result));
+-				}
+-			}
+-		}
+-	}
++	int status;
++	std::string error;
++	std::string content;
++	State() : status(REQ_IO_ERROR), error("network access is not available in this build") {}
++};
+ 
+-	return mStatus;
++HttpReq::HttpReq(const std::string& /*url*/)
++	: mState(std::make_shared<State>())
++{
+ }
++#endif
+ 
+-std::string HttpReq::getContent() const
++HttpReq::~HttpReq()
+ {
+-	assert(mStatus == REQ_SUCCESS);
+-	return mContent.str();
+ }
+ 
+-void HttpReq::onError(const char* msg)
++HttpReq::Status HttpReq::status()
+ {
+-	mErrorMsg = msg;
++	return (Status)(int)mState->status;
+ }
+ 
+ std::string HttpReq::getErrorMsg()
+ {
+-	return mErrorMsg;
++	return mState->error;
+ }
+ 
+-//used as a curl callback
+-//size = size of an element, nmemb = number of elements
+-//return value is number of elements successfully read
+-size_t HttpReq::write_content(void* buff, size_t size, size_t nmemb, void* req_ptr)
++std::string HttpReq::getContent() const
+ {
+-	std::stringstream& ss = ((HttpReq*)req_ptr)->mContent;
+-	ss.write((char*)buff, size * nmemb);
+-
+-	return nmemb;
++#ifdef PANDORY_CURL
++	std::lock_guard<std::mutex> lock(mState->mutex);
++#endif
++	return mState->content;
+ }
+-
+-//used as a curl callback
+-/*int HttpReq::update_progress(void* req_ptr, double dlTotal, double dlNow, double ulTotal, double ulNow)
+-{
+-
+-}*/
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/HttpReq.h ../src/EmulationStation-master/es-core/src/HttpReq.h
+--- EmulationStation-master/es-core/src/HttpReq.h	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/HttpReq.h	2026-12-11 12:12:33.742128587 +0000
+@@ -2,71 +2,38 @@
+ #ifndef ES_CORE_HTTP_REQ_H
+ #define ES_CORE_HTTP_REQ_H
+ 
+-#include <curl/curl.h>
+-#include <map>
+-#include <sstream>
+-
+-/* Usage:
+- * HttpReq myRequest("www.google.com", "/index.html");
+- * //for blocking behavior: while(myRequest.status() == HttpReq::REQ_IN_PROGRESS);
+- * //for non-blocking behavior: check if(myRequest.status() != HttpReq::REQ_IN_PROGRESS) in some sort of update method
+- *
+- * //once one of those completes, the request is ready
+- * if(myRequest.status() != REQ_SUCCESS)
+- * {
+- *    //an error occured
+- *    LOG(LogError) << "HTTP request error - " << myRequest.getErrorMessage();
+- *    return;
+- * }
+- *
+- * std::string content = myRequest.getContent();
+- * //process contents...
+-*/
++#include <string>
++#include <memory>
+ 
++// Pandory: a small libcurl client (HTTPS with the CA list in $ES_DIR/cacert.pem). The request runs on its own thread;
++// status() says when it is done. Without libcurl in the build (desktop test builds) every request fails at once.
+ class HttpReq
+ {
+ public:
+ 	HttpReq(const std::string& url);
+-
+ 	~HttpReq();
+ 
+ 	enum Status
+ 	{
+-		REQ_IN_PROGRESS,		//request is in progress
+-		REQ_SUCCESS,			//request completed successfully, get it with getContent()
+-
+-		REQ_IO_ERROR,			//some error happened, get it with getErrorMsg()
+-		REQ_BAD_STATUS_CODE,	//some invalid HTTP response status code happened (non-200)
+-		REQ_INVALID_RESPONSE	//the HTTP response was invalid
++		REQ_IN_PROGRESS,
++		REQ_SUCCESS,
++		REQ_IO_ERROR,
++		REQ_BAD_STATUS_CODE,
++		REQ_INVALID_RESPONSE
+ 	};
+ 
+-	Status status(); //process any received data and return the status afterwards
+-
++	Status status();
+ 	std::string getErrorMsg();
+-
+-	std::string getContent() const; // mStatus must be REQ_SUCCESS
++	std::string getContent() const;
+ 
+ 	static std::string urlEncode(const std::string &s);
+ 	static bool isUrl(const std::string& s);
+ 
+ private:
+-	static size_t write_content(void* buff, size_t size, size_t nmemb, void* req_ptr);
+-	//static int update_progress(void* req_ptr, double dlTotal, double dlNow, double ulTotal, double ulNow);
+-
+-	//god dammit libcurl why can't you have some way to check the status of an individual handle
+-	//why do I have to handle ALL messages at once
+-	static std::map<CURL*, HttpReq*> s_requests;
+-
+-	static CURLM* s_multi_handle;
+-
+-	void onError(const char* msg);
+-
+-	CURL* mHandle;
+-
+-	Status mStatus;
+-
+-	std::stringstream mContent;
+-	std::string mErrorMsg;
++public:
++	struct State;
++private:
++	std::shared_ptr<State> mState;
+ };
+ 
+ #endif // ES_CORE_HTTP_REQ_H
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/ImageIO.cpp ../src/EmulationStation-master/es-core/src/ImageIO.cpp
+--- EmulationStation-master/es-core/src/ImageIO.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/ImageIO.cpp	2026-12-11 12:16:54.304631538 +0000
+@@ -1,7 +1,11 @@
+ #include "ImageIO.h"
+ 
+ #include "Log.h"
+-#include <FreeImage.h>
++#define STB_IMAGE_IMPLEMENTATION
++#define STBI_NO_STDIO
++#define STBI_NO_LINEAR
++#define STBI_NO_HDR
++#include "stb_image.h"
+ #include <string.h>
+ 
+ std::vector<unsigned char> ImageIO::loadFromMemoryRGBA32(const unsigned char * data, const size_t size, size_t & width, size_t & height)
+@@ -9,68 +13,19 @@
+ 	std::vector<unsigned char> rawData;
+ 	width = 0;
+ 	height = 0;
+-	FIMEMORY * fiMemory = FreeImage_OpenMemory((BYTE *)data, (DWORD)size);
+-	if (fiMemory != nullptr) {
+-		//detect the filetype from data
+-		FREE_IMAGE_FORMAT format = FreeImage_GetFileTypeFromMemory(fiMemory);
+-		if (format != FIF_UNKNOWN && FreeImage_FIFSupportsReading(format))
+-		{
+-			//file type is supported. load image
+-			FIBITMAP * fiBitmap = FreeImage_LoadFromMemory(format, fiMemory);
+-			if (fiBitmap != nullptr)
+-			{
+-				//loaded. convert to 32bit if necessary
+-				if (FreeImage_GetBPP(fiBitmap) != 32)
+-				{
+-					FIBITMAP * fiConverted = FreeImage_ConvertTo32Bits(fiBitmap);
+-					if (fiConverted != nullptr)
+-					{
+-						//free original bitmap data
+-						FreeImage_Unload(fiBitmap);
+-						fiBitmap = fiConverted;
+-					}
+-				}
+-				if (fiBitmap != nullptr)
+-				{
+-					width = FreeImage_GetWidth(fiBitmap);
+-					height = FreeImage_GetHeight(fiBitmap);
+-					//loop through scanlines and add all pixel data to the return vector
+-					//this is necessary, because width*height*bpp might not be == pitch
+-					unsigned char * tempData = new unsigned char[width * height * 4];
+-					for (size_t i = 0; i < height; i++)
+-					{
+-						const BYTE * scanLine = FreeImage_GetScanLine(fiBitmap, (int)i);
+-						memcpy(tempData + (i * width * 4), scanLine, width * 4);
+-					}
+-					//convert from BGRA to RGBA
+-					for(size_t i = 0; i < width*height; i++)
+-					{
+-						RGBQUAD bgra = ((RGBQUAD *)tempData)[i];
+-						RGBQUAD rgba;
+-						rgba.rgbBlue = bgra.rgbRed;
+-						rgba.rgbGreen = bgra.rgbGreen;
+-						rgba.rgbRed = bgra.rgbBlue;
+-						rgba.rgbReserved = bgra.rgbReserved;
+-						((RGBQUAD *)tempData)[i] = rgba;
+-					}
+-					rawData = std::vector<unsigned char>(tempData, tempData + width * height * 4);
+-					//free bitmap data
+-					FreeImage_Unload(fiBitmap);
+-					delete[] tempData;
+-				}
+-			}
+-			else
+-			{
+-				LOG(LogError) << "Error - Failed to load image from memory!";
+-			}
+-		}
+-		else
+-		{
+-			LOG(LogError) << "Error - File type " << (format == FIF_UNKNOWN ? "unknown" : "unsupported") << "!";
+-		}
+-		//free FIMEMORY again
+-		FreeImage_CloseMemory(fiMemory);
++	int w = 0, h = 0, comp = 0;
++	unsigned char* px = stbi_load_from_memory(data, (int)size, &w, &h, &comp, 4);
++	if(px == nullptr)
++	{
++		LOG(LogError) << "Error - Failed to load image from memory: " << stbi_failure_reason();
++		return rawData;
+ 	}
++	width = (size_t)w;
++	height = (size_t)h;
++	rawData.assign(px, px + (size_t)w * h * 4);
++	stbi_image_free(px);
++	// ES draws textures bottom-up (as FreeImage delivered them); stb_image delivers the top row first
++	flipPixelsVert(rawData.data(), width, height);
+ 	return rawData;
+ }
+ 
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/InputManager.cpp ../src/EmulationStation-master/es-core/src/InputManager.cpp
+--- EmulationStation-master/es-core/src/InputManager.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/InputManager.cpp	2026-12-11 20:28:49.392922478 +0000
+@@ -504,3 +504,23 @@
+ 	SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(it->second), guid, 65);
+ 	return std::string(guid);
+ }
++
++
++// Pandory: used by the launch splash, so that holding the same button that started the game counts as a hold
++bool InputManager::anyButtonHeld()
++{
++	for(auto it = mJoysticks.cbegin(); it != mJoysticks.cend(); it++)
++	{
++		SDL_Joystick* js = it->second;
++		if(!js) continue;
++		for(int i = 0; i < SDL_JoystickNumButtons(js); i++)
++			if(SDL_JoystickGetButton(js, i)) return true;
++		for(int i = 0; i < SDL_JoystickNumHats(js); i++)
++			if(SDL_JoystickGetHat(js, i) != SDL_HAT_CENTERED) return true;
++	}
++	int n = 0;
++	const Uint8* keys = SDL_GetKeyboardState(&n);
++	for(int i = 0; keys && i < n; i++)
++		if(keys[i]) return true;
++	return false;
++}
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/InputManager.h ../src/EmulationStation-master/es-core/src/InputManager.h
+--- EmulationStation-master/es-core/src/InputManager.h	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/InputManager.h	2026-12-11 20:10:16.562197144 +0000
+@@ -49,6 +49,7 @@
+ 	void deinit();
+ 
+ 	int getNumJoysticks();
++	bool anyButtonHeld();   // Pandory: is any pad button / hat direction / key down right now?
+ 	int getAxisCountByDevice(int deviceId);
+ 	int getButtonCountByDevice(int deviceId);
+ 	int getNumConfiguredDevices();
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/MameNames.cpp ../src/EmulationStation-master/es-core/src/MameNames.cpp
+--- EmulationStation-master/es-core/src/MameNames.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/MameNames.cpp	2026-12-12 03:27:41.216602493 +0000
+@@ -140,7 +140,7 @@
+ 
+ } // isDevice
+ 
+-const bool MameNames::find(std::vector<std::string> devices, const std::string& name)
++const bool MameNames::find(const std::vector<std::string>& devices, const std::string& name)
+ {
+ 	size_t start = 0;
+ 	size_t end   = devices.size();
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/MameNames.h ../src/EmulationStation-master/es-core/src/MameNames.h
+--- EmulationStation-master/es-core/src/MameNames.h	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/MameNames.h	2026-12-12 03:27:41.216305245 +0000
+@@ -35,7 +35,7 @@
+ 	std::vector<std::string> mMameBioses;
+ 	std::vector<std::string> mMameDevices;
+ 
+-	const bool find(const std::vector<std::string> devices, const std::string& name);
++	const bool find(const std::vector<std::string>& devices, const std::string& name);
+ 
+ }; // MameNames
+ 
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/Settings.cpp ../src/EmulationStation-master/es-core/src/Settings.cpp
+--- EmulationStation-master/es-core/src/Settings.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/Settings.cpp	2026-12-12 01:59:36.976026112 +0000
+@@ -58,6 +58,8 @@
+ 
+ 	mBoolMap["BackgroundJoystickInput"] = false;
+ 	mBoolMap["ParseGamelistOnly"] = false;
++	mBoolMap["PreloadUI"] = false;   // Pandory: build each system's list view when it is first opened (faster start)
++	mBoolMap["LaunchMenu"] = true;
+ 	mBoolMap["AsyncFileIO"] = false;
+ 	mBoolMap["ShowHiddenFiles"] = false;
+ 	mBoolMap["DrawFramerate"] = false;
+@@ -88,6 +90,8 @@
+ 	mBoolMap["DebugText"] = false;
+ 	mBoolMap["DebugImage"] = false;
+ 
++	mIntMap["LaunchDelay"] = 1500;
++	mIntMap["LaunchHold"] = 500;
+ 	mIntMap["ScreenSaverTime"] = 5 * Settings::ONE_MINUTE_IN_MS;
+ 	mIntMap["SystemSleepTime"] = 0 * Settings::ONE_MINUTE_IN_MS;
+ 	mBoolMap["SystemSleepTimeHintDisplayed"] = false;
+@@ -140,6 +144,7 @@
+ 	mBoolMap["VideoAudio"] = true;
+ 	mBoolMap["ScreenSaverVideoMute"] = false;
+ 	mStringMap["VlcScreenSaverResolution"] = "original";
++	mStringMap["VideoDir"] = "";
+ 	// Audio out device for Video playback using OMX player.
+ 	mStringMap["OMXAudioDev"] = "both";
+ 	mIntMap["RandomCollectionMaxGames"] = 0; // 0 == no limit
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/components/ButtonComponent.cpp ../src/EmulationStation-master/es-core/src/components/ButtonComponent.cpp
+--- EmulationStation-master/es-core/src/components/ButtonComponent.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/components/ButtonComponent.cpp	2026-12-12 06:45:24.358084787 +0000
+@@ -8,7 +8,7 @@
+ 	mFont(Font::get(FONT_SIZE_MEDIUM)),
+ 	mFocused(false),
+ 	mEnabled(true),
+-	mTextColorFocused(0xFFFFFFFF), mTextColorUnfocused(0x777777FF)
++	mTextColorFocused(0x11171DFF), mTextColorUnfocused(0xC8CDD2FF)
+ {
+ 	setPressedFunc(func);
+ 	setText(text, helpText);
+@@ -78,8 +78,8 @@
+ 		return;
+ 	}
+ 
+-	mBox.setCenterColor(0xFFFFFFFF);
+-	mBox.setEdgeColor(0xFFFFFFFF);
++	mBox.setCenterColor(0xD4B85AFF);   // gold when focused (filled), light outline otherwise
++	mBox.setEdgeColor(0xD4B85AFF);
+ 	mBox.setImagePath(mFocused ? ":/button_filled.png" : ":/button.png");
+ }
+ 
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/components/ComponentList.cpp ../src/EmulationStation-master/es-core/src/components/ComponentList.cpp
+--- EmulationStation-master/es-core/src/components/ComponentList.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/components/ComponentList.cpp	2026-12-12 06:46:41.747851685 +0000
+@@ -195,18 +195,11 @@
+ 	// draw selector bar
+ 	if(mFocused)
+ 	{
+-		// inversion: src * (1 - dst) + dst * 0 = where src = 1
+-		// need a function that goes roughly 0x777777 -> 0xFFFFFF
+-		// and 0xFFFFFF -> 0x777777
+-		// (1 - dst) + 0x77
+-
++		// Pandory: dark menu (CRT look): a plain highlight bar with gold edges instead of the white inversion bar
+ 		const float selectedRowHeight = getRowHeight(mEntries.at(mCursor).data);
+-		Renderer::drawRect(0.0f, mSelectorBarOffset, mSize.x(), selectedRowHeight, 0xFFFFFFFF, 0xFFFFFFFF, false, Renderer::Blend::ONE_MINUS_DST_COLOR, Renderer::Blend::ZERO);
+-		Renderer::drawRect(0.0f, mSelectorBarOffset, mSize.x(), selectedRowHeight, 0x777777FF, 0x777777FF, false, Renderer::Blend::ONE,                 Renderer::Blend::ONE);
+-
+-		// hack to draw 2px dark on left/right of the bar
+-		Renderer::drawRect(0.0f, mSelectorBarOffset, 2.0f, selectedRowHeight, 0x878787FF, 0x878787FF);
+-		Renderer::drawRect(mSize.x() - 2.0f, mSelectorBarOffset, 2.0f, selectedRowHeight, 0x878787FF, 0x878787FF);
++		Renderer::drawRect(0.0f, mSelectorBarOffset, mSize.x(), selectedRowHeight, 0x26333FFF, 0x26333FFF, false, Renderer::Blend::ONE, Renderer::Blend::ONE);   // added to what is drawn: the text stays visible
++		Renderer::drawRect(0.0f, mSelectorBarOffset, 3.0f, selectedRowHeight, 0xD4B85AFF, 0xD4B85AFF);
++		Renderer::drawRect(mSize.x() - 3.0f, mSelectorBarOffset, 3.0f, selectedRowHeight, 0xD4B85AFF, 0xD4B85AFF);
+ 
+ 		for(auto it = drawAfterCursor.cbegin(); it != drawAfterCursor.cend(); it++)
+ 			(*it)->render(trans);
+@@ -220,10 +213,10 @@
+ 	float y = 0;
+ 	for(unsigned int i = 0; i < mEntries.size(); i++)
+ 	{
+-		Renderer::drawRect(0.0f, y, mSize.x(), 1.0f, 0xC6C7C6FF, 0xC6C7C6FF);
++		Renderer::drawRect(0.0f, y, mSize.x(), 1.0f, 0x2E3945FF, 0x2E3945FF);
+ 		y += getRowHeight(mEntries.at(i).data);
+ 	}
+-	Renderer::drawRect(0.0f, y, mSize.x(), 1.0f, 0xC6C7C6FF, 0xC6C7C6FF);
++	Renderer::drawRect(0.0f, y, mSize.x(), 1.0f, 0x2E3945FF, 0x2E3945FF);
+ 
+ 	Renderer::popClipRect();
+ }
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/components/DateTimeEditComponent.cpp ../src/EmulationStation-master/es-core/src/components/DateTimeEditComponent.cpp
+--- EmulationStation-master/es-core/src/components/DateTimeEditComponent.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/components/DateTimeEditComponent.cpp	2026-12-12 06:45:16.972225903 +0000
+@@ -6,7 +6,7 @@
+ 
+ DateTimeEditComponent::DateTimeEditComponent(Window* window, DisplayMode dispMode) : GuiComponent(window),
+ 	mEditing(false), mEditIndex(0), mDisplayMode(dispMode), mRelativeUpdateAccumulator(0),
+-	mColor(0x777777FF), mFont(Font::get(FONT_SIZE_SMALL, FONT_PATH_LIGHT)), mUppercase(false), mAutoSize(true)
++	mColor(0xC8CDD2FF), mFont(Font::get(FONT_SIZE_SMALL, FONT_PATH_LIGHT)), mUppercase(false), mAutoSize(true)
+ {
+ 	updateTextCache();
+ }
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/components/MenuComponent.cpp ../src/EmulationStation-master/es-core/src/components/MenuComponent.cpp
+--- EmulationStation-master/es-core/src/components/MenuComponent.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/components/MenuComponent.cpp	2026-12-12 06:45:16.974273261 +0000
+@@ -14,11 +14,13 @@
+ 	addChild(&mGrid);
+ 
+ 	mBackground.setImagePath(":/frame.png");
++	mBackground.setCenterColor(0x11171DFF);   // Pandory: dark panel like the CRT theme
++	mBackground.setEdgeColor(0x11171DFF);
+ 
+ 	// set up title
+ 	mTitle = std::make_shared<TextComponent>(mWindow);
+ 	mTitle->setHorizontalAlignment(ALIGN_CENTER);
+-	mTitle->setColor(0x555555FF);
++	mTitle->setColor(0xD4B85AFF);
+ 	setTitle(title, titleFont);
+ 	mGrid.setEntry(mTitle, Vector2i(0, 0), false);
+ 
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/components/MenuComponent.h ../src/EmulationStation-master/es-core/src/components/MenuComponent.h
+--- EmulationStation-master/es-core/src/components/MenuComponent.h	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/components/MenuComponent.h	2026-12-12 06:45:16.972363806 +0000
+@@ -28,7 +28,7 @@
+ 	inline void addWithLabel(const std::string& label, const std::shared_ptr<GuiComponent>& comp, bool setCursorHere = false, bool invert_when_selected = true)
+ 	{
+ 		ComponentListRow row;
+-		row.addElement(std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(label), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++		row.addElement(std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(label), Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+ 		row.addElement(comp, false, invert_when_selected);
+ 		addRow(row, setCursorHere);
+ 	}
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/components/OptionListComponent.h ../src/EmulationStation-master/es-core/src/components/OptionListComponent.h
+--- EmulationStation-master/es-core/src/components/OptionListComponent.h	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/components/OptionListComponent.h	2026-12-12 06:45:16.972666890 +0000
+@@ -48,7 +48,7 @@
+ 			for(auto it = mParent->mEntries.begin(); it != mParent->mEntries.end(); it++)
+ 			{
+ 				row.elements.clear();
+-				row.addElement(std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(it->name), font, 0x777777FF), true);
++				row.addElement(std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(it->name), font, 0xC8CDD2FF), true);
+ 
+ 				OptionListData& e = *it;
+ 
+@@ -139,7 +139,7 @@
+ 	{
+ 		auto font = Font::get(FONT_SIZE_MEDIUM, FONT_PATH_LIGHT);
+ 		mText.setFont(font);
+-		mText.setColor(0x777777FF);
++		mText.setColor(0xC8CDD2FF);
+ 		mText.setHorizontalAlignment(ALIGN_CENTER);
+ 		addChild(&mText);
+ 
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/components/SliderComponent.cpp ../src/EmulationStation-master/es-core/src/components/SliderComponent.cpp
+--- EmulationStation-master/es-core/src/components/SliderComponent.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/components/SliderComponent.cpp	2026-12-12 06:45:16.972512550 +0000
+@@ -71,7 +71,7 @@
+ 
+ 	//render line
+ 	const float lineWidth = 2;
+-	Renderer::drawRect(mKnob.getSize().x() / 2, mSize.y() / 2 - lineWidth / 2, width, lineWidth, 0x777777FF, 0x777777FF);
++	Renderer::drawRect(mKnob.getSize().x() / 2, mSize.y() / 2 - lineWidth / 2, width, lineWidth, 0xC8CDD2FF, 0xC8CDD2FF);
+ 
+ 	//render knob
+ 	mKnob.render(trans);
+@@ -124,7 +124,7 @@
+ 		const std::string max = ss.str();
+ 
+ 		Vector2f textSize = mFont->sizeText(max);
+-		mValueCache = std::shared_ptr<TextCache>(mFont->buildTextCache(val, mSize.x() - textSize.x(), (mSize.y() - textSize.y()) / 2, 0x777777FF));
++		mValueCache = std::shared_ptr<TextCache>(mFont->buildTextCache(val, mSize.x() - textSize.x(), (mSize.y() - textSize.y()) / 2, 0xC8CDD2FF));
+ 		mValueCache->metrics.size[0] = textSize.x(); // fudge the width
+ 	}
+ 
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/components/VideoComponent.h ../src/EmulationStation-master/es-core/src/components/VideoComponent.h
+--- EmulationStation-master/es-core/src/components/VideoComponent.h	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/components/VideoComponent.h	2026-12-11 20:01:24.384811512 +0000
+@@ -24,6 +24,7 @@
+ 	};
+ 
+ public:
++	bool showsSnapshotWithoutVideo() const { return mConfig.showSnapshotNoVideo; }   // Pandory
+ 	VideoComponent(Window* window);
+ 	virtual ~VideoComponent();
+ 
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/components/VideoFFmpegComponent.cpp ../src/EmulationStation-master/es-core/src/components/VideoFFmpegComponent.cpp
+--- EmulationStation-master/es-core/src/components/VideoFFmpegComponent.cpp	1970-01-01 00:00:00.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/components/VideoFFmpegComponent.cpp	2026-12-11 20:42:45.125563810 +0000
+@@ -0,0 +1,390 @@
++#include "components/VideoFFmpegComponent.h"
++
++#include "renderers/Renderer.h"
++#include "resources/TextureResource.h"
++#include "PowerSaver.h"
++#include "Settings.h"
++#include "Log.h"
++
++#include <atomic>
++#include <chrono>
++#include <cstdlib>
++#include <mutex>
++#include <thread>
++#include <vector>
++
++extern "C" {
++#include <libavformat/avformat.h>
++#include <libavcodec/avcodec.h>
++#include <libswscale/swscale.h>
++#include <libavutil/imgutils.h>
++#include <libavutil/mem.h>
++}
++
++// State shared between the UI thread and the decoder thread. It is held by a
++// shared_ptr on both sides, so stopping a video never has to wait for the thread.
++struct VideoFFmpegComponent::Shared
++{
++	std::mutex               mutex;
++	std::atomic<bool>        stop{false};
++	bool                     opened = false;   // size below is valid
++	bool                     failed = false;
++	bool                     newFrame = false;
++	int                      width = 0;        // size of the frames we deliver
++	int                      height = 0;
++	std::vector<uint8_t>     frame;            // RGBA, width * height * 4
++};
++
++namespace
++{
++	int  envInt(const char* name, int def)
++	{
++		const char* v = getenv(name);
++		return (v && *v) ? atoi(v) : def;
++	}
++
++	double nowSeconds()
++	{
++		using namespace std::chrono;
++		return duration_cast<duration<double> >(steady_clock::now().time_since_epoch()).count();
++	}
++
++	// Sleep until 'when' (steady clock seconds), but wake up often enough to stop quickly.
++	bool sleepUntil(const std::shared_ptr<VideoFFmpegComponent::Shared>& s, double when)
++	{
++		for(;;)
++		{
++			if(s->stop) return false;
++			double left = when - nowSeconds();
++			if(left <= 0) return true;
++			if(left > 0.02) left = 0.02;
++			std::this_thread::sleep_for(std::chrono::duration<double>(left));
++		}
++	}
++
++	void decodeThread(std::shared_ptr<VideoFFmpegComponent::Shared> s, std::string path, int maxWidth, int threads)
++	{
++		AVFormatContext* fmt = nullptr;
++		AVCodecContext*  ctx = nullptr;
++		SwsContext*      sws = nullptr;
++		AVPacket*        pkt = av_packet_alloc();
++		AVFrame*         frm = av_frame_alloc();
++		uint8_t*         tmp = nullptr;   // aligned conversion target, see below
++		int              vs  = -1;
++
++		auto fail = [&]()
++		{
++			std::lock_guard<std::mutex> l(s->mutex);
++			s->failed = true;
++		};
++
++		if(avformat_open_input(&fmt, path.c_str(), nullptr, nullptr) < 0 || avformat_find_stream_info(fmt, nullptr) < 0)
++		{
++			fail();
++			goto done;
++		}
++
++		{
++#if LIBAVFORMAT_VERSION_MAJOR >= 59
++			const AVCodec* codec = nullptr;
++#else
++			AVCodec* codec = nullptr;
++#endif
++			vs = av_find_best_stream(fmt, AVMEDIA_TYPE_VIDEO, -1, -1, &codec, 0);
++			if(vs < 0 || !codec) { fail(); goto done; }
++
++			ctx = avcodec_alloc_context3(codec);
++			avcodec_parameters_to_context(ctx, fmt->streams[vs]->codecpar);
++			ctx->thread_count = threads;
++			ctx->thread_type  = FF_THREAD_FRAME | FF_THREAD_SLICE;
++			// previews do not need a perfect picture: let the decoder skip the loop filter
++			ctx->skip_loop_filter = AVDISCARD_ALL;
++			ctx->flags2 |= AV_CODEC_FLAG2_FAST;
++			if(avcodec_open2(ctx, codec, nullptr) < 0) { fail(); goto done; }
++
++			int ow = ctx->width, oh = ctx->height;
++			if(ow <= 0 || oh <= 0) { fail(); goto done; }
++			if(ow > maxWidth)
++			{
++				oh = (int)((long long)oh * maxWidth / ow);
++				ow = maxWidth;
++			}
++			ow &= ~1; oh &= ~1;
++			if(ow < 2 || oh < 2) { fail(); goto done; }
++
++			// libswscale's ARM code stores the converted picture with aligned NEON instructions: a target that is only
++			// 8-byte aligned (what malloc / std::vector give on 32-bit) can crash with a bus error, depending on heap luck.
++			// So convert into a 32-byte aligned buffer with a row stride that is a multiple of 32, then copy the rows.
++			const int dstStride = (ow * 4 + 31) & ~31;
++			tmp = (uint8_t*)av_malloc((size_t)dstStride * oh + 64);
++			if(!tmp) { fail(); goto done; }
++			memset(tmp, 0, (size_t)dstStride * oh);
++
++			{
++				std::lock_guard<std::mutex> l(s->mutex);
++				s->width = ow;
++				s->height = oh;
++				s->frame.assign((size_t)ow * oh * 4, 0);
++				s->opened = true;
++			}
++
++			AVRational tb = fmt->streams[vs]->time_base;
++			double startClock = -1, firstPts = 0;
++			bool eof = false;
++			int  passFrames = 0;
++			bool dead = false;
++
++			while(!s->stop)
++			{
++				int r = eof ? AVERROR_EOF : av_read_frame(fmt, pkt);
++				if(r < 0)
++				{
++					if(!eof)
++					{
++						// end of file: flush the decoder, then loop from the start
++						eof = true;
++						avcodec_send_packet(ctx, nullptr);
++					}
++				}
++				else if(pkt->stream_index == vs)
++				{
++					avcodec_send_packet(ctx, pkt);
++				}
++				if(r >= 0) av_packet_unref(pkt);
++
++				for(;;)
++				{
++					int got = avcodec_receive_frame(ctx, frm);
++					if(got == AVERROR(EAGAIN)) break;
++					if(got == AVERROR_EOF)
++					{
++						// rewind and play again
++						avcodec_flush_buffers(ctx);
++						av_seek_frame(fmt, vs, 0, AVSEEK_FLAG_BACKWARD);
++						eof = false;
++						startClock = -1;
++						if(passFrames == 0) dead = true; // nothing decodable: do not spin
++						passFrames = 0;
++						break;
++					}
++					if(got < 0) break;
++					passFrames++;
++
++					double pts = (frm->best_effort_timestamp == AV_NOPTS_VALUE) ? 0.0 : frm->best_effort_timestamp * av_q2d(tb);
++					if(startClock < 0) { startClock = nowSeconds(); firstPts = pts; }
++					double due = startClock + (pts - firstPts);
++					double late = nowSeconds() - due;
++
++					// drop frames we are already more than 80 ms late for, so that a slow
++					// CPU shows a lower frame rate instead of slow motion
++					if(late < 0.08)
++					{
++						if(!sleepUntil(s, due)) break;
++
++						sws = sws_getCachedContext(sws, frm->width, frm->height, (AVPixelFormat)frm->format,
++							ow, oh, AV_PIX_FMT_RGBA, SWS_FAST_BILINEAR, nullptr, nullptr, nullptr);
++						if(sws)
++						{
++							uint8_t* dst[4] = { tmp, nullptr, nullptr, nullptr };
++							int      ds[4]  = { dstStride, 0, 0, 0 };
++							sws_scale(sws, frm->data, frm->linesize, 0, frm->height, dst, ds);
++
++							std::lock_guard<std::mutex> l(s->mutex);
++							for(int y = 0; y < oh; y++)
++								memcpy(s->frame.data() + (size_t)y * ow * 4, tmp + (size_t)y * dstStride, (size_t)ow * 4);
++							s->newFrame = true;
++						}
++					}
++					else if(late > 1.0)
++					{
++						// hopelessly behind (e.g. after a stall): restart the clock here
++						startClock = nowSeconds(); firstPts = pts;
++					}
++					av_frame_unref(frm);
++				}
++				if(dead) { fail(); break; }
++			}
++		}
++
++	done:
++		if(sws) sws_freeContext(sws);
++		if(tmp) av_free(tmp);
++		if(ctx) avcodec_free_context(&ctx);
++		if(fmt) avformat_close_input(&fmt);
++		av_frame_free(&frm);
++		av_packet_free(&pkt);
++	}
++}
++
++VideoFFmpegComponent::VideoFFmpegComponent(Window* window, std::string /*subtitles*/) :
++	VideoComponent(window),
++	mHaveFrame(false)
++{
++	mTexture = TextureResource::get("");
++}
++
++VideoFFmpegComponent::~VideoFFmpegComponent()
++{
++	stopVideo();
++}
++
++void VideoFFmpegComponent::deinit()
++{
++}
++
++void VideoFFmpegComponent::setResize(float width, float height)
++{
++	mTargetSize = Vector2f(width, height);
++	mTargetIsMax = false;
++	mStaticImage.setResize(width, height);
++	resize();
++}
++
++void VideoFFmpegComponent::setMaxSize(float width, float height)
++{
++	mTargetSize = Vector2f(width, height);
++	mTargetIsMax = true;
++	mStaticImage.setMaxSize(width, height);
++	resize();
++}
++
++void VideoFFmpegComponent::resize()
++{
++	if(!mTexture)
++		return;
++
++	const Vector2f textureSize((float)mVideoWidth, (float)mVideoHeight);
++	if(textureSize == Vector2f::Zero())
++		return;
++
++	if(mTargetIsMax)
++	{
++		mSize = textureSize;
++		Vector2f resizeScale((mTargetSize.x() / mSize.x()), (mTargetSize.y() / mSize.y()));
++		if(resizeScale.x() < resizeScale.y())
++		{
++			mSize[0] *= resizeScale.x();
++			mSize[1] *= resizeScale.x();
++		}else{
++			mSize[0] *= resizeScale.y();
++			mSize[1] *= resizeScale.y();
++		}
++		mSize[1] = Math::round(mSize[1]);
++		mSize[0] = (mSize[1] / textureSize.y()) * textureSize.x();
++	}else{
++		mSize = mTargetSize == Vector2f::Zero() ? textureSize : mTargetSize;
++		if(!mTargetSize.x() && mTargetSize.y())
++		{
++			mSize[1] = Math::round(mTargetSize.y());
++			mSize[0] = (mSize.y() / textureSize.y()) * textureSize.x();
++		}else if(mTargetSize.x() && !mTargetSize.y())
++		{
++			mSize[1] = Math::round((mTargetSize.x() / textureSize.x()) * textureSize.y());
++			mSize[0] = (mSize.y() / textureSize.y()) * textureSize.x();
++		}
++	}
++
++	mTexture->rasterizeAt((size_t)Math::round(mSize.x()), (size_t)Math::round(mSize.y()));
++	onSizeChanged();
++}
++
++void VideoFFmpegComponent::render(const Transform4x4f& parentTrans)
++{
++	if (!isVisible())
++		return;
++
++	VideoComponent::render(parentTrans);
++	Transform4x4f trans = parentTrans * getTransform();
++	GuiComponent::renderChildren(trans);
++	Renderer::setMatrix(trans);
++
++	bool draw = false;
++	if (mIsPlaying && mShared)
++	{
++		std::lock_guard<std::mutex> l(mShared->mutex);
++		if (mShared->failed)
++		{
++			// file could not be played: fall back to the snapshot
++		}
++		else if (mShared->opened)
++		{
++			if ((unsigned)mShared->width != mVideoWidth || (unsigned)mShared->height != mVideoHeight)
++			{
++				mVideoWidth = mShared->width;
++				mVideoHeight = mShared->height;
++				resize();
++			}
++			if (mShared->newFrame)
++			{
++				mTexture->initFromPixels(mShared->frame.data(), mShared->width, mShared->height);
++				mShared->newFrame = false;
++				if (!mHaveFrame) { mHaveFrame = true; mFadeIn = 0.0f; }
++			}
++			draw = mHaveFrame;
++		}
++	}
++
++	if (draw)
++	{
++		const unsigned int fadeIn = (unsigned int)(Math::clamp(0.0f, mFadeIn, 1.0f) * 255.0f);
++		const unsigned int color  = Renderer::convertColor((fadeIn << 24) | (fadeIn << 16) | (fadeIn << 8) | 255);
++		Renderer::Vertex   vertices[4];
++
++		vertices[0] = { { 0.0f     , 0.0f      }, { 0.0f, 0.0f }, color };
++		vertices[1] = { { 0.0f     , mSize.y() }, { 0.0f, 1.0f }, color };
++		vertices[2] = { { mSize.x(), 0.0f      }, { 1.0f, 0.0f }, color };
++		vertices[3] = { { mSize.x(), mSize.y() }, { 1.0f, 1.0f }, color };
++
++		for(int i = 0; i < 4; ++i)
++			vertices[i].pos.round();
++
++		mTexture->bind();
++		Renderer::drawTriangleStrips(&vertices[0], 4);
++	}
++	else
++	{
++		VideoComponent::renderSnapshot(parentTrans);
++	}
++}
++
++void VideoFFmpegComponent::startVideo()
++{
++	if (mIsPlaying || mShared || mVideoPath.empty())
++		return;
++
++	mVideoWidth = 0;
++	mVideoHeight = 0;
++	mHaveFrame = false;
++	mPlayingVideoPath = mVideoPath;
++
++	int maxWidth = envInt("ES_VIDEO_MAX_WIDTH", 320);
++	int threads  = envInt("ES_VIDEO_THREADS", 2);
++	if (threads < 1) threads = 1;
++	if (threads > 4) threads = 4;
++
++	mShared = std::make_shared<Shared>();
++	std::thread(decodeThread, mShared, mVideoPath, maxWidth, threads).detach();
++
++	PowerSaver::pause();
++	mIsPlaying = true;
++	mFadeIn = 0.0f;
++}
++
++void VideoFFmpegComponent::stopVideo()
++{
++	if (mShared)
++	{
++		mShared->stop = true; // the thread notices within ~20 ms and cleans up by itself
++		mShared.reset();
++		PowerSaver::resume();
++	}
++	mIsPlaying = false;
++	mStartDelayed = false;
++	mHaveFrame = false;
++	mPlayingVideoPath = "";
++}
++
++void VideoFFmpegComponent::handleLooping()
++{
++	// the decoder thread loops by itself
++}
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/components/VideoFFmpegComponent.h ../src/EmulationStation-master/es-core/src/components/VideoFFmpegComponent.h
+--- EmulationStation-master/es-core/src/components/VideoFFmpegComponent.h	1970-01-01 00:00:00.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/components/VideoFFmpegComponent.h	2026-12-11 07:41:12.967508102 +0000
+@@ -0,0 +1,41 @@
++#pragma once
++#ifndef ES_CORE_COMPONENTS_VIDEO_FFMPEG_COMPONENT_H
++#define ES_CORE_COMPONENTS_VIDEO_FFMPEG_COMPONENT_H
++
++#include "VideoComponent.h"
++#include <memory>
++#include <string>
++
++// Video preview player built on FFmpeg (libavformat/libavcodec/libswscale).
++// Replaces the VLC player of upstream EmulationStation. Video only, no sound:
++// it is meant for muted previews of the selected game. Decoding runs on one
++// background thread and the picture is scaled down to at most
++// "VideoMaxWidth" pixels wide (default 320) before it reaches the GL texture.
++class VideoFFmpegComponent : public VideoComponent
++{
++public:
++	struct Shared; // state shared with the decoder thread
++
++	VideoFFmpegComponent(Window* window, std::string subtitles);
++	virtual ~VideoFFmpegComponent();
++
++	void render(const Transform4x4f& parentTrans) override;
++
++	void setResize(float width, float height) override;
++	void setMaxSize(float width, float height) override;
++
++	// kept so main.cpp does not need to know the player changed
++	static void deinit();
++
++private:
++	void resize();
++	void startVideo() override;
++	void stopVideo() override;
++	void handleLooping() override;
++
++	std::shared_ptr<Shared>          mShared;
++	std::shared_ptr<TextureResource> mTexture;
++	bool                             mHaveFrame;
++};
++
++#endif
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/components/VideoVlcComponent.cpp ../src/EmulationStation-master/es-core/src/components/VideoVlcComponent.cpp
+--- EmulationStation-master/es-core/src/components/VideoVlcComponent.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/components/VideoVlcComponent.cpp	1970-01-01 00:00:00.000000000 +0000
+@@ -1,462 +0,0 @@
+-#include "components/VideoVlcComponent.h"
+-
+-#include "renderers/Renderer.h"
+-#include "resources/TextureResource.h"
+-#include "utils/StringUtil.h"
+-#include "PowerSaver.h"
+-#include "Settings.h"
+-#ifdef WIN32
+-#include <basetsd.h>
+-#include <codecvt>
+-typedef SSIZE_T ssize_t;
+-#else
+-#include <unistd.h>
+-#endif
+-#include <vlc/vlc.h>
+-#include <SDL_mutex.h>
+-
+-libvlc_instance_t* VideoVlcComponent::mVLC = NULL;
+-
+-// Persistent worker thread statics for non-blocking VLC cleanup
+-std::thread              VideoVlcComponent::sCleanupThread;
+-std::mutex               VideoVlcComponent::sCleanupMutex;
+-std::condition_variable  VideoVlcComponent::sCleanupCond;
+-std::deque<std::function<void()>> VideoVlcComponent::sCleanupQueue;
+-bool                     VideoVlcComponent::sCleanupRunning = false;
+-bool                     VideoVlcComponent::sCleanupExit = false;
+-
+-void VideoVlcComponent::cleanupWorker()
+-{
+-	while (true)
+-	{
+-		std::function<void()> task;
+-		{
+-			std::unique_lock<std::mutex> lock(sCleanupMutex);
+-			sCleanupCond.wait(lock, [] { return !sCleanupQueue.empty() || sCleanupExit; });
+-			if (sCleanupQueue.empty())
+-				break; // exit flag set and no remaining work
+-			task = std::move(sCleanupQueue.front());
+-			sCleanupQueue.pop_front();
+-		}
+-		task();
+-	}
+-}
+-
+-void VideoVlcComponent::postCleanupTask(std::function<void()> task)
+-{
+-	{
+-		std::lock_guard<std::mutex> lock(sCleanupMutex);
+-		// Lazily start the persistent worker thread on first use
+-		if (!sCleanupRunning)
+-		{
+-			sCleanupRunning = true;
+-			sCleanupThread = std::thread(cleanupWorker);
+-			// Thread is kept joinable — deinit() will join it on shutdown.
+-		}
+-		sCleanupQueue.push_back(std::move(task));
+-	}
+-	sCleanupCond.notify_one();
+-}
+-
+-void VideoVlcComponent::deinit()
+-{
+-	// Signal the worker thread to exit once the queue is drained
+-	{
+-		std::lock_guard<std::mutex> lock(sCleanupMutex);
+-		sCleanupExit = true;
+-	}
+-	sCleanupCond.notify_one();
+-
+-	if (sCleanupRunning && sCleanupThread.joinable())
+-		sCleanupThread.join();
+-
+-	if (mVLC)
+-	{
+-		libvlc_release(mVLC);
+-		mVLC = nullptr;
+-	}
+-}
+-
+-// VLC prepares to render a video frame.
+-static void *lock(void *data, void **p_pixels) {
+-	struct VideoContext *c = (struct VideoContext *)data;
+-	SDL_LockMutex(c->mutex);
+-	SDL_LockSurface(c->surface);
+-	*p_pixels = c->surface->pixels;
+-	return NULL; // Picture identifier, not needed here.
+-}
+-
+-// VLC just rendered a video frame.
+-static void unlock(void *data, void* /*id*/, void *const* /*p_pixels*/) {
+-	struct VideoContext *c = (struct VideoContext *)data;
+-	SDL_UnlockSurface(c->surface);
+-	SDL_UnlockMutex(c->mutex);
+-}
+-
+-// VLC wants to display a video frame.
+-static void display(void* /*data*/, void* /*id*/) {
+-	//Data to be displayed
+-}
+-
+-VideoVlcComponent::VideoVlcComponent(Window* window, std::string subtitles) :
+-	VideoComponent(window),
+-	mMediaPlayer(nullptr),
+-	mMediaParsing(false)
+-{
+-	mContext = nullptr;
+-
+-	// Get an empty texture for rendering the video
+-	mTexture = TextureResource::get("");
+-
+-	// Make sure VLC has been initialised
+-	setupVLC(subtitles);
+-}
+-
+-VideoVlcComponent::~VideoVlcComponent()
+-{
+-	stopVideo();
+-}
+-
+-void VideoVlcComponent::setResize(float width, float height)
+-{
+-	mTargetSize = Vector2f(width, height);
+-	mTargetIsMax = false;
+-	mStaticImage.setResize(width, height);
+-	resize();
+-}
+-
+-void VideoVlcComponent::setMaxSize(float width, float height)
+-{
+-	mTargetSize = Vector2f(width, height);
+-	mTargetIsMax = true;
+-	mStaticImage.setMaxSize(width, height);
+-	resize();
+-}
+-
+-void VideoVlcComponent::resize()
+-{
+-	if(!mTexture)
+-		return;
+-
+-	const Vector2f textureSize((float)mVideoWidth, (float)mVideoHeight);
+-
+-	if(textureSize == Vector2f::Zero())
+-		return;
+-
+-		// SVG rasterization is determined by height (see SVGResource.cpp), and rasterization is done in terms of pixels
+-		// if rounding is off enough in the rasterization step (for images with extreme aspect ratios), it can cause cutoff when the aspect ratio breaks
+-		// so, we always make sure the resultant height is an integer to make sure cutoff doesn't happen, and scale width from that
+-		// (you'll see this scattered throughout the function)
+-		// this is probably not the best way, so if you're familiar with this problem and have a better solution, please make a pull request!
+-
+-		if(mTargetIsMax)
+-		{
+-
+-			mSize = textureSize;
+-
+-			Vector2f resizeScale((mTargetSize.x() / mSize.x()), (mTargetSize.y() / mSize.y()));
+-
+-			if(resizeScale.x() < resizeScale.y())
+-			{
+-				mSize[0] *= resizeScale.x();
+-				mSize[1] *= resizeScale.x();
+-			}else{
+-				mSize[0] *= resizeScale.y();
+-				mSize[1] *= resizeScale.y();
+-			}
+-
+-			// for SVG rasterization, always calculate width from rounded height (see comment above)
+-			mSize[1] = Math::round(mSize[1]);
+-			mSize[0] = (mSize[1] / textureSize.y()) * textureSize.x();
+-
+-		}else{
+-			// if both components are set, we just stretch
+-			// if no components are set, we don't resize at all
+-			mSize = mTargetSize == Vector2f::Zero() ? textureSize : mTargetSize;
+-
+-			// if only one component is set, we resize in a way that maintains aspect ratio
+-			// for SVG rasterization, we always calculate width from rounded height (see comment above)
+-			if(!mTargetSize.x() && mTargetSize.y())
+-			{
+-				mSize[1] = Math::round(mTargetSize.y());
+-				mSize[0] = (mSize.y() / textureSize.y()) * textureSize.x();
+-			}else if(mTargetSize.x() && !mTargetSize.y())
+-			{
+-				mSize[1] = Math::round((mTargetSize.x() / textureSize.x()) * textureSize.y());
+-				mSize[0] = (mSize.y() / textureSize.y()) * textureSize.x();
+-			}
+-		}
+-
+-	// mSize.y() should already be rounded
+-	mTexture->rasterizeAt((size_t)Math::round(mSize.x()), (size_t)Math::round(mSize.y()));
+-
+-	onSizeChanged();
+-}
+-
+-void VideoVlcComponent::render(const Transform4x4f& parentTrans)
+-{
+-	if (!isVisible())
+-		return;
+-
+-	// Poll for async media parsing completion each frame
+-	handleParsing();
+-
+-	VideoComponent::render(parentTrans);
+-	Transform4x4f trans = parentTrans * getTransform();
+-	GuiComponent::renderChildren(trans);
+-	Renderer::setMatrix(trans);
+-
+-	if (mIsPlaying && mContext && mContext->valid)
+-	{
+-		const unsigned int fadeIn = (unsigned int)(Math::clamp(0.0f, mFadeIn, 1.0f) * 255.0f);
+-		const unsigned int color  = Renderer::convertColor((fadeIn << 24) | (fadeIn << 16) | (fadeIn << 8) | 255);
+-		Renderer::Vertex   vertices[4];
+-
+-		vertices[0] = { { 0.0f     , 0.0f      }, { 0.0f, 0.0f }, color };
+-		vertices[1] = { { 0.0f     , mSize.y() }, { 0.0f, 1.0f }, color };
+-		vertices[2] = { { mSize.x(), 0.0f      }, { 1.0f, 0.0f }, color };
+-		vertices[3] = { { mSize.x(), mSize.y() }, { 1.0f, 1.0f }, color };
+-
+-		// round vertices
+-		for(int i = 0; i < 4; ++i)
+-			vertices[i].pos.round();
+-
+-		// Build a texture for the video frame
+-		mTexture->initFromPixels((unsigned char*)mContext->surface->pixels, mContext->surface->w, mContext->surface->h);
+-		mTexture->bind();
+-
+-		// Render it
+-		Renderer::drawTriangleStrips(&vertices[0], 4);
+-	}
+-	else
+-	{
+-		VideoComponent::renderSnapshot(parentTrans);
+-	}
+-}
+-
+-void VideoVlcComponent::setupContext()
+-{
+-	if (!mContext)
+-	{
+-		// Create an RGBA surface to render the video into
+-		mContext = new VideoContext();
+-		mContext->surface = SDL_CreateRGBSurface(SDL_SWSURFACE, (int)mVideoWidth, (int)mVideoHeight, 32, 0xff000000, 0x00ff0000, 0x0000ff00, 0x000000ff);
+-		mContext->mutex = SDL_CreateMutex();
+-		mContext->valid = true;
+-		resize();
+-	}
+-}
+-
+-void VideoVlcComponent::freeContext()
+-{
+-	if (mContext)
+-	{
+-		SDL_FreeSurface(mContext->surface);
+-		SDL_DestroyMutex(mContext->mutex);
+-		delete mContext;
+-		mContext = nullptr;
+-	}
+-}
+-
+-void VideoVlcComponent::setupVLC(std::string subtitles)
+-{
+-	// If VLC hasn't been initialised yet then do it now
+-	if (!mVLC)
+-	{
+-		const char** args;
+-		const char* newargs[] = { "--quiet", "--sub-file", subtitles.c_str() };
+-		const char* singleargs[] = { "--quiet" };
+-		int argslen = 0;
+-
+-		if (!subtitles.empty())
+-		{
+-			argslen = sizeof(newargs) / sizeof(newargs[0]);
+-			args = newargs;
+-		}
+-		else
+-		{
+-			argslen = sizeof(singleargs) / sizeof(singleargs[0]);
+-			args = singleargs;
+-		}
+-		mVLC = libvlc_new(argslen, args);
+-	}
+-}
+-
+-void VideoVlcComponent::handleLooping()
+-{
+-	if (mIsPlaying && mMediaPlayer)
+-	{
+-		libvlc_state_t state = libvlc_media_player_get_state(mMediaPlayer);
+-		if (state == libvlc_Ended)
+-		{
+-			setMuteMode();
+-			//libvlc_media_player_set_position(mMediaPlayer, 0.0f);
+-			libvlc_media_player_set_media(mMediaPlayer, mMedia);
+-			libvlc_media_player_play(mMediaPlayer);
+-		}
+-	}
+-}
+-
+-void VideoVlcComponent::startVideo()
+-{
+-	if (!mIsPlaying && !mMediaParsing) {
+-		mVideoWidth = 0;
+-		mVideoHeight = 0;
+-
+-#ifdef WIN32
+-		std::string path(Utils::String::replace(mVideoPath, "/", "\\"));
+-#else
+-		std::string path(mVideoPath);
+-#endif
+-		// Make sure we have a video path
+-		if (mVLC && (path.size() > 0))
+-		{
+-			// Set the video that we are going to be playing so we don't attempt to restart it
+-			mPlayingVideoPath = mVideoPath;
+-
+-			// Open the media
+-			mMedia = libvlc_media_new_path(mVLC, path.c_str());
+-			if (mMedia)
+-			{
+-				// Start async parse — we will poll for completion in handleParsing()
+-				libvlc_media_parse_with_options(mMedia, libvlc_media_fetch_local, -1);
+-				mMediaParsing = true;
+-			}
+-		}
+-	}
+-}
+-
+-void VideoVlcComponent::handleParsing()
+-{
+-	if (!mMediaParsing || !mMedia)
+-		return;
+-
+-	// Poll — not yet parsed, come back next frame
+-	if (libvlc_media_get_parsed_status(mMedia) == 0)
+-		return;
+-
+-	mMediaParsing = false;
+-	onMediaParsed();
+-}
+-
+-void VideoVlcComponent::onMediaParsed()
+-{
+-	unsigned track_count;
+-	libvlc_media_track_t** tracks;
+-	track_count = libvlc_media_tracks_get(mMedia, &tracks);
+-	for (unsigned track = 0; track < track_count; ++track)
+-	{
+-		if (tracks[track]->i_type == libvlc_track_video)
+-		{
+-			mVideoWidth = tracks[track]->video->i_width;
+-			mVideoHeight = tracks[track]->video->i_height;
+-			break;
+-		}
+-	}
+-	libvlc_media_tracks_release(tracks, track_count);
+-
+-	// Make sure we found a valid video track
+-	if ((mVideoWidth > 0) && (mVideoHeight > 0))
+-	{
+-		if (mScreensaverMode)
+-		{
+-			std::string resolution = Settings::getInstance()->getString("VlcScreenSaverResolution");
+-			if(resolution != "original") {
+-				float scale = 1;
+-				if (resolution == "low")
+-					// 25% of screen resolution
+-					scale = 0.25;
+-				if (resolution == "medium")
+-					// 50% of screen resolution
+-					scale = 0.5;
+-				if (resolution == "high")
+-					// 75% of screen resolution
+-					scale = 0.75;
+-
+-				Vector2f resizeScale((Renderer::getScreenWidth() / (float)mVideoWidth) * scale, (Renderer::getScreenHeight() / (float)mVideoHeight) * scale);
+-
+-				if(resizeScale.x() < resizeScale.y())
+-				{
+-					mVideoWidth = (unsigned int) (mVideoWidth * resizeScale.x());
+-					mVideoHeight = (unsigned int) (mVideoHeight * resizeScale.x());
+-				}else{
+-					mVideoWidth = (unsigned int) (mVideoWidth * resizeScale.y());
+-					mVideoHeight = (unsigned int) (mVideoHeight * resizeScale.y());
+-				}
+-			}
+-		}
+-		else
+-		{
+-			remove(getTitlePath().c_str());
+-		}
+-		PowerSaver::pause();
+-		setupContext();
+-
+-		// Setup the media player
+-		mMediaPlayer = libvlc_media_player_new_from_media(mMedia);
+-
+-		setMuteMode();
+-
+-		libvlc_media_player_play(mMediaPlayer);
+-		libvlc_video_set_callbacks(mMediaPlayer, lock, unlock, display, (void*)mContext);
+-		libvlc_video_set_format(mMediaPlayer, "RGBA", (int)mVideoWidth, (int)mVideoHeight, (int)mVideoWidth * 4);
+-
+-		// Update the playing state
+-		mIsPlaying = true;
+-		mFadeIn = 0.0f;
+-	}
+-}
+-
+-void VideoVlcComponent::stopVideo()
+-{
+-	mIsPlaying = false;
+-	mStartDelayed = false;
+-	mPlayingVideoPath = "";
+-	// If we were mid-parse with no player yet, cancel the parse on a background
+-	// thread so the blocking libvlc_media_parse_stop call doesn't stall the UI.
+-	if (mMediaParsing && mMedia)
+-	{
+-		libvlc_media_t* media = mMedia;
+-		mMedia = nullptr;
+-		mMediaParsing = false;
+-
+-		postCleanupTask([media]() {
+-			libvlc_media_parse_stop(media);
+-			libvlc_media_release(media);
+-		});
+-		return;
+-	}
+-	mMediaParsing = false;
+-	// Release the media player on a background thread so the blocking
+-	// libvlc_media_player_stop call doesn't freeze the UI.
+-	if (mMediaPlayer)
+-	{
+-		libvlc_media_player_t* player = mMediaPlayer;
+-		libvlc_media_t* media = mMedia;
+-		VideoContext* context = mContext;
+-
+-		mMediaPlayer = nullptr;
+-		mMedia = nullptr;
+-		mContext = nullptr;
+-
+-		postCleanupTask([player, media, context]() {
+-			libvlc_media_player_stop(player);
+-			libvlc_media_player_release(player);
+-			libvlc_media_release(media);
+-			if (context) {
+-				SDL_FreeSurface(context->surface);
+-				SDL_DestroyMutex(context->mutex);
+-				delete context;
+-			}
+-			PowerSaver::resume();
+-		});
+-	}
+-}
+-
+-void VideoVlcComponent::setMuteMode()
+-{
+-	Settings *cfg = Settings::getInstance();
+-	if (!cfg->getBool("VideoAudio") || (cfg->getBool("ScreenSaverVideoMute") && mScreensaverMode)) {
+-		libvlc_media_add_option(mMedia, ":no-audio");
+-	}
+-}
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/components/VideoVlcComponent.h ../src/EmulationStation-master/es-core/src/components/VideoVlcComponent.h
+--- EmulationStation-master/es-core/src/components/VideoVlcComponent.h	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/components/VideoVlcComponent.h	1970-01-01 00:00:00.000000000 +0000
+@@ -1,100 +0,0 @@
+-#pragma once
+-#ifndef ES_CORE_COMPONENTS_VIDEO_VLC_COMPONENT_H
+-#define ES_CORE_COMPONENTS_VIDEO_VLC_COMPONENT_H
+-
+-#include "VideoComponent.h"
+-#include <functional>
+-#include <mutex>
+-#include <condition_variable>
+-#include <deque>
+-#include <thread>
+-
+-struct SDL_mutex;
+-struct SDL_Surface;
+-struct libvlc_instance_t;
+-struct libvlc_media_t;
+-struct libvlc_media_player_t;
+-
+-struct VideoContext {
+-	SDL_Surface*		surface;
+-	SDL_mutex*			mutex;
+-	bool				valid;
+-};
+-
+-class VideoVlcComponent : public VideoComponent
+-{
+-	// Structure that groups together the configuration of the video component
+-	struct Configuration
+-	{
+-		unsigned						startDelay;
+-		bool							showSnapshotNoVideo;
+-		bool							showSnapshotDelay;
+-		std::string						defaultVideoPath;
+-	};
+-
+-public:
+-	static void setupVLC(std::string subtitles);
+-
+-	VideoVlcComponent(Window* window, std::string subtitles);
+-	virtual ~VideoVlcComponent();
+-
+-	void render(const Transform4x4f& parentTrans) override;
+-
+-
+-	// Resize the video to fit this size. If one axis is zero, scale that axis to maintain aspect ratio.
+-	// If both are non-zero, potentially break the aspect ratio.  If both are zero, no resizing.
+-	// Can be set before or after a video is loaded.
+-	// setMaxSize() and setResize() are mutually exclusive.
+-	void setResize(float width, float height) override;
+-
+-	// Resize the video to be as large as possible but fit within a box of this size.
+-	// Can be set before or after a video is loaded.
+-	// Never breaks the aspect ratio. setMaxSize() and setResize() are mutually exclusive.
+-	void setMaxSize(float width, float height) override;
+-
+-	// Signal the cleanup worker to exit and wait for it to finish.
+-	// Must be called after all VideoVlcComponent instances are destroyed.
+-	static void deinit();
+-
+-private:
+-	// Calculates the correct mSize from our resizing information (set by setResize/setMaxSize).
+-	// Used internally whenever the resizing parameters or texture change.
+-	void resize();
+-	// Start the video Immediately
+-	virtual void startVideo() override;
+-	// Stop the video
+-	virtual void stopVideo() override;
+-	// Handle looping the video. Must be called periodically
+-	virtual void handleLooping() override;
+-
+-	void setMuteMode();
+-	void setupContext();
+-	void freeContext();
+-
+-	// Called each frame to check if async media parsing has completed;
+-	// once done, extracts track info and starts playback.
+-	void handleParsing();
+-	// Second half of startVideo — runs after parsing finishes.
+-	void onMediaParsed();
+-
+-	// Post a cleanup task to the shared background worker thread.
+-	static void postCleanupTask(std::function<void()> task);
+-
+-	static void cleanupWorker();
+-
+-private:
+-	static libvlc_instance_t*		mVLC;
+-	static std::thread				sCleanupThread;
+-	static std::mutex				sCleanupMutex;
+-	static std::condition_variable	sCleanupCond;
+-	static std::deque<std::function<void()>> sCleanupQueue;
+-	static bool						sCleanupRunning;
+-	static bool						sCleanupExit;
+-	libvlc_media_t*					mMedia;
+-	libvlc_media_player_t*			mMediaPlayer;
+-	VideoContext*				mContext;
+-	std::shared_ptr<TextureResource> mTexture;
+-	bool							mMediaParsing;
+-};
+-
+-#endif // ES_CORE_COMPONENTS_VIDEO_VLC_COMPONENT_H
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/guis/GuiDetectDevice.cpp ../src/EmulationStation-master/es-core/src/guis/GuiDetectDevice.cpp
+--- EmulationStation-master/es-core/src/guis/GuiDetectDevice.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/guis/GuiDetectDevice.cpp	2026-12-12 06:45:16.973232843 +0000
+@@ -37,11 +37,11 @@
+ 	mGrid.setEntry(mDeviceInfo, Vector2i(0, 1), false, true);
+ 
+ 	// message
+-	mMsg1 = std::make_shared<TextComponent>(mWindow, "HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT.", Font::get(FONT_SIZE_SMALL), 0x777777FF, ALIGN_CENTER);
++	mMsg1 = std::make_shared<TextComponent>(mWindow, "HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT.", Font::get(FONT_SIZE_SMALL), 0xC8CDD2FF, ALIGN_CENTER);
+ 	mGrid.setEntry(mMsg1, Vector2i(0, 2), false, true);
+ 
+ 	const char* msg2str = firstRun ? "PRESS F4 TO QUIT AT ANY TIME." : "PRESS ESC TO CANCEL.";
+-	mMsg2 = std::make_shared<TextComponent>(mWindow, msg2str, Font::get(FONT_SIZE_SMALL), 0x777777FF, ALIGN_CENTER);
++	mMsg2 = std::make_shared<TextComponent>(mWindow, msg2str, Font::get(FONT_SIZE_SMALL), 0xC8CDD2FF, ALIGN_CENTER);
+ 	mGrid.setEntry(mMsg2, Vector2i(0, 3), false, true);
+ 
+ 	// currently held device
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/guis/GuiInputConfig.cpp ../src/EmulationStation-master/es-core/src/guis/GuiInputConfig.cpp
+--- EmulationStation-master/es-core/src/guis/GuiInputConfig.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/guis/GuiInputConfig.cpp	2026-12-12 06:45:16.972904143 +0000
+@@ -96,7 +96,7 @@
+ 		// icon
+ 		auto icon = std::make_shared<ImageComponent>(mWindow);
+ 		icon->setImage(GUI_INPUT_CONFIG_LIST[i].icon);
+-		icon->setColorShift(0x777777FF);
++		icon->setColorShift(0xC8CDD2FF);
+ 		icon->setResize(0, Font::get(FONT_SIZE_MEDIUM)->getLetterHeight() * 1.25f);
+ 		row.addElement(icon, false);
+ 
+@@ -105,7 +105,7 @@
+ 		spacer->setSize(16, 0);
+ 		row.addElement(spacer, false);
+ 
+-		auto text = std::make_shared<TextComponent>(mWindow, GUI_INPUT_CONFIG_LIST[i].dispName, Font::get(FONT_SIZE_MEDIUM), 0x777777FF);
++		auto text = std::make_shared<TextComponent>(mWindow, GUI_INPUT_CONFIG_LIST[i].dispName, Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF);
+ 		row.addElement(text, true);
+ 
+ 		auto mapping = std::make_shared<TextComponent>(mWindow, "-NOT DEFINED-", Font::get(FONT_SIZE_MEDIUM, FONT_PATH_LIGHT), 0x999999FF, ALIGN_RIGHT);
+@@ -258,7 +258,7 @@
+ 				std::stringstream ss;
+ 				ss << "HOLD FOR " << HOLD_TO_SKIP_MS/1000 - curSec << "S TO SKIP";
+ 				text->setText(ss.str());
+-				text->setColor(0x777777FF);
++				text->setColor(0xC8CDD2FF);
+ 			}
+ 		}
+ 	}
+@@ -301,7 +301,7 @@
+ void GuiInputConfig::setAssignedTo(const std::shared_ptr<TextComponent>& text, Input input)
+ {
+ 	text->setText(Utils::String::toUpper(input.string()));
+-	text->setColor(0x777777FF);
++	text->setColor(0xC8CDD2FF);
+ }
+ 
+ void GuiInputConfig::error(const std::shared_ptr<TextComponent>& text, const std::string& /*msg*/)
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/guis/GuiMsgBox.cpp ../src/EmulationStation-master/es-core/src/guis/GuiMsgBox.cpp
+--- EmulationStation-master/es-core/src/guis/GuiMsgBox.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/guis/GuiMsgBox.cpp	2026-12-12 06:45:24.357647496 +0000
+@@ -14,7 +14,9 @@
+ 	float width = Renderer::getScreenWidth() * 0.6f; // max width
+ 	float minWidth = Renderer::getScreenWidth() * 0.3f; // minimum width
+ 
+-	mMsg = std::make_shared<TextComponent>(mWindow, text, Font::get(FONT_SIZE_MEDIUM), 0x777777FF, ALIGN_CENTER);
++	mBackground.setCenterColor(0x11171DFF);
++	mBackground.setEdgeColor(0x11171DFF);
++	mMsg = std::make_shared<TextComponent>(mWindow, text, Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF, ALIGN_CENTER);
+ 	mGrid.setEntry(mMsg, Vector2i(0, 0), false, false);
+ 
+ 	// create the buttons
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/resources/Font.cpp ../src/EmulationStation-master/es-core/src/resources/Font.cpp
+--- EmulationStation-master/es-core/src/resources/Font.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/resources/Font.cpp	2026-12-11 12:06:23.787378808 +0000
+@@ -271,7 +271,8 @@
+ 	const char* paths[] = {
+ 		"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+ 		"/usr/share/fonts/truetype/freefont/FreeMono.ttf",
+-		"/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf" // japanese, chinese, present on Debian
++		"/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf", // japanese, chinese, present on Debian
++		":/pandory-cjk.otf" // Pandory: Chinese, Japanese and Korean (Noto Sans CJK subset, SIL OFL)
+ 	};
+ 
+ 	std::vector<std::string> fontPaths;
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/hbuild.log ../src/EmulationStation-master/hbuild.log
+--- EmulationStation-master/hbuild.log	1970-01-01 00:00:00.000000000 +0000
++++ ../src/EmulationStation-master/hbuild.log	2026-12-12 06:58:56.425916745 +0000
+@@ -0,0 +1,2 @@
++make: Makefile.host: No such file or directory
++make: *** No rule to make target 'Makefile.host'.  Stop.
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/hbuild.rc ../src/EmulationStation-master/hbuild.rc
+--- EmulationStation-master/hbuild.rc	1970-01-01 00:00:00.000000000 +0000
++++ ../src/EmulationStation-master/hbuild.rc	2026-12-12 06:58:56.425916745 +0000
+@@ -0,0 +1 @@
++2
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/pandory/BUILD.md ../src/EmulationStation-master/pandory/BUILD.md
+--- EmulationStation-master/pandory/BUILD.md	1970-01-01 00:00:00.000000000 +0000
++++ ../src/EmulationStation-master/pandory/BUILD.md	2026-12-11 07:52:50.001893819 +0000
+@@ -0,0 +1,17 @@
++# Pandory DX port (build notes)
++
++Changes against RetroPie EmulationStation 2.12 (see pandory-es.patch):
++- VLC player replaced by `VideoFFmpegComponent` (FFmpeg 4.4 API, software decode, one thread + libavcodec threads,
++  scaled to at most 320 px wide, no sound). Videos are found by ROM name in `$ES_VIDEO_DIR` / setting `VideoDir`.
++- FreeImage replaced by `stb_image.h` (ImageIO.cpp). Image resizing for the scraper removed.
++- libcurl removed: `HttpReq` fails at once (no network access in this build).
++- Only the GLES 2.0 renderer is built (`-DUSE_OPENGLES_20`).
++
++Not in the patch (fetch them): `external/pugixml/src/{pugixml.cpp,pugixml.hpp,pugiconfig.hpp}` (pugixml 1.14, it is a git
++submodule in upstream) and `external/stb_image.h` (stb, public domain).
++
++Build (Linaro GCC 6.3.1, glibc 2.23 sysroot; runs on the device's glibc 2.26): see `Makefile.example`.
++Needs: SDL 2.0.7 headers, FreeType built static (CMake, no zlib/png/bz2/harfbuzz), rapidjson headers, GLES2 headers,
++ALSA headers, FFmpeg 4.4 headers (+ a stub `libavutil/avconfig.h`), and the device's libSDL2, libGLESv2, libasound and
++the mpv.zip FFmpeg libraries to link against. Link flag `-Wl,--unresolved-symbols=ignore-in-shared-libs` is needed
++because the device libraries pull in symbols (wayland, zlib) that are resolved on the device.
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/pandory/Makefile.example ../src/EmulationStation-master/pandory/Makefile.example
+--- EmulationStation-master/pandory/Makefile.example	1970-01-01 00:00:00.000000000 +0000
++++ ../src/EmulationStation-master/pandory/Makefile.example	2026-12-11 07:52:49.999804355 +0000
+@@ -0,0 +1,22 @@
++ES  := src/EmulationStation-master
++T   := /home/claude/w/pdx/existing_toolchain_gcc_6.3.1_linaro/bin/arm-linux-gnueabihf-
++CXX := $(T)g++
++CC  := $(T)gcc
++CXXFLAGS := -include cstring -include cmath -I$(ES)/external/nanosvg -std=c++11 -O2 -mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard -Wno-attributes \
++  -DUSE_OPENGLES_20 -D_FILE_OFFSET_BITS=64 \
++  -I$(ES)/external -I$(ES)/external/pugixml/src -I$(ES)/es-core/src -I$(ES)/es-app/src \
++  -I/home/claude/w/sdl207/include -Iftinst/include/freetype2 -Ideps/rapidjson/include \
++  -Iinc -I/home/claude/w/esde/deps/ffmpeg -Ihdr
++SRC := $(shell find $(ES)/es-core/src $(ES)/es-app/src -name "*.cpp") $(ES)/external/pugixml/src/pugixml.cpp $(ES)/external/nanosvg/src/nanosvg_impl.cpp
++OBJ := $(patsubst $(ES)/%.cpp,obj/%.o,$(SRC))
++NANOSVG := $(ES)/external/nanosvg/src
++all: es
++obj/%.o: $(ES)/%.cpp
++	@mkdir -p $(dir $@)
++	$(CXX) $(CXXFLAGS) -c $< -o $@
++es: $(OBJ)
++	$(CXX) $(OBJ) -o $@ -static-libstdc++ -static-libgcc \
++	  ftinst/lib/libfreetype.a \
++	  -L/home/claude/w/pdx/libraries_from_pandoradx -l:libSDL2-2.0.so.0 -l:libGLESv2.so.2 -l:libasound.so.2 \
++	  -L/tmp/mpvz/x/mpv/pandory/mpv/libs -l:libavformat.so.58 -l:libavcodec.so.58 -l:libswscale.so.5 -l:libavutil.so.56 \
++	  -lpthread -ldl -lm -Wl,--unresolved-symbols=ignore-in-shared-libs -Wl,-rpath-link,/home/claude/w/pdx/libraries_from_pandoradx -Wl,-rpath-link,/tmp/mpvz/x/mpv/pandory/mpv/libs
+Binary files EmulationStation-master/resources/pandory-cjk.otf and ../src/EmulationStation-master/resources/pandory-cjk.otf differ

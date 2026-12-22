@@ -1,0 +1,145 @@
+PANDORY ES: HOW EVERYTHING IS DECIDED
+=====================================
+(For the porter. Files named here are in <card>/pandory/es/ unless a path is given.)
+
+1. THE CHAIN FROM A BUTTON PRESS TO A GAME
+   stock menu -> Scripts -> EmulationStation.sh -> es.sh (supervisor) -> es (the front end)
+   A game is chosen in es -> es runs  launch.sh <game> <system>  -> launch.sh stops es, runs the game, es.sh starts es again on the
+   same system.  launch.sh decides WHICH emulator.  Every decision is written to launch.log, so that file answers "why did it use X".
+
+2. WHERE EACH DECISION LIVES
+   Question                                   File                         What it controls
+   -----------------------------------------  ---------------------------  ------------------------------------------------
+   Which lists, which folder, which           systems.txt  (THE file)      one line per system: name, folder, extensions,
+   emulator, which engine?                                                 emulator rule, options.  Edit only this to add a system.
+   RetroArch or standalone for a system?      choose.txt                   optional switch per system (see 5)
+   One odd game / zips with one file          emulators.txt                rom:NAME = ...  and ext:xxx = ...  (rarely needed)
+   What are games called?                     names.txt, resources/        numbered stock zips + ports; arcade from mamenames.xml;
+                                                                           console zips are named after the file inside
+   After RetroArch has started: core          <card>/pandory.xml (stock)   see 6: only the RetroArch path
+   options, keymap, rotation, speed
+
+3. systems.txt (one line per list, columns separated by ;)
+   name ; Full name ; folder on the card ; extensions ; how to start a game ; options
+   folder   everything below it is scanned.  Several systems may use the same folder (roms/ is shared, see zipclass).
+   how      retroarch core1 core2 ...      the next core is tried if one crashes or quits at once
+            standalone script.sh %ROM% || retroarch core    roms_pandory/scripts/script.sh when installed, else RetroArch
+            cmd <command>                  any program. %ROM% = full path, %NAME% = name without extension
+            (empty)                        look at emulators.txt and guess from the zip contents ("Other consoles")
+   options  platform=arcade   names from mamenames.xml (also: nes, snes, ... only informational)
+            zipclass=arcade|nes|sfc|md|console   for the shared roms/ folder: the numbered stock zips mix arcade, NES, SNES, Mega
+                     Drive ...  The front end looks inside each zip (first game file: .nes=nes, .sfc/.smc=sfc, .md/.bin/.gen=md, a
+                     readable title like "Name (USA)" = console, short codes like buf1 = arcade; file name prefix md_ sfc_ fc_ gba_
+                     counts too) and puts it in the list with that zipclass.  Cached in zipclass3.txt.
+            skip=a,b   hide files or folders (arcade hides the folder mame2010: it has its own list)
+   Unwanted list?  Delete its line.  A list with no games is hidden automatically.
+   es.sh turns systems.txt (+ the #ES-SYSTEM header lines of the port scripts) into the front end's own es_systems.cfg at every start
+   (mksystems.sh; it also leaves systems.merged, which launch.sh reads): no other file to keep in step.
+
+4. WHICH EMULATOR STARTS (launch.sh).  Order, strongest first:
+     rom:NAME.zip rule in emulators.txt  >  the rule of the system the game was chosen in (systems.txt)
+     >  the rule of the first system with the game's folder  >  (roms/ only, system with an empty rule) ext: rule / title guess.
+   Only the shared roms/ folder is ever guessed.  Every other folder gets exactly its line's rule.  To keep emulators apart:
+       one folder per emulator  ->  one line in systems.txt.
+   Example: MAME 2010 sets live in roms/mame2010/ (own line, own rule, never a fallback of the 2003 or FBA sets).
+
+5. RETROARCH OR STANDALONE (choose.txt)
+   "name = retroarch" or "name = standalone". name = system (snes, sfc, nes, megadrive ...), folder (roms_sfc, c64 ...) or
+   the emulator (snes9x, vice, mame).  No line = standalone if installed (its script exists in roms_pandory/scripts), else RetroArch.
+   Only rules that start with "standalone" in emulators.txt are affected.
+
+6. WHAT pandory.xml DOES (the stock menu's file, <card>/pandory.xml or the stock location)
+   It belongs to the stock launcher (dxnative), not to us.  Our launch.sh writes the stock menu's game record and starts RetroArch
+   the stock way, so everything in pandory.xml applies exactly as in the stock menu:
+     per folder:  <emulator folder="gba" core="mgba" keymap="gba"/>   core and key mapping of that folder
+     per game:    core override, rotation, speed, scanlines, keymap for one ROM
+   BUT: launch.sh passes the core by name (-L <core>), and its core list from emulators.txt is only the order to try.  A core set in
+   pandory.xml for that game/folder wins inside the stock launcher.  Standalone emulators and ports ignore pandory.xml completely;
+   they have their own settings (snes9x.ini, controls.ini, mame.ini, vice settings, config.xml ...) in their own folders.
+
+7. ADDING THINGS (the porter's recipes)
+   a) A new standalone emulator for a folder (example DOSBox): install the package, then EITHER
+        - put ONE commented line at the top of its launcher script roms_pandory/scripts/dosbox.sh (travels with the package):
+              #ES-SYSTEM: dos ; DOS ; roms_pandory/dos ; .zip .exe .bat ; standalone dosbox.sh %ROM% || retroarch dosbox_pure
+              #ES-NAME: DOSBox menu            (optional: title in the Ports list)
+          Start ES again and the DOS list exists; the script itself stays out of Ports.
+        - or add the same line (without #ES-SYSTEM:) to systems.txt. A line in systems.txt with the same name wins over a script header.
+      Other header lines:  #ES-NAME: Title  (title of this script in Ports)   #ES-HIDE  (keep this script out of Ports)
+      (Optional: "dos = retroarch" in choose.txt to force RetroArch.)  DOS games stay apart because they are in their own folder.
+   a2) Hypseus: this system are defined by headers inside their own launcher scripts
+       (roms_pandory/scripts/hypseus.sh - amended, still work as before when started alone), so
+       systems.txt does not list them and nothing here needs changing when the binary changes.
+       - OpenBOR (since v36) is a PORT again: "OpenBOR 6391" and "OpenBOR 6297" in the Ports list start OpenBOR, which shows its own
+         pak menu.  Both scripts still accept a pak as argument (the older per-pak method), so a single pak can be given its own line:
+         rom:Name = cmd sh "$CARD/roms_pandory/scripts/ob6391.sh" /path/Name.pak     (or add #ES-SYSTEM: openbor ... again).
+       - MAME 2010: the script roms_pandory/scripts/mame.sh shows in Ports as "MAME 2010 (game list)" (MAME's own list).  Zips in
+         roms/mame2010/ also get their own list "Arcade (MAME 2010)", which only appears once that folder holds games.
+       - Hypseus (one arcade, one launcher, like RetroPie's daphne): every game folder with a framefile <folder>/<NAME>.txt is a
+         game - pandory/hypseus/singe/NAME, pandory/hypseus/vldp/NAME, or roms_pandory/daphne/NAME.daphne.  hypseus.sh finds the rest
+         from it: NAME.singe beside it = Singe game, otherwise laserdisc driver NAME (rom roms/NAME.zip).  Extra arguments for one
+         game go in <folder>/<NAME>.commands (e.g. singe/lbh/lbh.commands = -blend_sprites -js_range 5).  The per-game scripts are
+         not needed any more (kept, hidden, for the stock menu).
+       - Commander Genius (since v39) is a PORT again: "Commander Genius" in Ports starts CG's own launcher, where you pick the game.
+
+   b) Split a mixed folder: move the games to a new folder and add a line for it (as mame2010).
+   c) One odd game: rom:NAME = ... in emulators.txt.
+   d) A port/recomp: copy its script to roms_pandory/scripts/ and restart ES: it is in the Ports list.  Optional title: names.txt
+      (script name without .sh, TAB, title); picture movies/<script name>.png ; video movies/<script name>.mp4
+   e) Check without a device:  ES_DIR=. CARD=<card path> LAUNCH_NOW=1 ES_TEST=1 sh launch.sh <game> <system> , then read launch.log
+      (line "rule: ... (from sys|folder|rom|zip content ..., folder X, system Y)").  The list file:  sh mksystems.sh <es dir> <card>
+
+8. WHERE THINGS COME FROM
+   Videos and pictures   <card>/movies/<game file name>.mp4|avi|mpg|mkv  and .png|.jpg   (not for emulator systems in roms_pandory/*)
+   Favourites, play counts   home/.emulationstation/gamelists/<system>/ and collections/   (saved on exit)
+   Names of zips         zipnames4.txt (cache), delete it (and zipclass3.txt) to read every zip again.  Zip class cache: zipclass3.txt
+   Fonts                 resources/ (Open Sans) + pandory-cjk.otf for Chinese, Japanese, Korean (names must be UTF-8 inside the zip)
+
+9. SCRAPING (needs the network; first try on a real device is still to come)
+   es.sh starts net.sh in the background: it loads the USB-Ethernet drivers (ethernet edition only) in pandory/es/drivers (usbnet.ko ..., nothing is read from pandory/mods), gets an address
+   by DHCP and sets the clock (NTP, else the date of a web reply), because certificates cannot be checked at 1970.  Log: net.log.
+   Menu > SCRAPER: scrape from ScreenScraper or TheGamesDB, then "Scrape now".  The front end talks HTTPS itself (curl + OpenSSL built in,
+   certificate list: cacert.pem).  Errors are in es.log.  A file "nonet" in this folder turns the network start-up off.
+
+10. LAUNCH SPLASH, OPTIONS MENU AND HOOKS (v31)
+   When you start a game the front end shows its picture and "HOLD ANY BUTTON FOR OPTIONS" for 1.5 s, then starts the game with the default emulator
+   (standalone when installed).  A tap does nothing; HOLDING a button for 0.5 s opens the menu.
+   Holding a button opens LAUNCH OPTIONS:  EMULATOR  auto / standalone / retroarch  (only when the game can use both),
+   FOR THE WHOLE SYSTEM  on/off,  START,  CANCEL (back to the list; B also cancels).
+   The choice is written to choices.txt in this folder ("Game.sfc = retroarch", or "snes = retroarch" for the system) and launch.sh
+   reads it after choose.txt (choices.txt wins).  Pick AUTO again to remove the line.  Delete choices.txt to forget all of it.
+   Settings (home/.emulationstation/es_settings.cfg):  <bool name="LaunchMenu" value="false"/> turns the splash off,
+   <int name="LaunchDelay" value="3000"/> sets the time in ms (0 = off), <int name="LaunchHold" value="500"/> how long to hold.
+   Hooks: hooks/onstart.sh (before a game; args system, rom) and hooks/onend.sh (after; args system, rom, exit code), plain shell,
+   output in es.log.  The CPU governor is already "performance" the whole time es.sh runs.
+
+11. THEMES (v33)
+   Default theme: CRT by Anthony Caccese (CC-BY-NC-SA; based on Carbon by Eric Hettervik), adapted: 4:3 layout, picture shown when a game
+   has no video.  Credits and the list of changes: licenses/CRT-theme-NOTICE.txt, exact diff: licenses/crt-pandory.patch.
+   The earlier "pandory" theme is still installed: set ThemeSet to pandory in es_settings.cfg (or ES menu > UI settings > Theme set).
+   Each system picks its folder in the theme with  theme=FOLDER  in the options column of systems.txt (or of an #ES-SYSTEM header line);
+   no theme= means folder "default".  Another theme set (copied to home/.emulationstation/themes/NAME) needs that folder name for
+   every system, a default/ folder, and in its video view showSnapshotNoVideo true.
+
+12. IF ES SAYS "SYSTEMS CONFIGURATION FILE ... INVALID" (v34)
+   es.sh builds home/.emulationstation/es_systems.cfg from systems.txt at every start into a temporary file and uses it only when it
+   looks complete (ends with </systemList>, at least 3 systems).  Otherwise it uses the last good list (es_systems.cfg.good) or the
+   prebuilt es_systems.fallback.cfg (card path /media/usb0 replaced by the real card), and writes a WARNING to es.log.
+   If you ever see the message anyway, send es.log and home/.emulationstation/es_log.txt (it names the exact parse error).
+   systems.txt option  videos=yes|no : look for previews in movies/ for this system (default yes; no for the roms_pandory/* emulator
+   lists except Ports).  OpenBOR has videos=yes.  Launch splash: holding the button that started the game counts as a hold.
+   choices.txt: a line for a game's file name beats lines for its system; choose.txt (your lines) is read first, choices.txt after.
+
+13. IF ES CRASHES (v35)
+   es.log now gets a "*** CRASH" report (signal, fault address, pc/lr, call list, memory map) before ES exits.  Send es.log.
+   Exit code 135 in es.log = signal 7 (bus error), 139 = 11 (segfault).
+   To find the cause: set  <bool name="LaunchMenu" value="false" />  in home/.emulationstation/es_settings.cfg (no launch splash),
+   or  <string name="ThemeSet" value="pandory" />  (the old theme) and see which one stops the crash.
+   Cause found in v36: the video preview converted each picture into a buffer that was only 8-byte aligned; libswscale's ARM code
+   stores with aligned NEON instructions and died with a bus error (exit code 135) when the buffer happened to be misaligned.
+   Previews now convert into an aligned buffer first.  Reproduced and checked under qemu-arm with the device's own FFmpeg libraries.
+
+v40  Core choice: launch.sh --options prints a second line 'cores a b c' for retroarch rules with several cores; the launch menu shows a CORE row; '<system or file name> core = <core>' lines (choose.txt, choices.txt) put that core first, the rest follow if it crashes.
+
+v42  Start-up: es.log shows 'system list ready at uptime', 'starting es at uptime' and 'es timing:' lines (ms since SDL start). Zip classes and zip titles are cached by file name only in zipclass3.txt and zipnames4.txt (known zips are not opened or stat-ed; a zip replaced under the same name needs those two files deleted), written (atomically) as soon as the systems are loaded.
+v44  Start-up: the system list is only rebuilt when its inputs changed (systems.stamp). es.log: 'scan X: N ms (files, gamelist, sort)' and 'all scans together'.
+v46  Standard edition without kernel modules; ethernet edition = + pandory/es/drivers. net.sh stops when a game starts.

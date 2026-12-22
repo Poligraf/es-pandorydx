@@ -1,0 +1,3 @@
+resources/pandory-cjk.otf is a subset of Noto Sans CJK JP Regular (Copyright 2014-2021 Adobe, https://github.com/notofonts/noto-cjk),
+licensed under the SIL Open Font License 1.1: https://openfontlicense.org . It holds kana, punctuation, and the characters of
+JIS X 0208, GB 2312 and KS X 1001.

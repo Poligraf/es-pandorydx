@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+theme name:     CRT
+version:        1.0
+author:         Anthony
+license:        creative commons CC-BY-NC-SA
+based on:       "Carbon" by Eric Hettervik
+source:         https://github.com/anthonycaccese/es-theme-crt
+modified:       for the Pandory DX front end (see NOTICE-PANDORY.txt); modifications under the same license
+-->
+<theme>
+   <formatVersion>4</formatVersion>
+   <include>./_inc/templates/4x3.xml</include>
+   <!-- Pandory: systems without a logo in this theme show their name; make it readable on the dark carousel -->
+   <view name="system">
+      <text name="logoText">
+         <fontPath>./_inc/fonts/Cabin-Bold-TTF.ttf</fontPath>
+         <color>eaeaea</color>
+         <fontSize>0.05</fontSize>
+         <forceUppercase>1</forceUppercase>
+      </text>
+   </view>
+</theme>
