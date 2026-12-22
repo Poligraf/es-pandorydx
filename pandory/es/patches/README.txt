@@ -2,3 +2,7 @@ Both programs this package changes, as patches:
   pandory-es.patch        EmulationStation (RetroPie 2.12) -> Pandory ES  (patch -p1 in EmulationStation-master)
   dxnative-boothook.patch the stock-menu replacement "pandory" (dxnative commit 75d966b) -> boot hook that starts ES (pandory.es-boot)
   theme-crt.patch         CRT theme (original) -> the default Pandory ES theme in home/.emulationstation/themes/crt  (patch -p1 in the theme folder)
+
+v58: apply pandory-es.patch, then pandory-es-v58.patch (controllers without a configuration, TATE menu).
+Makefile.device is the build used for the v58 binary: GCC 6.3.1 from /opt/pandorydx, -DPANDORY_CURL, static
+curl 7.88.1 / OpenSSL 1.1.1w / FreeType 2.13.2 in deps/prefix, FFmpeg 4.4 headers, the libraries of mpv.zip.

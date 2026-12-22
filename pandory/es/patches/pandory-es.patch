@@ -746,7 +746,7 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/SystemScr
  	mVideoScreensaver->topWindow(true);
 diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/components/ScraperSearchComponent.cpp ../src/EmulationStation-master/es-app/src/components/ScraperSearchComponent.cpp
 --- EmulationStation-master/es-app/src/components/ScraperSearchComponent.cpp	2026-11-28 16:11:39.000000000 +0000
-+++ ../src/EmulationStation-master/es-app/src/components/ScraperSearchComponent.cpp	2026-12-12 06:45:16.967908045 +0000
++++ ../src/EmulationStation-master/es-app/src/components/ScraperSearchComponent.cpp	2026-12-12 10:58:05.632360140 +0000
 @@ -26,7 +26,7 @@
  	mGrid.setEntry(std::make_shared<GuiComponent>(mWindow), Vector2i(0, 0), false, false, Vector2i(1, 3), GridFlags::BORDER_TOP | GridFlags::BORDER_BOTTOM);
  
@@ -756,7 +756,7 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/component
  
  	// selected result thumbnail
  	mResultThumbnail = std::make_shared<ImageComponent>(mWindow);
-@@ -34,13 +34,13 @@
+@@ -34,14 +34,14 @@
  
  	// selected result desc + container
  	mDescContainer = std::make_shared<ScrollableContainer>(mWindow);
@@ -768,10 +768,12 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/component
  	// metadata
  	auto font = Font::get(FONT_SIZE_SMALL); // this gets replaced in onSizeChanged() so its just a placeholder
 -	const unsigned int mdColor = 0x777777FF;
+-	const unsigned int mdLblColor = 0x666666FF;
 +	const unsigned int mdColor = 0xC8CDD2FF;
- 	const unsigned int mdLblColor = 0x666666FF;
++	const unsigned int mdLblColor = 0x8A939BFF;
  	mMD_Rating = std::make_shared<RatingComponent>(mWindow);
  	mMD_ReleaseDate = std::make_shared<DateTimeEditComponent>(mWindow);
+ 	mMD_ReleaseDate->setColor(mdColor);
 @@ -228,7 +228,7 @@
  	mScraperResults = results;
  
@@ -829,8 +831,14 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiC
  			// we need to store the first Gui and remove it, as it'll be deleted by the actual Gui
 diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiGameScraper.cpp ../src/EmulationStation-master/es-app/src/guis/GuiGameScraper.cpp
 --- EmulationStation-master/es-app/src/guis/GuiGameScraper.cpp	2026-11-28 16:11:39.000000000 +0000
-+++ ../src/EmulationStation-master/es-app/src/guis/GuiGameScraper.cpp	2026-12-12 06:45:16.970631632 +0000
-@@ -20,7 +20,7 @@
++++ ../src/EmulationStation-master/es-app/src/guis/GuiGameScraper.cpp	2026-12-12 10:58:11.444395133 +0000
+@@ -15,18 +15,19 @@
+ {
+ 	PowerSaver::pause();
+ 	addChild(&mBox);
++	mBox.setCenterColor(0x11171DFF); mBox.setEdgeColor(0x11171DFF);
+ 	addChild(&mGrid);
+ 
  	// row 0 is a spacer
  
  	mGameName = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(Utils::FileSystem::getFileName(mSearchParams.game->getPath())),
@@ -839,6 +847,13 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiG
  	mGrid.setEntry(mGameName, Vector2i(0, 1), false, true);
  
  	// row 2 is a spacer
+ 
+ 	mSystemName = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(mSearchParams.system->getFullName()), Font::get(FONT_SIZE_SMALL),
+-		0x888888FF, ALIGN_CENTER);
++		0x8A939BFF, ALIGN_CENTER);
+ 	mGrid.setEntry(mSystemName, Vector2i(0, 3), false, true);
+ 
+ 	// row 4 is a spacer
 diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiGamelistFilter.cpp ../src/EmulationStation-master/es-app/src/guis/GuiGamelistFilter.cpp
 --- EmulationStation-master/es-app/src/guis/GuiGamelistFilter.cpp	2026-11-28 16:11:39.000000000 +0000
 +++ ../src/EmulationStation-master/es-app/src/guis/GuiGamelistFilter.cpp	2026-12-12 06:45:16.970981535 +0000
@@ -974,9 +989,31 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiG
  	row.addElement(makeArrow(mWindow), false);
  	row.makeAcceptInputHandler(std::bind(&GuiGeneralScreensaverOptions::openSlideshowScreensaverOptions, this));
  	addRow(row);
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiInfoPopup.cpp ../src/EmulationStation-master/es-app/src/guis/GuiInfoPopup.cpp
+--- EmulationStation-master/es-app/src/guis/GuiInfoPopup.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-app/src/guis/GuiInfoPopup.cpp	2026-12-12 10:58:11.446480306 +0000
+@@ -15,7 +15,7 @@
+ 	std::shared_ptr<TextComponent> s = std::make_shared<TextComponent>(mWindow,
+ 		"",
+ 		Font::get(FONT_SIZE_MINI),
+-		0x444444FF,
++		0xC8CDD2FF,
+ 		ALIGN_CENTER);
+ 
+ 	// we do this to force the text container to resize and return an actual expected popup size
+@@ -110,7 +110,7 @@
+ 	mGrid->setOpacity((unsigned char)alpha);
+ 
+ 	// apply fade in effect to popup frame
+-	mFrame->setEdgeColor(0xFFFFFF00 | (unsigned char)(alpha));
+-	mFrame->setCenterColor(0xFFFFFF00 | (unsigned char)(alpha));
++	mFrame->setEdgeColor(0x11171D00 | (unsigned char)(alpha));
++	mFrame->setCenterColor(0x11171D00 | (unsigned char)(alpha));
+ 	return true;
+ }
 diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiLaunchMenu.cpp ../src/EmulationStation-master/es-app/src/guis/GuiLaunchMenu.cpp
 --- EmulationStation-master/es-app/src/guis/GuiLaunchMenu.cpp	1970-01-01 00:00:00.000000000 +0000
-+++ ../src/EmulationStation-master/es-app/src/guis/GuiLaunchMenu.cpp	2026-12-11 22:05:15.847352220 +0000
++++ ../src/EmulationStation-master/es-app/src/guis/GuiLaunchMenu.cpp	2026-12-12 10:58:05.630264086 +0000
 @@ -0,0 +1,200 @@
 +#include "GuiLaunchMenu.h"
 +
@@ -1056,7 +1093,7 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiL
 +	mTitle.setPosition(0, h * 0.74f);
 +	mHint.setFont(Font::get(FONT_SIZE_SMALL));
 +	mHint.setText(mCanChoose ? "HOLD ANY BUTTON FOR OPTIONS" : "STARTING...");
-+	mHint.setColor(0xAAAAAAFF);
++	mHint.setColor(0x8A939BFF);
 +	mHint.setHorizontalAlignment(ALIGN_CENTER);
 +	mHint.setSize(w, 0);
 +	mHint.setPosition(0, h * 0.88f);
@@ -1240,7 +1277,7 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiL
 +#endif
 diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiMenu.cpp ../src/EmulationStation-master/es-app/src/guis/GuiMenu.cpp
 --- EmulationStation-master/es-app/src/guis/GuiMenu.cpp	2026-11-28 16:11:39.000000000 +0000
-+++ ../src/EmulationStation-master/es-app/src/guis/GuiMenu.cpp	2026-12-12 06:58:19.432039392 +0000
++++ ../src/EmulationStation-master/es-app/src/guis/GuiMenu.cpp	2026-12-12 10:58:05.630918878 +0000
 @@ -22,23 +22,63 @@
  #include "FileSorts.h"
  #include "views/gamelist/IGameListView.h"
@@ -1375,11 +1412,29 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiM
  	s->addRow(row);
  	mWindow->pushGui(s);
  }
+@@ -618,7 +659,7 @@
+ 	std::string  buildDate = (Settings::getInstance()->getBool("Debug") ? std::string( "   (" + Utils::String::toUpper(PROGRAM_BUILT_STRING) + ")") : (""));
+ 
+ 	mVersion.setFont(Font::get(FONT_SIZE_SMALL));
+-	mVersion.setColor(0x5E5E5EFF);
++	mVersion.setColor(0x8A939BFF);
+ 	mVersion.setText("EMULATIONSTATION V" + Utils::String::toUpper(PROGRAM_VERSION_STRING) + buildDate);
+ 	mVersion.setHorizontalAlignment(ALIGN_CENTER);
+ 	addChild(&mVersion);
 diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiMetaDataEd.cpp ../src/EmulationStation-master/es-app/src/guis/GuiMetaDataEd.cpp
 --- EmulationStation-master/es-app/src/guis/GuiMetaDataEd.cpp	2026-11-28 16:11:39.000000000 +0000
-+++ ../src/EmulationStation-master/es-app/src/guis/GuiMetaDataEd.cpp	2026-12-12 06:45:16.970389315 +0000
-@@ -42,7 +42,7 @@
- 	mTitle = std::make_shared<TextComponent>(mWindow, "EDIT METADATA", Font::get(FONT_SIZE_LARGE), 0x555555FF, ALIGN_CENTER);
++++ ../src/EmulationStation-master/es-app/src/guis/GuiMetaDataEd.cpp	2026-12-12 10:58:11.429486635 +0000
+@@ -35,14 +35,15 @@
+ 	mDeleteFunc(deleteFunc)
+ {
+ 	addChild(&mBackground);
++	mBackground.setCenterColor(0x11171DFF); mBackground.setEdgeColor(0x11171DFF);
+ 	addChild(&mGrid);
+ 
+ 	mHeaderGrid = std::make_shared<ComponentGrid>(mWindow, Vector2i(1, 5));
+ 
+-	mTitle = std::make_shared<TextComponent>(mWindow, "EDIT METADATA", Font::get(FONT_SIZE_LARGE), 0x555555FF, ALIGN_CENTER);
++	mTitle = std::make_shared<TextComponent>(mWindow, "EDIT METADATA", Font::get(FONT_SIZE_LARGE), 0xD4B85AFF, ALIGN_CENTER);
  	std::string tgt = md->getType() == GAME_METADATA ? "GAME" : "FOLDER";
  	std::string subt = tgt + ": " + Utils::String::toUpper(Utils::FileSystem::getFileName(scraperParams.game->getPath()));
 -	mSubtitle = std::make_shared<TextComponent>(mWindow, subt, Font::get(FONT_SIZE_SMALL), 0x777777FF, ALIGN_CENTER);
@@ -1387,7 +1442,7 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiM
  	mHeaderGrid->setEntry(mTitle, Vector2i(0, 1), false, true);
  	mHeaderGrid->setEntry(mSubtitle, Vector2i(0, 3), false, true);
  
-@@ -67,7 +67,7 @@
+@@ -67,7 +68,7 @@
  		if (iter->type == MD_DATE) {
  			lblTxt += " (" + DateTimeComponent::getDateformatTip() + ")";
  		}
@@ -1396,7 +1451,7 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiM
  		row.addElement(lbl, true); // label
  
  		switch(iter->type)
-@@ -118,7 +118,7 @@
+@@ -118,7 +119,7 @@
  		default:
  			{
  				// MD_STRING
@@ -1432,16 +1487,32 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiR
  			s->addRow(row);
 diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiScraperMulti.cpp ../src/EmulationStation-master/es-app/src/guis/GuiScraperMulti.cpp
 --- EmulationStation-master/es-app/src/guis/GuiScraperMulti.cpp	2026-11-28 16:11:39.000000000 +0000
-+++ ../src/EmulationStation-master/es-app/src/guis/GuiScraperMulti.cpp	2026-12-12 06:45:16.971944564 +0000
-@@ -32,7 +32,7 @@
- 	mTitle = std::make_shared<TextComponent>(mWindow, "SCRAPING IN PROGRESS", Font::get(FONT_SIZE_LARGE), 0x555555FF, ALIGN_CENTER);
++++ ../src/EmulationStation-master/es-app/src/guis/GuiScraperMulti.cpp	2026-12-12 10:58:11.432122102 +0000
+@@ -18,6 +18,7 @@
+ 	assert(mSearchQueue.size());
+ 
+ 	addChild(&mBackground);
++	mBackground.setCenterColor(0x11171DFF); mBackground.setEdgeColor(0x11171DFF);
+ 	addChild(&mGrid);
+ 
+ 	PowerSaver::pause();
+@@ -29,13 +30,13 @@
+ 	mTotalSkipped = 0;
+ 
+ 	// set up grid
+-	mTitle = std::make_shared<TextComponent>(mWindow, "SCRAPING IN PROGRESS", Font::get(FONT_SIZE_LARGE), 0x555555FF, ALIGN_CENTER);
++	mTitle = std::make_shared<TextComponent>(mWindow, "SCRAPING IN PROGRESS", Font::get(FONT_SIZE_LARGE), 0xD4B85AFF, ALIGN_CENTER);
  	mGrid.setEntry(mTitle, Vector2i(0, 0), false, true);
  
 -	mSystem = std::make_shared<TextComponent>(mWindow, "SYSTEM", Font::get(FONT_SIZE_MEDIUM), 0x777777FF, ALIGN_CENTER);
 +	mSystem = std::make_shared<TextComponent>(mWindow, "SYSTEM", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF, ALIGN_CENTER);
  	mGrid.setEntry(mSystem, Vector2i(0, 1), false, true);
  
- 	mSubtitle = std::make_shared<TextComponent>(mWindow, "subtitle text", Font::get(FONT_SIZE_SMALL), 0x888888FF, ALIGN_CENTER);
+-	mSubtitle = std::make_shared<TextComponent>(mWindow, "subtitle text", Font::get(FONT_SIZE_SMALL), 0x888888FF, ALIGN_CENTER);
++	mSubtitle = std::make_shared<TextComponent>(mWindow, "subtitle text", Font::get(FONT_SIZE_SMALL), 0x8A939BFF, ALIGN_CENTER);
+ 	mGrid.setEntry(mSubtitle, Vector2i(0, 2), false, true);
+ 
+ 	mSearchComp = std::make_shared<ScraperSearchComponent>(mWindow,
 diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-app/src/guis/GuiScreensaverOptions.cpp ../src/EmulationStation-master/es-app/src/guis/GuiScreensaverOptions.cpp
 --- EmulationStation-master/es-app/src/guis/GuiScreensaverOptions.cpp	2026-11-28 16:11:39.000000000 +0000
 +++ ../src/EmulationStation-master/es-app/src/guis/GuiScreensaverOptions.cpp	2026-12-12 06:45:16.972082842 +0000
@@ -2063,6 +2134,20 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/CMakeLists.t
  
  	# Guis
  	${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiDetectDevice.cpp
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/HelpStyle.cpp ../src/EmulationStation-master/es-core/src/HelpStyle.cpp
+--- EmulationStation-master/es-core/src/HelpStyle.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/HelpStyle.cpp	2026-12-12 10:58:05.633795808 +0000
+@@ -6,8 +6,8 @@
+ {
+ 	position = Vector2f(Renderer::getScreenWidth() * 0.012f, Renderer::getScreenHeight() * 0.9515f);
+ 	origin = Vector2f(0.0f, 0.0f);
+-	iconColor = 0x777777FF;
+-	textColor = 0x777777FF;
++	iconColor = 0x8A939BFF;
++	textColor = 0x8A939BFF;
+ 
+ 	if(FONT_SIZE_SMALL != 0)
+ 		font = Font::get(FONT_SIZE_SMALL);
 diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/HttpReq.cpp ../src/EmulationStation-master/es-core/src/HttpReq.cpp
 --- EmulationStation-master/es-core/src/HttpReq.cpp	2026-11-28 16:11:39.000000000 +0000
 +++ ../src/EmulationStation-master/es-core/src/HttpReq.cpp	2026-12-11 12:14:06.473905955 +0000
@@ -2626,9 +2711,28 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/Settings
  	// Audio out device for Video playback using OMX player.
  	mStringMap["OMXAudioDev"] = "both";
  	mIntMap["RandomCollectionMaxGames"] = 0; // 0 == no limit
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/components/BusyComponent.cpp ../src/EmulationStation-master/es-core/src/components/BusyComponent.cpp
+--- EmulationStation-master/es-core/src/components/BusyComponent.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/components/BusyComponent.cpp	2026-12-12 10:58:11.441806230 +0000
+@@ -18,13 +18,14 @@
+ {
+ 	mAnimation = std::make_shared<AnimatedImageComponent>(mWindow);
+ 	mAnimation->load(&BUSY_ANIMATION_DEF);
+-	mText = std::make_shared<TextComponent>(mWindow, "WORKING...", Font::get(FONT_SIZE_MEDIUM), 0x777777FF);
++	mText = std::make_shared<TextComponent>(mWindow, "WORKING...", Font::get(FONT_SIZE_MEDIUM), 0x8A939BFF);
+ 
+ 	// col 0 = animation, col 1 = spacer, col 2 = text
+ 	mGrid.setEntry(mAnimation, Vector2i(1, 1), false, true);
+ 	mGrid.setEntry(mText, Vector2i(3, 1), false, true);
+ 
+ 	addChild(&mBackground);
++	mBackground.setCenterColor(0x11171DFF); mBackground.setEdgeColor(0x11171DFF);
+ 	addChild(&mGrid);
+ }
+ 
 diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/components/ButtonComponent.cpp ../src/EmulationStation-master/es-core/src/components/ButtonComponent.cpp
 --- EmulationStation-master/es-core/src/components/ButtonComponent.cpp	2026-11-28 16:11:39.000000000 +0000
-+++ ../src/EmulationStation-master/es-core/src/components/ButtonComponent.cpp	2026-12-12 06:45:24.358084787 +0000
++++ ../src/EmulationStation-master/es-core/src/components/ButtonComponent.cpp	2026-12-12 10:58:05.642223145 +0000
 @@ -8,7 +8,7 @@
  	mFont(Font::get(FONT_SIZE_MEDIUM)),
  	mFocused(false),
@@ -2638,7 +2742,14 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/componen
  {
  	setPressedFunc(func);
  	setText(text, helpText);
-@@ -78,8 +78,8 @@
+@@ -73,13 +73,13 @@
+ 	if(!mEnabled || !mPressedFunc)
+ 	{
+ 		mBox.setImagePath(":/button_filled.png");
+-		mBox.setCenterColor(0x770000FF);
+-		mBox.setEdgeColor(0x770000FF);
++		mBox.setCenterColor(0x3A2024FF);
++		mBox.setEdgeColor(0x3A2024FF);
  		return;
  	}
  
@@ -2649,6 +2760,18 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/componen
  	mBox.setImagePath(mFocused ? ":/button_filled.png" : ":/button.png");
  }
  
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/components/ComponentGrid.cpp ../src/EmulationStation-master/es-core/src/components/ComponentGrid.cpp
+--- EmulationStation-master/es-core/src/components/ComponentGrid.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/components/ComponentGrid.cpp	2026-12-12 10:58:05.637078429 +0000
+@@ -150,7 +150,7 @@
+ {
+ 	mLines.clear();
+ 
+-	const unsigned int color = Renderer::convertColor(0xC6C7C6FF);
++	const unsigned int color = Renderer::convertColor(0x2E3945FF);
+ 	bool drawAll = Settings::getInstance()->getBool("DebugGrid");
+ 
+ 	Vector2f pos;
 diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/components/ComponentList.cpp ../src/EmulationStation-master/es-core/src/components/ComponentList.cpp
 --- EmulationStation-master/es-core/src/components/ComponentList.cpp	2026-11-28 16:11:39.000000000 +0000
 +++ ../src/EmulationStation-master/es-core/src/components/ComponentList.cpp	2026-12-12 06:46:41.747851685 +0000
@@ -2771,6 +2894,43 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/componen
 +		mValueCache = std::shared_ptr<TextCache>(mFont->buildTextCache(val, mSize.x() - textSize.x(), (mSize.y() - textSize.y()) / 2, 0xC8CDD2FF));
  		mValueCache->metrics.size[0] = textSize.x(); // fudge the width
  	}
+ 
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/components/TextEditComponent.cpp ../src/EmulationStation-master/es-core/src/components/TextEditComponent.cpp
+--- EmulationStation-master/es-core/src/components/TextEditComponent.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/components/TextEditComponent.cpp	2026-12-12 11:01:57.199310069 +0000
+@@ -24,13 +24,13 @@
+ void TextEditComponent::onFocusGained()
+ {
+ 	mFocused = true;
+-	mBox.setImagePath(":/textinput_ninepatch_active.png");
++	mBox.setImagePath(":/textinput_ninepatch_active.png"); mBox.setCenterColor(0x26333FFF); mBox.setEdgeColor(0x26333FFF);
+ }
+ 
+ void TextEditComponent::onFocusLost()
+ {
+ 	mFocused = false;
+-	mBox.setImagePath(":/textinput_ninepatch.png");
++	mBox.setImagePath(":/textinput_ninepatch.png"); mBox.setCenterColor(0x1B2630FF); mBox.setEdgeColor(0x1B2630FF);
+ }
+ 
+ void TextEditComponent::onSizeChanged()
+@@ -207,7 +207,7 @@
+ void TextEditComponent::onTextChanged()
+ {
+ 	std::string wrappedText = (isMultiline() ? mFont->wrapText(mText, getTextAreaSize().x()) : mText);
+-	mTextCache = std::unique_ptr<TextCache>(mFont->buildTextCache(wrappedText, 0, 0, 0x77777700 | getOpacity()));
++	mTextCache = std::unique_ptr<TextCache>(mFont->buildTextCache(wrappedText, 0, 0, 0xC8CDD200 | getOpacity()));
+ 
+ 	if(mCursor > (int)mText.length())
+ 		mCursor = (unsigned int)mText.length();
+@@ -277,7 +277,7 @@
+ 		}
+ 
+ 		float cursorHeight = mFont->getHeight() * 0.8f;
+-		Renderer::drawRect(cursorPos.x(), cursorPos.y() + (mFont->getHeight() - cursorHeight) / 2, 2.0f, cursorHeight, 0x000000FF, 0x000000FF);
++		Renderer::drawRect(cursorPos.x(), cursorPos.y() + (mFont->getHeight() - cursorHeight) / 2, 2.0f, cursorHeight, 0xD4B85AFF, 0xD4B85AFF);
+ 	}
+ }
  
 diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/components/VideoComponent.h ../src/EmulationStation-master/es-core/src/components/VideoComponent.h
 --- EmulationStation-master/es-core/src/components/VideoComponent.h	2026-11-28 16:11:39.000000000 +0000
@@ -3794,8 +3954,27 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/componen
 -#endif // ES_CORE_COMPONENTS_VIDEO_VLC_COMPONENT_H
 diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/guis/GuiDetectDevice.cpp ../src/EmulationStation-master/es-core/src/guis/GuiDetectDevice.cpp
 --- EmulationStation-master/es-core/src/guis/GuiDetectDevice.cpp	2026-11-28 16:11:39.000000000 +0000
-+++ ../src/EmulationStation-master/es-core/src/guis/GuiDetectDevice.cpp	2026-12-12 06:45:16.973232843 +0000
-@@ -37,11 +37,11 @@
++++ ../src/EmulationStation-master/es-core/src/guis/GuiDetectDevice.cpp	2026-12-12 10:58:11.439792501 +0000
+@@ -18,11 +18,12 @@
+ 	mDoneCallback = doneCallback;
+ 
+ 	addChild(&mBackground);
++	mBackground.setCenterColor(0x11171DFF); mBackground.setEdgeColor(0x11171DFF);
+ 	addChild(&mGrid);
+ 
+ 	// title
+ 	mTitle = std::make_shared<TextComponent>(mWindow, firstRun ? "WELCOME" : "CONFIGURE INPUT",
+-		Font::get(FONT_SIZE_LARGE), 0x555555FF, ALIGN_CENTER);
++		Font::get(FONT_SIZE_LARGE), 0xD4B85AFF, ALIGN_CENTER);
+ 	mGrid.setEntry(mTitle, Vector2i(0, 0), false, true, Vector2i(1, 1), GridFlags::BORDER_BOTTOM);
+ 
+ 	// device info
+@@ -33,15 +34,15 @@
+ 		deviceInfo << numDevices << " GAMEPAD" << (numDevices > 1 ? "S" : "") << " DETECTED";
+ 	else
+ 		deviceInfo << "NO GAMEPADS DETECTED";
+-	mDeviceInfo = std::make_shared<TextComponent>(mWindow, deviceInfo.str(), Font::get(FONT_SIZE_SMALL), 0x999999FF, ALIGN_CENTER);
++	mDeviceInfo = std::make_shared<TextComponent>(mWindow, deviceInfo.str(), Font::get(FONT_SIZE_SMALL), 0x8A939BFF, ALIGN_CENTER);
  	mGrid.setEntry(mDeviceInfo, Vector2i(0, 1), false, true);
  
  	// message
@@ -3811,8 +3990,36 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/guis/Gui
  	// currently held device
 diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/guis/GuiInputConfig.cpp ../src/EmulationStation-master/es-core/src/guis/GuiInputConfig.cpp
 --- EmulationStation-master/es-core/src/guis/GuiInputConfig.cpp	2026-11-28 16:11:39.000000000 +0000
-+++ ../src/EmulationStation-master/es-core/src/guis/GuiInputConfig.cpp	2026-12-12 06:45:16.972904143 +0000
-@@ -96,7 +96,7 @@
++++ ../src/EmulationStation-master/es-core/src/guis/GuiInputConfig.cpp	2026-12-12 10:58:11.437598264 +0000
+@@ -63,12 +63,13 @@
+ 	mConfiguringRow = mConfiguringAll;
+ 
+ 	addChild(&mBackground);
++	mBackground.setCenterColor(0x11171DFF); mBackground.setEdgeColor(0x11171DFF);
+ 	addChild(&mGrid);
+ 
+ 	// 0 is a spacer row
+ 	mGrid.setEntry(std::make_shared<GuiComponent>(mWindow), Vector2i(0, 0), false);
+ 
+-	mTitle = std::make_shared<TextComponent>(mWindow, "CONFIGURING", Font::get(FONT_SIZE_LARGE), 0x555555FF, ALIGN_CENTER);
++	mTitle = std::make_shared<TextComponent>(mWindow, "CONFIGURING", Font::get(FONT_SIZE_LARGE), 0xD4B85AFF, ALIGN_CENTER);
+ 	mGrid.setEntry(mTitle, Vector2i(0, 1), false, true);
+ 
+ 	std::stringstream ss;
+@@ -78,10 +79,10 @@
+ 		ss << "CEC";
+ 	else
+ 		ss << "GAMEPAD " << (target->getDeviceId() + 1);
+-	mSubtitle1 = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(ss.str()), Font::get(FONT_SIZE_MEDIUM), 0x555555FF, ALIGN_CENTER);
++	mSubtitle1 = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(ss.str()), Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF, ALIGN_CENTER);
+ 	mGrid.setEntry(mSubtitle1, Vector2i(0, 2), false, true);
+ 
+-	mSubtitle2 = std::make_shared<TextComponent>(mWindow, "HOLD ANY BUTTON TO SKIP", Font::get(FONT_SIZE_SMALL), 0x999999FF, ALIGN_CENTER);
++	mSubtitle2 = std::make_shared<TextComponent>(mWindow, "HOLD ANY BUTTON TO SKIP", Font::get(FONT_SIZE_SMALL), 0x8A939BFF, ALIGN_CENTER);
+ 	mSubtitle2->setOpacity(GUI_INPUT_CONFIG_LIST[0].skippable * 255);
+ 	mGrid.setEntry(mSubtitle2, Vector2i(0, 3), false, true);
+ 
+@@ -96,7 +97,7 @@
  		// icon
  		auto icon = std::make_shared<ImageComponent>(mWindow);
  		icon->setImage(GUI_INPUT_CONFIG_LIST[i].icon);
@@ -3821,7 +4028,7 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/guis/Gui
  		icon->setResize(0, Font::get(FONT_SIZE_MEDIUM)->getLetterHeight() * 1.25f);
  		row.addElement(icon, false);
  
-@@ -105,7 +105,7 @@
+@@ -105,10 +106,10 @@
  		spacer->setSize(16, 0);
  		row.addElement(spacer, false);
  
@@ -3829,8 +4036,12 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/guis/Gui
 +		auto text = std::make_shared<TextComponent>(mWindow, GUI_INPUT_CONFIG_LIST[i].dispName, Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF);
  		row.addElement(text, true);
  
- 		auto mapping = std::make_shared<TextComponent>(mWindow, "-NOT DEFINED-", Font::get(FONT_SIZE_MEDIUM, FONT_PATH_LIGHT), 0x999999FF, ALIGN_RIGHT);
-@@ -258,7 +258,7 @@
+-		auto mapping = std::make_shared<TextComponent>(mWindow, "-NOT DEFINED-", Font::get(FONT_SIZE_MEDIUM, FONT_PATH_LIGHT), 0x999999FF, ALIGN_RIGHT);
++		auto mapping = std::make_shared<TextComponent>(mWindow, "-NOT DEFINED-", Font::get(FONT_SIZE_MEDIUM, FONT_PATH_LIGHT), 0x8A939BFF, ALIGN_RIGHT);
+ 		setNotDefined(mapping); // overrides text and color set above
+ 		row.addElement(mapping, true);
+ 		mMappings.push_back(mapping);
+@@ -258,7 +259,7 @@
  				std::stringstream ss;
  				ss << "HOLD FOR " << HOLD_TO_SKIP_MS/1000 - curSec << "S TO SKIP";
  				text->setText(ss.str());
@@ -3839,7 +4050,21 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/guis/Gui
  			}
  		}
  	}
-@@ -301,7 +301,7 @@
+@@ -289,25 +290,25 @@
+ void GuiInputConfig::setPress(const std::shared_ptr<TextComponent>& text)
+ {
+ 	text->setText("PRESS ANYTHING");
+-	text->setColor(0x656565FF);
++	text->setColor(0x8A939BFF);
+ }
+ 
+ void GuiInputConfig::setNotDefined(const std::shared_ptr<TextComponent>& text)
+ {
+ 	text->setText("-NOT DEFINED-");
+-	text->setColor(0x999999FF);
++	text->setColor(0x8A939BFF);
+ }
+ 
  void GuiInputConfig::setAssignedTo(const std::shared_ptr<TextComponent>& text, Input input)
  {
  	text->setText(Utils::String::toUpper(input.string()));
@@ -3848,6 +4073,13 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/guis/Gui
  }
  
  void GuiInputConfig::error(const std::shared_ptr<TextComponent>& text, const std::string& /*msg*/)
+ {
+ 	text->setText("ALREADY TAKEN");
+-	text->setColor(0x656565FF);
++	text->setColor(0x8A939BFF);
+ }
+ 
+ bool GuiInputConfig::assign(Input input, int inputId)
 diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/guis/GuiMsgBox.cpp ../src/EmulationStation-master/es-core/src/guis/GuiMsgBox.cpp
 --- EmulationStation-master/es-core/src/guis/GuiMsgBox.cpp	2026-11-28 16:11:39.000000000 +0000
 +++ ../src/EmulationStation-master/es-core/src/guis/GuiMsgBox.cpp	2026-12-12 06:45:24.357647496 +0000
@@ -3862,6 +4094,21 @@ diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/guis/Gui
  	mGrid.setEntry(mMsg, Vector2i(0, 0), false, false);
  
  	// create the buttons
+diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/guis/GuiTextEditPopup.cpp ../src/EmulationStation-master/es-core/src/guis/GuiTextEditPopup.cpp
+--- EmulationStation-master/es-core/src/guis/GuiTextEditPopup.cpp	2026-11-28 16:11:39.000000000 +0000
++++ ../src/EmulationStation-master/es-core/src/guis/GuiTextEditPopup.cpp	2026-12-12 11:01:21.196495968 +0000
+@@ -9,9 +9,10 @@
+ 	: GuiComponent(window), mBackground(window, ":/frame.png"), mGrid(window, Vector2i(1, 3)), mMultiLine(multiLine)
+ {
+ 	addChild(&mBackground);
++	mBackground.setCenterColor(0x11171DFF); mBackground.setEdgeColor(0x11171DFF);
+ 	addChild(&mGrid);
+ 
+-	mTitle = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(title), Font::get(FONT_SIZE_LARGE), 0x555555FF, ALIGN_CENTER);
++	mTitle = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(title), Font::get(FONT_SIZE_LARGE), 0xD4B85AFF, ALIGN_CENTER);
+ 
+ 	mText = std::make_shared<TextEditComponent>(mWindow);
+ 	mText->setValue(initValue);
 diff -ruN -x pugixml -x stb_image.h EmulationStation-master/es-core/src/resources/Font.cpp ../src/EmulationStation-master/es-core/src/resources/Font.cpp
 --- EmulationStation-master/es-core/src/resources/Font.cpp	2026-11-28 16:11:39.000000000 +0000
 +++ ../src/EmulationStation-master/es-core/src/resources/Font.cpp	2026-12-11 12:06:23.787378808 +0000

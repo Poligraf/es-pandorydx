@@ -1,0 +1,362 @@
+diff -ruN es-base/es-app/src/guis/GuiMenu.cpp es-tate/es-app/src/guis/GuiMenu.cpp
+--- es-base/es-app/src/guis/GuiMenu.cpp	2026-12-22 18:37:21.875922045 +1300
++++ es-tate/es-app/src/guis/GuiMenu.cpp	2026-12-22 18:51:39.317882878 +1300
+@@ -72,6 +72,7 @@
+ 		addEntry("SOUND SETTINGS", 0xC8CDD2FF, true, [this] { openSoundSettings(); });
+ 		addEntry("UI SETTINGS", 0xC8CDD2FF, true, [this] { openUISettings(); });
+ 		addEntry("GAME COLLECTION SETTINGS", 0xC8CDD2FF, true, [this] { openCollectionSystemSettings(); });
++		addEntry("TATE MODE (ROTATION)", 0xC8CDD2FF, true, [this] { openTateSettings(); });
+ 		addEntry("OTHER SETTINGS", 0xC8CDD2FF, true, [this] { openOtherSettings(); });
+ 		addEntry("CONFIGURE INPUT", 0xC8CDD2FF, true, [this] { openConfigInput(); });
+ 	} else {
+@@ -452,6 +453,25 @@
+ 
+ }
+ 
++// TATE: rotate the games of a system by 90 degrees, for a turned screen. launch.sh reads these from es_settings.cfg.
++void GuiMenu::openTateSettings()
++{
++	auto s = new GuiSettings(mWindow, "TATE MODE (ROTATION)");
++	const std::pair<const char*, const char*> systems[] = { { "ARCADE", "TateArcade" }, { "MAME 2010", "TateMame2010" } };
++	for(const auto& sys : systems)
++	{
++		const std::string key = sys.second;
++		const std::string cur = Settings::getInstance()->getString(key);
++		auto list = std::make_shared< OptionListComponent<std::string> >(mWindow, sys.first, false);
++		list->add("OFF", "off", cur != "cw" && cur != "ccw");
++		list->add("90 RIGHT", "cw", cur == "cw");
++		list->add("90 LEFT", "ccw", cur == "ccw");
++		s->addWithLabel(sys.first, list);
++		s->addSaveFunc([list, key] { Settings::getInstance()->setString(key, list->getSelected()); });
++	}
++	mWindow->pushGui(s);
++}
++
+ void GuiMenu::openOtherSettings()
+ {
+ 	auto s = new GuiSettings(mWindow, "OTHER SETTINGS");
+diff -ruN es-base/es-app/src/guis/GuiMenu.h es-tate/es-app/src/guis/GuiMenu.h
+--- es-base/es-app/src/guis/GuiMenu.h	2026-11-29 05:11:39.000000000 +1300
++++ es-tate/es-app/src/guis/GuiMenu.h	2026-12-22 18:51:39.318767020 +1300
+@@ -23,6 +23,7 @@
+ 	void openCollectionSystemSettings();
+ 	void openConfigInput();
+ 	void openOtherSettings();
++	void openTateSettings();
+ 	void openQuitMenu();
+ 	void openScraperSettings();
+ 	void openScreensaverOptions();
+diff -ruN es-base/es-core/src/guis/GuiDetectDevice.h es-tate/es-core/src/guis/GuiDetectDevice.h
+--- es-base/es-core/src/guis/GuiDetectDevice.h	2026-11-29 05:11:39.000000000 +1300
++++ es-tate/es-core/src/guis/GuiDetectDevice.h	2026-12-22 18:55:09.672452992 +1300
+@@ -5,11 +5,13 @@
+ #include "components/ComponentGrid.h"
+ #include "components/NinePatchComponent.h"
+ #include "GuiComponent.h"
++#include "InputManager.h"
+ 
+ class TextComponent;
+ 
+ class GuiDetectDevice : public GuiComponent
+ {
++	InputManager::RawScope mRawInput;
+ public:
+ 	GuiDetectDevice(Window* window, bool firstRun, const std::function<void()>& doneCallback);
+ 
+diff -ruN es-base/es-core/src/guis/GuiInputConfig.h es-tate/es-core/src/guis/GuiInputConfig.h
+--- es-base/es-core/src/guis/GuiInputConfig.h	2026-11-29 05:11:39.000000000 +1300
++++ es-tate/es-core/src/guis/GuiInputConfig.h	2026-12-22 18:55:09.672651420 +1300
+@@ -6,12 +6,14 @@
+ #include "components/ComponentGrid.h"
+ #include "components/NinePatchComponent.h"
+ #include "GuiComponent.h"
++#include "InputManager.h"
+ 
+ class ComponentList;
+ class TextComponent;
+ 
+ class GuiInputConfig : public GuiComponent
+ {
++	InputManager::RawScope mRawInput;
+ public:
+ 	GuiInputConfig(Window* window, InputConfig* target, bool reconfigureAll, const std::function<void()>& okCallback);
+ 
+diff -ruN es-base/es-core/src/InputManager.cpp es-tate/es-core/src/InputManager.cpp
+--- es-base/es-core/src/InputManager.cpp	2026-12-22 18:37:21.877826871 +1300
++++ es-tate/es-core/src/InputManager.cpp	2026-12-22 18:57:13.946188101 +1300
+@@ -10,6 +10,7 @@
+ #include <SDL.h>
+ #include <iostream>
+ #include <assert.h>
++#include <stdio.h>
+ 
+ #define KEYBOARD_GUID_STRING "-1"
+ #define CEC_GUID_STRING      "-2"
+@@ -30,6 +31,7 @@
+ int SDL_USER_CECBUTTONUP   = -1;
+ 
+ InputManager* InputManager::mInstance = NULL;
++int InputManager::sRawInput = 0;
+ 
+ InputManager::InputManager() : mKeyboardInputConfig(NULL)
+ {
+@@ -62,8 +64,10 @@
+ 	SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0");
+ #endif
+ #endif
+-	SDL_InitSubSystem(SDL_INIT_JOYSTICK);
++	SDL_StopTextInput();   // SDL starts with text input on; the text fields turn it on themselves while they are edited
++	SDL_InitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER);
+ 	SDL_JoystickEventState(SDL_ENABLE);
++	SDL_GameControllerEventState(SDL_ENABLE);
+ 
+ 	// first, open all currently present joysticks
+ 	int numJoysticks = SDL_NumJoysticks();
+@@ -94,6 +98,9 @@
+ 	// add it to our list so we can close it again later
+ 	SDL_JoystickID joyId = SDL_JoystickInstanceID(joy);
+ 	mJoysticks[joyId] = joy;
++	if(SDL_IsGameController(id) && !mPads.count(joyId))
++		if(SDL_GameController* pad = SDL_GameControllerOpen(id))
++			mPads[joyId] = pad;
+ 
+ 	char guid[65];
+ 	SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(joy), guid, 65);
+@@ -112,6 +119,9 @@
+ 		LOG(LogInfo) << "Added known joystick '" << SDL_JoystickName(joy) << "' (instance ID: " << joyId << ", device index: " << id << ")";
+ 	}
+ 
++	fprintf(stderr, "es input: joystick '%s', GUID %s, %s\n", SDL_JoystickName(joy), guid,
++		mInputConfigs[joyId]->isConfigured() ? "configured in es_input.cfg" : mPads.count(joyId) ? "SDL game controller mapping" : "default layout");
++
+ 	// set up the prevAxisValues
+ 	int numAxes = SDL_JoystickNumAxes(joy);
+ 	mPrevAxisValues[joyId] = new int[numAxes];
+@@ -132,6 +142,9 @@
+ 	delete it->second;
+ 	mInputConfigs.erase(it);
+ 
++	if(mPads.count(joyId)) { SDL_GameControllerClose(mPads[joyId]); mPads.erase(joyId); }
++	mPadDirs.erase(joyId);
++
+ 	// close the joystick
+ 	auto joyIt = mJoysticks.find(joyId);
+ 	LOG(LogInfo) << "Removed joystick '" << SDL_JoystickName(joyIt->second) << "' (instance ID: " << joyId << ")";
+@@ -144,6 +157,11 @@
+ 	if(!initialized())
+ 		return;
+ 
++	for(auto iter = mPads.cbegin(); iter != mPads.cend(); iter++)
++		SDL_GameControllerClose(iter->second);
++	mPads.clear();
++	mPadDirs.clear();
++
+ 	for(auto iter = mJoysticks.cbegin(); iter != mJoysticks.cend(); iter++)
+ 	{
+ 		SDL_JoystickClose(iter->second);
+@@ -177,7 +195,7 @@
+ 	CECInput::deinit();
+ 
+ 	SDL_JoystickEventState(SDL_DISABLE);
+-	SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
++	SDL_QuitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER);
+ }
+ 
+ int InputManager::getNumJoysticks() { return (int)mJoysticks.size(); }
+@@ -213,6 +231,9 @@
+ 
+ bool InputManager::parseEvent(const SDL_Event& ev, Window* window)
+ {
++	if(defaultPad(ev, window) || keyAlias(ev, window))
++		return true;
++
+ 	bool causedEvent = false;
+ 	switch(ev.type)
+ 	{
+@@ -291,6 +312,136 @@
+ 	return false;
+ }
+ 
++// Pandory: ES ignores a controller it has no saved configuration for, so the menu did not move with it. Such a controller
++// is read the way the other ports read it (SDL's game controller mapping, else the usual joystick layout: first stick or hat,
++// buttons 1/2 = A/B, 7/8 or 9/10 = Select/Start) and its presses are fed in as the keyboard keys of es_input.cfg.
++enum { DIR_UP = 1, DIR_RIGHT = 2, DIR_DOWN = 4, DIR_LEFT = 8 };   // the bits of SDL_HAT_*
++
++void InputManager::press(const char* name, bool down, Window* window)
++{
++	Input in;
++	if(mKeyboardInputConfig && mKeyboardInputConfig->getInputByName(name, &in))
++		window->input(mKeyboardInputConfig, Input(DEVICE_KEYBOARD, TYPE_KEY, in.id, down ? 1 : 0, false));
++}
++
++void InputManager::directions(SDL_JoystickID id, Window* window)
++{
++	PadDirs& d = mPadDirs[id];
++	const int now = d.hat | d.stick | d.dpad, changed = now ^ d.sent;
++	d.sent = now;
++	static const struct { int bit; const char* name; } dirs[] = { { DIR_UP, "up" }, { DIR_RIGHT, "right" }, { DIR_DOWN, "down" }, { DIR_LEFT, "left" } };
++	for(const auto& dir : dirs)
++		if(changed & dir.bit)
++			press(dir.name, (now & dir.bit) != 0, window);
++}
++
++static int stickBits(int bits, int value, int negative, int positive, int deadzone)
++{
++	bits &= ~(negative | positive);
++	return value < -deadzone ? bits | negative : value > deadzone ? bits | positive : bits;
++}
++
++bool InputManager::defaultPad(const SDL_Event& ev, Window* window)
++{
++	SDL_JoystickID id;
++	bool fromController = false;
++	switch(ev.type)
++	{
++	case SDL_JOYAXISMOTION: id = ev.jaxis.which; break;
++	case SDL_JOYHATMOTION: id = ev.jhat.which; break;
++	case SDL_JOYBUTTONDOWN: case SDL_JOYBUTTONUP: id = ev.jbutton.which; break;
++	case SDL_CONTROLLERAXISMOTION: id = ev.caxis.which; fromController = true; break;
++	case SDL_CONTROLLERBUTTONDOWN: case SDL_CONTROLLERBUTTONUP: id = ev.cbutton.which; fromController = true; break;
++	default: return false;
++	}
++	auto cfg = mInputConfigs.find(id);
++	// configured, or ES is configuring it right now: the normal ES handling
++	if(cfg == mInputConfigs.end() || cfg->second->isConfigured() || sRawInput > 0)
++		return false;
++	// a game controller is read through its mapping only, so its raw events are dropped
++	if(mPads.count(id) && !fromController)
++		return true;
++
++	switch(ev.type)
++	{
++	case SDL_CONTROLLERBUTTONDOWN:
++	case SDL_CONTROLLERBUTTONUP:
++	{
++		const bool down = ev.cbutton.state == SDL_PRESSED;
++		PadDirs& d = mPadDirs[id];
++		int bit = 0;
++		switch(ev.cbutton.button)
++		{
++		case SDL_CONTROLLER_BUTTON_DPAD_UP: bit = DIR_UP; break;
++		case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: bit = DIR_RIGHT; break;
++		case SDL_CONTROLLER_BUTTON_DPAD_DOWN: bit = DIR_DOWN; break;
++		case SDL_CONTROLLER_BUTTON_DPAD_LEFT: bit = DIR_LEFT; break;
++		case SDL_CONTROLLER_BUTTON_A: press("a", down, window); break;
++		case SDL_CONTROLLER_BUTTON_B: press("b", down, window); break;
++		case SDL_CONTROLLER_BUTTON_START: press("start", down, window); break;
++		case SDL_CONTROLLER_BUTTON_BACK: press("select", down, window); break;
++		case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: press("pageup", down, window); break;
++		case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: press("pagedown", down, window); break;
++		}
++		if(bit) { d.dpad = down ? d.dpad | bit : d.dpad & ~bit; directions(id, window); }
++		break;
++	}
++	case SDL_CONTROLLERAXISMOTION:
++		if(ev.caxis.axis == SDL_CONTROLLER_AXIS_LEFTX) mPadDirs[id].stick = stickBits(mPadDirs[id].stick, ev.caxis.value, DIR_LEFT, DIR_RIGHT, DEADZONE);
++		if(ev.caxis.axis == SDL_CONTROLLER_AXIS_LEFTY) mPadDirs[id].stick = stickBits(mPadDirs[id].stick, ev.caxis.value, DIR_UP, DIR_DOWN, DEADZONE);
++		directions(id, window);
++		break;
++	case SDL_JOYAXISMOTION:
++		if(ev.jaxis.axis == 0) mPadDirs[id].stick = stickBits(mPadDirs[id].stick, ev.jaxis.value, DIR_LEFT, DIR_RIGHT, DEADZONE);
++		if(ev.jaxis.axis == 1) mPadDirs[id].stick = stickBits(mPadDirs[id].stick, ev.jaxis.value, DIR_UP, DIR_DOWN, DEADZONE);
++		directions(id, window);
++		break;
++	case SDL_JOYHATMOTION:
++		if(ev.jhat.hat == 0) { mPadDirs[id].hat = ev.jhat.value; directions(id, window); }
++		break;
++	default:
++	{
++		const bool down = ev.jbutton.state == SDL_PRESSED;
++		switch(ev.jbutton.button)
++		{
++		case 0: press("a", down, window); break;
++		case 1: press("b", down, window); break;
++		case 4: press("pageup", down, window); break;
++		case 5: press("pagedown", down, window); break;
++		case 6: case 8: press("select", down, window); break;
++		case 7: case 9: press("start", down, window); break;
++		}
++	}
++	}
++	return true;
++}
++
++// Pandory: the other cabinet keys that the other ports know (player 2's stick, buttons 1/2 and Start; Select on 9, 5, 6)
++// do what player 1's do, unless es_input.cfg gives that key a meaning of its own or text is being typed.
++bool InputManager::keyAlias(const SDL_Event& ev, Window* window)
++{
++	if((ev.type != SDL_KEYDOWN && ev.type != SDL_KEYUP) || sRawInput > 0 || SDL_IsTextInputActive() || !mKeyboardInputConfig)
++		return false;
++	const char* name;
++	switch(ev.key.keysym.sym)
++	{
++	case SDLK_PAGEUP: name = "up"; break;
++	case SDLK_PAGEDOWN: name = "down"; break;
++	case SDLK_HOME: name = "left"; break;
++	case SDLK_END: name = "right"; break;
++	case SDLK_k: name = "a"; break;
++	case SDLK_l: name = "b"; break;
++	case SDLK_2: name = "start"; break;
++	case SDLK_9: case SDLK_5: case SDLK_6: name = "select"; break;
++	default: return false;
++	}
++	if(!mKeyboardInputConfig->getMappedTo(Input(DEVICE_KEYBOARD, TYPE_KEY, ev.key.keysym.sym, 1, false)).empty())
++		return false;
++	if(!ev.key.repeat)
++		press(name, ev.type == SDL_KEYDOWN, window);
++	return true;
++}
++
+ bool InputManager::loadInputConfig(InputConfig* config)
+ {
+ 	std::string path = getConfigPath();
+diff -ruN es-base/es-core/src/InputManager.h es-tate/es-core/src/InputManager.h
+--- es-base/es-core/src/InputManager.h	2026-12-22 18:37:21.877919924 +1300
++++ es-tate/es-core/src/InputManager.h	2026-12-22 18:55:09.672221584 +1300
+@@ -2,6 +2,7 @@
+ #ifndef ES_CORE_INPUT_MANAGER_H
+ #define ES_CORE_INPUT_MANAGER_H
+ 
++#include <SDL_gamecontroller.h>
+ #include <SDL_joystick.h>
+ #include <map>
+ #include <string>
+@@ -29,6 +30,16 @@
+ 
+ 	std::map<SDL_JoystickID, int*> mPrevAxisValues;
+ 
++	// Pandory: controllers without a saved ES configuration (see InputManager.cpp)
++	struct PadDirs { int hat = 0, stick = 0, dpad = 0, sent = 0; };
++	std::map<SDL_JoystickID, SDL_GameController*> mPads;   // the ones SDL knows as game controllers
++	std::map<SDL_JoystickID, PadDirs> mPadDirs;
++	static int sRawInput;                                  // > 0 while ES asks for the raw device (CONFIGURE INPUT)
++	bool defaultPad(const SDL_Event& ev, Window* window);
++	bool keyAlias(const SDL_Event& ev, Window* window);
++	void press(const char* name, bool down, Window* window);
++	void directions(SDL_JoystickID id, Window* window);
++
+ 	bool initialized() const;
+ 
+ 	void addJoystickByDeviceIndex(int id);
+@@ -36,6 +47,9 @@
+ 	bool loadInputConfig(InputConfig* config); // returns true if successfully loaded, false if not (or didn't exist)
+ 
+ public:
++	// Pandory: a member of the screens that configure a device
++	struct RawScope { RawScope() { ++sRawInput; } ~RawScope() { --sRawInput; } };
++
+ 	virtual ~InputManager();
+ 
+ 	static InputManager* getInstance();
+diff -ruN es-base/es-core/src/Settings.cpp es-tate/es-core/src/Settings.cpp
+--- es-base/es-core/src/Settings.cpp	2026-12-22 18:37:21.878151452 +1300
++++ es-tate/es-core/src/Settings.cpp	2026-12-22 18:51:39.319169065 +1300
+@@ -145,6 +145,8 @@
+ 	mBoolMap["ScreenSaverVideoMute"] = false;
+ 	mStringMap["VlcScreenSaverResolution"] = "original";
+ 	mStringMap["VideoDir"] = "";
++	mStringMap["TateArcade"] = "off";
++	mStringMap["TateMame2010"] = "off";
+ 	// Audio out device for Video playback using OMX player.
+ 	mStringMap["OMXAudioDev"] = "both";
+ 	mIntMap["RandomCollectionMaxGames"] = 0; // 0 == no limit
