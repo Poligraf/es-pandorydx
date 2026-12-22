@@ -139,3 +139,9 @@ Plain shell scripts; output goes to es.log. No file = nothing happens.
 More detail: HOW-IT-WORKS.txt.  History: CHANGELOG.txt.
 Credits and licences: licenses/ (EmulationStation MIT; CRT theme CC-BY-NC-SA
 by Anthony Caccese, after Carbon by Eric Hettervik).
+
+Picture and sound problems
+  ES uses the screen's own resolution (checked on a PC at 640x480, 1280x720 and 320x240).
+  If something is wrong: create an empty file pandory/es/debug on the card, start the console, wait 2 minutes
+  while moving the joystick, then send es.log, launch.log, es-debug.log, es-audio-debug.log and es-input-*.bin
+  from pandory/es. Delete the file "debug" afterwards.
