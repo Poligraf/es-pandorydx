@@ -6,7 +6,7 @@ T="${ES_TMP:-/tmp}"; TARGET="${RA_TARGET:-/usr/bin/retroarch}"
 say() { echo "setup: $*"; }
 
 # RetroArch's settings come from THIS box (the boxes differ): retroarch.cfg and the core options the stock launcher writes.
-[ -x "$RA/retroarch" ] || { say "pandory/retroarch is missing"; exit 0; }
+[ -x "$RA/retroarch" ] || { say "pandory/retroarch is not installed: games use the stock RetroArch"; exit 0; }
 [ -s "$RA/retroarch.cfg" ] && [ -s "$RA/pandory-options.cfg" ] && exit 0
 if { [ ! -s "$T/retroarch.cfg" ] || [ ! -s "$T/pandory-options.cfg" ]; } && [ -x "$T/pandory" ]; then
     # run the stock launcher once with a do-nothing program over the stock RetroArch: it only writes its two files

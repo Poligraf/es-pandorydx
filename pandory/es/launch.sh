@@ -1,12 +1,12 @@
 #!/bin/sh
 # Called by EmulationStation with the full path of the chosen game. Picks the emulator from emulators.txt and
-# starts it. RetroArch games run in pandory/retroarch (ra.sh).
+# starts it. RetroArch games run in pandory/retroarch (ra.sh) when installed, else in the stock RetroArch.
 OPTIONS=""; if [ "$1" = --options ]; then OPTIONS=1; LAUNCH_NOW=1; shift; fi   # --options: only print whether the game can use two emulators
 ROM="$1"; SYSN="$2"                       # SYSN: the front-end system the game was chosen in (may be empty)
 [ -n "$ES_DIR" ] || ES_DIR="$(cd "$(dirname "$0")" && pwd)"
 [ -n "$CARD" ] || CARD="$(cd "$ES_DIR/../.." && pwd)"
-LOG="$ES_DIR/launch.log"; WORK=/tmp/es_launch
-mkdir -p "$WORK"; rm -rf "$WORK/ra" "$WORK/ctrlr" "$WORK/tate.cfg"   # nothing left from an earlier run that stopped half way
+LOG="$ES_DIR/launch.log"; WORK=/tmp/es_launch; REC=/tmp/retro_tmp
+mkdir -p "$WORK"; rm -rf "$WORK/ra" "$WORK/ctrlr" "$WORK/tate.cfg" "$WORK/old" "$WORK/new" "$WORK/root.old" "$WORK/run.out"   # nothing left from an earlier run that stopped half way
 CR="$(printf '\r')"
 say() { [ -n "$OPTIONS" ] || echo "$*" >> "$LOG"; }
 # Default: the front end quits while a game runs (es.sh starts it again afterwards). Called from the front end,
@@ -231,12 +231,80 @@ retroarch)
         *) say "core $CP (choose.txt / choices.txt) is not in this rule ($CORES): ignored" ;;
         esac
     fi
-    # every RetroArch game runs in pandory/retroarch (with the picture and stick turned when TATE is on for it)
-    [ -x "$CARD/pandory/retroarch/retroarch" ] && [ -f "$CARD/roms_pandory/scripts/zzzredirect.sh" ] ||
-        { say "pandory/retroarch or roms_pandory/scripts/zzzredirect.sh is missing on the card"; exit 1; }
-    ( sleep 10; say "mixer 10 s into the RetroArch game: $(amixer sget Master 2>/dev/null | tail -n 1 | tr -s ' ')" ) &
-    sh "$ES_DIR/ra.sh" "${TATE:-off}" "$CARD" "$ROM" "$WORK" $CORES >> "$LOG" 2>&1
-    say "exit code $?"
+    # your RetroArch (pandory/retroarch) when it is installed on the card, else the stock one
+    if [ -x "$CARD/pandory/retroarch/retroarch" ] && [ -f "$CARD/roms_pandory/scripts/zzzredirect.sh" ]; then
+        ( sleep 10; say "mixer 10 s into the RetroArch game: $(amixer sget Master 2>/dev/null | tail -n 1 | tr -s ' ')" ) &
+        sh "$ES_DIR/ra.sh" "${TATE:-off}" "$CARD" "$ROM" "$WORK" $CORES >> "$LOG" 2>&1
+        say "exit code $?"; say "memory after: $(grep MemAvailable /proc/meminfo)"; rm -rf "$WORK"; exit 0
+    fi
+    say "pandory/retroarch or roms_pandory/scripts/zzzredirect.sh is not on the card: using the stock RetroArch"
+    [ -z "$TATE" ] || say "tate: not possible with the stock RetroArch, the game runs unrotated"
+    [ "$CARD" = /media/usb0 ] || [ -n "$ES_TEST" ] || { say "RetroArch games need the card in /media/usb0 (/udisk)"; exit 1; }
+    [ -x /tmp/pandory ] || { say "/tmp/pandory is missing: start from the stock menu"; exit 1; }
+    ( sleep 10; say "mixer 10 s into the RetroArch game: $(amixer sget Master 2>/dev/null | tail -n 1 | tr -s ' ')" ) &   # what level RetroArch plays at
+    # The stock menu creates the game record when it starts a game. Before the menu has run (ES started at boot) there is none:
+    # then it is made from retro_tmp.template (a real record) and removed again after the game.
+    TEMPLATE="$ES_DIR/defaults/retro_tmp.template"; MADEREC=""
+    # records the stock menu made for a game of the same folder (roms_md, roms ...) fit better than the general one
+    mkdir -p "$ES_DIR/records" 2>/dev/null
+    if [ -f "$REC" ] && [ "$(wc -c < "$REC")" -eq 828 ]; then
+        RD="$(dd if="$REC" bs=1 skip=22 count=130 2>/dev/null | tr -d '\000' | tr -c 'A-Za-z0-9_\n' '_' | sed 's/_*$//')"
+        # only a record exactly as the stock menu wrote it (not one this script changed before)
+        { [ ! -f /tmp/es_rec_written ] || [ "$REC" -nt /tmp/es_rec_written ]; } && [ -n "$RD" ] && [ ! -f "$ES_DIR/records/$RD.rec" ] && cat "$REC" > "$ES_DIR/records/$RD.rec" && say "kept the stock menu record for $RD"
+    fi
+    RDG="$(echo "$RELDIR" | tr -c 'A-Za-z0-9_\n' '_' | sed 's/_*$//')"
+    [ -f "$ES_DIR/records/$RDG.rec" ] && TEMPLATE="$ES_DIR/records/$RDG.rec"
+    if [ ! -f "$REC" ] && [ -f "$TEMPLATE" ] && [ "$(wc -c < "$TEMPLATE")" -eq 828 ]; then
+        cat "$TEMPLATE" > "$REC" && MADEREC=1 && say "menu record made from $(basename "$TEMPLATE") (no stock menu has run yet)"
+    fi
+    [ -f "$REC" ] && [ "$(wc -c < "$REC")" -eq 828 ] || { say "menu record $REC missing or not 828 bytes"; exit 1; }
+    # keep a real record as the template for a start at boot
+    [ -z "$MADEREC" ] && [ ! -f "$TEMPLATE" ] && cat "$REC" > "$TEMPLATE" 2>/dev/null
+    FULL="/udisk/$REL_FULL"
+    # the record has room for 127-byte names and 255-byte paths; longer ones would be cut and the game not found
+    [ ${#ROMNAME} -le 127 ] && [ ${#FULL} -le 255 ] && [ ${#RELDIR} -le 129 ] || { say "file name or path too long for the stock launcher: shorten it"; exit 1; }
+    field() { { printf '%s' "$3"; dd if=/dev/zero bs=1 count="$2" 2>/dev/null; } | head -c "$2" | dd of="$WORK/new" bs=1 seek="$1" conv=notrunc 2>/dev/null; }
+    number() { printf "\\$(printf '%03o' $(($2 % 256)))\\$(printf '%03o' $(($2 / 256)))\\000\\000" | dd of="$WORK/new" bs=1 seek="$1" conv=notrunc 2>/dev/null; }
+    cat "$REC" > "$WORK/old"; cat "$REC" > "$WORK/new"
+    field 22 130 "$RELDIR/"; number 152 ${#ROMNAME}; field 156 128 "$ROMNAME"; field 284 256 "$FULL"; number 540 ${#FULL}
+    cat "$WORK/new" > "$REC"
+    touch /tmp/es_rec_written
+    if ! cmp -s "$WORK/new" "$REC"; then
+        cat "$WORK/old" > "$REC"; say "could not write the game record"; exit 1
+    fi
+    say "record holds: $(strings "$REC" | grep / | tr '\n' ' ')"
+    # dxnative looks for card cores in <root>/cores, root = content of /tmp/pandory_root
+    if [ -f /tmp/pandory_root ]; then cat /tmp/pandory_root > "$WORK/root.old"; say "pandory_root was: $(cat /tmp/pandory_root)"; else say "pandory_root was: (none)"; fi
+    printf '%s\n' "$CARD/pandory" > /tmp/pandory_root
+    HHH=hhhhhhhh; while [ ${#HHH} -lt 256 ]; do HHH="$HHH$HHH"; done
+    for CORE in $CORES; do
+        say "trying core: $CORE"
+        if [ -f "$CARD/pandory/cores/${CORE}_libretro.so" ]; then COREFILE="$CARD/pandory/cores/${CORE}_libretro.so"; else COREFILE="/usr/lib/libretro/${CORE}_libretro.so"; fi
+        say "core file: $COREFILE"
+        T0=$(cut -d. -f1 /proc/uptime)
+        ( cd "$CARD/pandory" && /tmp/pandory retroarch --fullscreen -c /tmp/retroarch.cfg -L "$CORE" "$HHH" ) > "$WORK/run.out" 2>&1
+        RC=$?
+        say "retroarch exit status: $RC"
+        T1=$(cut -d. -f1 /proc/uptime)
+        grep -v '^[0-9]*: ' "$WORK/run.out" | cut -c1-200 >> "$LOG"
+        if grep -q -E 'Segmentation fault|Aborted|double free|core dumped' "$WORK/run.out"; then
+            say "core $CORE crashed after $((T1 - T0)) s"
+            continue
+        fi
+        if [ $((T1 - T0)) -lt 3 ] && [ "$CORE" != "${CORES##* }" ]; then
+            say "core $CORE quit after $((T1 - T0)) s (could not load the game?), trying the next"
+            continue
+        fi
+        say "core $CORE ran $((T1 - T0)) s without a crash"
+        break
+    done
+    if [ -f "$WORK/root.old" ]; then cat "$WORK/root.old" > /tmp/pandory_root; else rm -f /tmp/pandory_root; fi
+    if [ -n "$MADEREC" ]; then
+        rm -f "$REC"; say "menu record removed again (it was made here)"
+    else
+        cat "$WORK/old" > "$REC"
+        cmp -s "$WORK/old" "$REC" && say "menu record put back: yes" || say "menu record put back: NO (restart the console)"
+    fi
     ;;
 *)
     say "unknown rule type: $KIND"; exit 1 ;;

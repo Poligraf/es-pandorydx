@@ -149,11 +149,11 @@ Picture and sound problems
 TATE mode (turned screen), per game
   On an Arcade or MAME 2010 game press Select > TATE (THIS GAME): OFF, 90 RIGHT or 90 LEFT. The game is turned and the
   stick turns with it (left/right become up/down). Remembered for that game. If it is upside down, choose the other one.
-  MAME 2010 needs nothing extra.
+  MAME 2010 needs nothing extra. Arcade TATE needs your own RetroArch (below); with the stock one the game runs unrotated.
 
 RetroArch
-  Every RetroArch game runs in pandory/retroarch: install the RetroArch package on the card too (pandory/retroarch and
-  roms_pandory/scripts/zzzredirect.sh). The stock RetroArch is not used.
+  When the RetroArch package is on the card (pandory/retroarch and roms_pandory/scripts/zzzredirect.sh), games run in it.
+  Without it they run in the stock RetroArch, as before. pandory/es/launch.log says which one was used.
 
 RetroArch settings
   At start ES copies this box's RetroArch settings into pandory/retroarch when they are missing.
