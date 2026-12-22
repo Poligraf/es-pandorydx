@@ -1,10 +1,10 @@
 #!/bin/sh
-# Used by launch.sh: run one game in pandory/retroarch with the picture turned by 90 degrees.
-#   tate.sh <cw|ccw> <card> <rom> <work folder> <core> [core ...]
-# The game goes through your own redirect wrapper (free play, saves, core options), plus one extra config for this run.
+# Used by launch.sh: run one game in pandory/retroarch, with the picture turned by 90 degrees for TATE.
+#   ra.sh <off|cw|ccw> <card> <rom> <work folder> <core> [core ...]
+# The game goes through the RetroArch package's own wrapper (free play, saves, core options); TATE adds one config for the run.
 DIR="$1"; CARD="$2"; ROM="$3"; WORK="$4"; shift 4
 RA="$CARD/pandory/retroarch"
-say() { echo "tate: $*"; }
+say() { echo "retroarch: $*"; }
 
 # the wrapper zzzredirect.sh installs, written to our work folder; one line added so it also takes our config
 RA_GAME_DIR="$RA" sh "$CARD/roms_pandory/scripts/zzzredirect.sh" wrapper "$WORK/ra_wrapper.sh" > /dev/null
@@ -19,6 +19,8 @@ get() {
     done
     echo "$2"
 }
+CFG=""; ROT=0
+if [ "$DIR" = cw ] || [ "$DIR" = ccw ]; then
 # video_rotation counts counter-clockwise: 1 = 90 left, 3 = 90 right
 if [ "$DIR" = cw ]; then ROT=3; else ROT=1; fi
 CFG="$WORK/tate.cfg"
@@ -41,13 +43,17 @@ CFG="$WORK/tate.cfg"
     done
 } > "$CFG"
 
+fi
+
 mkdir -p "$WORK/ra"; printf '%s\n' "$ROM" > "$WORK/ra/pandory_rom"
 [ -f /tmp/pandory-options.cfg ] && cat /tmp/pandory-options.cfg > "$WORK/ra/pandory-options.cfg"
+# a few cores have another name in the stock menu's lists
+N=$#; while [ "$N" -gt 0 ]; do C="$1"; shift; [ "$C" = genesisplusgx ] && C=genesis_plus_gx; set -- "$@" "$C"; N=$((N - 1)); done
 LAST=""; for C in "$@"; do LAST="$C"; done
 RC=1
 for CORE in "$@"; do
     [ -f "$RA/userdata/retroarch/cores/${CORE}_libretro.so" ] || { say "core $CORE is not in pandory/retroarch: skipped"; continue; }
-    say "$DIR, core $CORE (rotation $ROT), log: pandory/retroarch/redirect.log"
+    say "core $CORE, tate $DIR (rotation $ROT), log: pandory/retroarch/redirect.log"
     T0=$(cut -d. -f1 /proc/uptime)
     ( cd "$CARD/pandory" && RA_TMP="$WORK/ra" RA_STOCKCOPY=/nonexistent RA_TATE_CFG="$CFG" \
         sh "$WORK/ra_wrapper.sh" --fullscreen -L "$RA/userdata/retroarch/cores/${CORE}_libretro.so" )

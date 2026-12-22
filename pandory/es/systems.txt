@@ -8,7 +8,7 @@
 #   whose content is of that kind)  skip=name1,name2 (hide files or folders)  theme=FOLDER (folder of the theme set for this system, default: default)
 #   videos=yes|no (look for previews in movies/; default yes, but no for the roms_pandory/* emulator lists, except Ports)
 # After editing: start ES again. choose.txt can switch a system between retroarch and standalone. Single games: emulators.txt (rom:NAME = ...).
-arcade    ; Arcade (roms)              ; roms                   ; .zip                                    ; retroarch mame2003 fbalpha2012 mame2003_plus                  ; platform=arcade zipclass=arcade skip=mame2010 theme=arcade
+arcade    ; Arcade (roms)              ; roms                   ; .zip                                    ; retroarch mame2003 fbalpha2012 mame2003_plus                  ; platform=arcade zipclass=arcade skip=mame2010,had.zip,hadc.zip,rade.zip theme=arcade
 nes       ; NES                        ; roms                   ; .zip                                    ; retroarch fceumm                                              ; platform=nes zipclass=nes theme=nes
 snes      ; Super Nintendo (roms)      ; roms                   ; .zip                                    ; standalone snes9x.sh %ROM% || retroarch snes9x2002 snes9x2005 ; platform=snes zipclass=sfc theme=snes
 megadrive ; Mega Drive (roms)          ; roms                   ; .zip                                    ; retroarch genesisplusgx picodrive                             ; platform=megadrive zipclass=md theme=megadrive

@@ -22,6 +22,9 @@ if [ ! -f "$LIBS/libavcodec.so.58" ]; then
     exit 1
 fi
 
+# a clean card: pandory.xml, keymaps, folders, a test game and RetroArch's settings are created when missing
+sh "$ES_DIR/setup.sh" "$CARD" "$ES_DIR" >> "$LOG" 2>&1
+
 # videos: movies/<romname>.mp4 on the card (first folder that exists)
 ES_VIDEO_DIR=""
 for D in "$CARD/movies" "$CARD/pandory/movies"; do
