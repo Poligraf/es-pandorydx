@@ -154,3 +154,7 @@ Controls in the menu
   Arrows move, button 1 (A) chooses, button 2 (B) goes back, Start (1) opens the menu, Select (I) is Select.
   Player 2's keys work too. A joystick or gamepad works without setting it up: first stick or d-pad, A/B, Start,
   Select. CONFIGURE INPUT changes that.
+
+mpv (video previews)
+  This zip includes mpv 0.35.1 in pandory/mpv and "mpv-launch" in the menu, so nothing has to be installed first.
+  If you already have mpv on the card, its files are replaced (including pandory/mpv/conf).

@@ -1,0 +1,5 @@
+mpv 0.35.1 and its libraries, built with the pandorydx-toolchain (Buildroot). Licence texts are beside this file.
+Source archives:
+  https://github.com/mpv-player/mpv/archive/refs/tags/v0.35.1.tar.gz
+  https://ffmpeg.org/releases/ffmpeg-4.4.4.tar.xz
+  The other libraries are the Buildroot packages of the versions named in the licence file names.
