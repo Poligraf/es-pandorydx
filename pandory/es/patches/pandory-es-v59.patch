@@ -1,48 +1,68 @@
-diff -ruN es-base/es-app/src/guis/GuiMenu.cpp es-tate/es-app/src/guis/GuiMenu.cpp
---- es-base/es-app/src/guis/GuiMenu.cpp	2026-12-22 18:37:21.875922045 +1300
-+++ es-tate/es-app/src/guis/GuiMenu.cpp	2026-12-22 18:51:39.317882878 +1300
-@@ -72,6 +72,7 @@
- 		addEntry("SOUND SETTINGS", 0xC8CDD2FF, true, [this] { openSoundSettings(); });
- 		addEntry("UI SETTINGS", 0xC8CDD2FF, true, [this] { openUISettings(); });
- 		addEntry("GAME COLLECTION SETTINGS", 0xC8CDD2FF, true, [this] { openCollectionSystemSettings(); });
-+		addEntry("TATE MODE (ROTATION)", 0xC8CDD2FF, true, [this] { openTateSettings(); });
- 		addEntry("OTHER SETTINGS", 0xC8CDD2FF, true, [this] { openOtherSettings(); });
- 		addEntry("CONFIGURE INPUT", 0xC8CDD2FF, true, [this] { openConfigInput(); });
- 	} else {
-@@ -452,6 +453,25 @@
+diff -ruN es-base/es-app/src/guis/GuiGamelistOptions.cpp es-tate/es-app/src/guis/GuiGamelistOptions.cpp
+--- es-base/es-app/src/guis/GuiGamelistOptions.cpp	2026-12-22 18:37:21.875439418 +1300
++++ es-tate/es-app/src/guis/GuiGamelistOptions.cpp	2026-12-22 21:51:41.437470805 +1300
+@@ -11,6 +11,7 @@
+ #include "FileSorts.h"
+ #include "GuiMetaDataEd.h"
+ #include "SystemData.h"
++#include "Settings.h"
+ #include "utils/StringUtil.h"
+ #include "components/TextListComponent.h"
  
- }
+@@ -25,6 +26,20 @@
+ 	mFromPlaceholder = file->isPlaceHolder();
+ 	ComponentListRow row;
  
-+// TATE: rotate the games of a system by 90 degrees, for a turned screen. launch.sh reads these from es_settings.cfg.
-+void GuiMenu::openTateSettings()
-+{
-+	auto s = new GuiSettings(mWindow, "TATE MODE (ROTATION)");
-+	const std::pair<const char*, const char*> systems[] = { { "ARCADE", "TateArcade" }, { "MAME 2010", "TateMame2010" } };
-+	for(const auto& sys : systems)
-+	{
-+		const std::string key = sys.second;
-+		const std::string cur = Settings::getInstance()->getString(key);
-+		auto list = std::make_shared< OptionListComponent<std::string> >(mWindow, sys.first, false);
-+		list->add("OFF", "off", cur != "cw" && cur != "ccw");
-+		list->add("90 RIGHT", "cw", cur == "cw");
-+		list->add("90 LEFT", "ccw", cur == "ccw");
-+		s->addWithLabel(sys.first, list);
-+		s->addSaveFunc([list, key] { Settings::getInstance()->setString(key, list->getSelected()); });
++	if (!mFromPlaceholder && file->getType() == GAME) {
++		FileData* source = file->getSourceFileData();
++		const std::string sys = source->getSystem()->getName();
++		if (sys == "arcade" || sys == "mame2010") {
++			mTateKey = "Tate." + sys + "." + source->getFileName();
++			const std::string now = Settings::getInstance()->getString(mTateKey);
++			mTate = std::make_shared<OptionListComponent<std::string>>(mWindow, "TATE (THIS GAME)", false);
++			mTate->add("OFF", "off", now != "cw" && now != "ccw");
++			mTate->add("90 RIGHT", "cw", now == "cw");
++			mTate->add("90 LEFT", "ccw", now == "ccw");
++			mMenu.addWithLabel("TATE (THIS GAME)", mTate);
++		}
 +	}
-+	mWindow->pushGui(s);
-+}
 +
- void GuiMenu::openOtherSettings()
+ 	if (!mFromPlaceholder) {
+ 		row.elements.clear();
+ 
+@@ -177,6 +192,10 @@
+ GuiGamelistOptions::~GuiGamelistOptions()
  {
- 	auto s = new GuiSettings(mWindow, "OTHER SETTINGS");
+ 	FileData* root = mSystem->getRootFolder();
++	if (mTate && Settings::getInstance()->getString(mTateKey) != mTate->getSelected()) {
++		Settings::getInstance()->setString(mTateKey, mTate->getSelected());
++		Settings::getInstance()->saveFile();
++	}
+ 	// apply sort
+ 	if (!mFromPlaceholder) {
+ 		const FileData::SortType selectedSort = mJumpToSelected ? FileSorts::SortTypes.at(0) /* force "name, asc" */ : *mListSort->getSelected();
+diff -ruN es-base/es-app/src/guis/GuiGamelistOptions.h es-tate/es-app/src/guis/GuiGamelistOptions.h
+--- es-base/es-app/src/guis/GuiGamelistOptions.h	2026-11-29 05:11:39.000000000 +1300
++++ es-tate/es-app/src/guis/GuiGamelistOptions.h	2026-12-22 21:51:41.436612390 +1300
+@@ -40,6 +40,10 @@
+ 	SystemData* mSystem;
+ 	IGameListView* getGamelist();
+ 	bool mFromPlaceholder;
++	// Pandory: TATE mode for the selected game (launch.sh reads "Tate.<system>.<file>" from es_settings.cfg)
++	std::shared_ptr<OptionListComponent<std::string>> mTate;
++	std::string mTateKey;
++
+ 	bool mFiltersChanged;
+ 	bool mJumpToSelected;
+ 	bool mMetadataChanged;
 diff -ruN es-base/es-app/src/guis/GuiMenu.h es-tate/es-app/src/guis/GuiMenu.h
 --- es-base/es-app/src/guis/GuiMenu.h	2026-11-29 05:11:39.000000000 +1300
-+++ es-tate/es-app/src/guis/GuiMenu.h	2026-12-22 18:51:39.318767020 +1300
++++ es-tate/es-app/src/guis/GuiMenu.h	2026-12-22 21:51:41.435786616 +1300
 @@ -23,6 +23,7 @@
  	void openCollectionSystemSettings();
  	void openConfigInput();
  	void openOtherSettings();
-+	void openTateSettings();
++	
  	void openQuitMenu();
  	void openScraperSettings();
  	void openScreensaverOptions();
@@ -348,15 +368,3 @@ diff -ruN es-base/es-core/src/InputManager.h es-tate/es-core/src/InputManager.h
  	virtual ~InputManager();
  
  	static InputManager* getInstance();
-diff -ruN es-base/es-core/src/Settings.cpp es-tate/es-core/src/Settings.cpp
---- es-base/es-core/src/Settings.cpp	2026-12-22 18:37:21.878151452 +1300
-+++ es-tate/es-core/src/Settings.cpp	2026-12-22 18:51:39.319169065 +1300
-@@ -145,6 +145,8 @@
- 	mBoolMap["ScreenSaverVideoMute"] = false;
- 	mStringMap["VlcScreenSaverResolution"] = "original";
- 	mStringMap["VideoDir"] = "";
-+	mStringMap["TateArcade"] = "off";
-+	mStringMap["TateMame2010"] = "off";
- 	// Audio out device for Video playback using OMX player.
- 	mStringMap["OMXAudioDev"] = "both";
- 	mIntMap["RandomCollectionMaxGames"] = 0; // 0 == no limit

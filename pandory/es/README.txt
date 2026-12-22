@@ -146,9 +146,11 @@ Picture and sound problems
   while moving the joystick, then send es.log, launch.log, es-debug.log, es-audio-debug.log and es-input-*.bin
   from pandory/es. Delete the file "debug" afterwards.
 
-TATE mode (turned screen)
-  Main menu > TATE MODE (ROTATION): OFF, 90 RIGHT or 90 LEFT, separately for Arcade and MAME 2010. It turns the
-  games, not the EmulationStation menus. If the picture is upside down, choose the other direction.
+TATE mode (turned screen), per game
+  On an Arcade or MAME 2010 game press Select > TATE (THIS GAME): OFF, 90 RIGHT or 90 LEFT. The game is turned and the
+  stick turns with it (left/right become up/down). Remembered for that game. If it is upside down, choose the other one.
+  Arcade games with TATE on run in your own RetroArch (pandory/retroarch and roms_pandory/scripts/zzzredirect.sh from the
+  RetroArch package): without it they run unrotated (launch.log says so). MAME 2010 needs nothing extra.
 
 Controls in the menu
   Arrows move, button 1 (A) chooses, button 2 (B) goes back, Start (1) opens the menu, Select (I) is Select.

@@ -2,7 +2,7 @@ ES := es-tate
 T := /opt/pandorydx/existing_toolchain_gcc_6.3.1_linaro/bin/arm-linux-gnueabihf-
 CXX := ccache $(T)g++
 ARCH := -mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard
-CXXFLAGS := -include cstring -include cmath -include algorithm -std=c++11 -O2 $(ARCH) -Wno-attributes -DUSE_OPENGLES_20 -D_FILE_OFFSET_BITS=64 -DCURL_STATICLIB -DPANDORY_CURL -D_GNU_SOURCE=1 \
+CXXFLAGS := -MMD -MP -include cstring -include cmath -include algorithm -std=c++11 -O2 $(ARCH) -Wno-attributes -DUSE_OPENGLES_20 -D_FILE_OFFSET_BITS=64 -DCURL_STATICLIB -DPANDORY_CURL -D_GNU_SOURCE=1 \
  -I$(ES)/external -I$(ES)/external/pugixml/src -I$(ES)/external/nanosvg/src -I$(ES)/es-core/src -I$(ES)/es-app/src \
  -I/opt/pandorydx/ports/.cache/sdl207/include -Ideps/prefix/include/freetype2 -Ideps/prefix/include -Ideps/rapidjson/include -Iinc -I/opt/pandorydx/ports/mpv/build/build/ffmpeg-4.4.4
 SRC := $(shell find $(ES)/es-core/src $(ES)/es-app/src -name "*.cpp") $(ES)/external/pugixml/src/pugixml.cpp $(ES)/external/nanosvg/src/nanosvg_impl.cpp
@@ -17,3 +17,4 @@ es: $(OBJ)
 	 -L/opt/pandorydx/libraries_from_pandoradx -l:libSDL2-2.0.so.0 -l:libGLESv2.so.2 -l:libasound.so.2 \
 	 -L/opt/pandorydx/ports/es/build/mpv/mpv/pandory/mpv/libs -l:libavformat.so.58 -l:libavcodec.so.58 -l:libswscale.so.5 -l:libavutil.so.56 \
 	 -lpthread -ldl -lm -Wl,--unresolved-symbols=ignore-in-shared-libs -Wl,-rpath-link,/opt/pandorydx/libraries_from_pandoradx -Wl,-rpath-link,/opt/pandorydx/ports/es/build/mpv/mpv/pandory/mpv/libs
+-include $(OBJ:.o=.d)

@@ -181,18 +181,27 @@ case "$RULE" in standalone\ *)
 esac
 KIND="${RULE%% *}"; REST="${RULE#* }"
 
-# TATE mode (ES main menu > TATE MODE): off, cw (90 right) or ccw (90 left), for the systems "arcade" and "mame2010"
-tate() { sed -n "s/.*name=\"$1\" value=\"\([a-z]*\)\".*/\1/p" "$ES_DIR/home/.emulationstation/es_settings.cfg" 2>/dev/null | head -n 1; }
+# TATE mode, per game (ES: Select on a game > TATE): off, cw (90 right) or ccw (90 left)
 TATE=""
-case "$SYSN" in arcade) TATE="$(tate TateArcade)" ;; mame2010) TATE="$(tate TateMame2010)" ;; esac
+case "$SYSN" in arcade|mame2010)
+    K="$(printf '%s' "Tate.$SYSN.$ROMNAME" | sed 's/&/\&amp;/g')"
+    TATE="$(grep -F "name=\"$K\" value=" "$ES_DIR/home/.emulationstation/es_settings.cfg" 2>/dev/null | head -n 1 | sed 's/.* value="\([a-z]*\)".*/\1/')" ;;
+esac
 case "$TATE" in cw|ccw) ;; *) TATE="" ;; esac
 case "$KIND" in
 cmd)
     NAME="${ROMNAME%.*}"
     CMD="$(printf '%s' "$REST" | sed 's#%ROM%#"$ROM"#g; s#%NAME%#"$NAME"#g')"    # quoted, so names with spaces work
-    # standalone MAME turns the picture itself
+    # standalone MAME turns the picture itself; its joystick ports are renamed so the stick turns with it
     if [ -n "$TATE" ] && [ "$SASCRIPT" = mame.sh ]; then
-        if [ "$TATE" = cw ]; then CMD="$CMD -ror"; else CMD="$CMD -rol"; fi
+        CTL="$CARD/pandory/mame/ctrlr/pandory.cfg"
+        if [ "$TATE" = cw ]; then ARG=-ror; SW='s/_UP"/_@L"/;s/_LEFT"/_@D"/;s/_DOWN"/_@R"/;s/_RIGHT"/_@U"/'
+        else ARG=-rol; SW='s/_UP"/_@R"/;s/_RIGHT"/_@D"/;s/_DOWN"/_@L"/;s/_LEFT"/_@U"/'; fi
+        if [ -f "$CTL" ] && mkdir -p "$WORK/ctrlr" && sed -e "/type=\"P[1-4]_JOYSTICK[A-Z]*_/{$SW;s/@L/LEFT/;s/@D/DOWN/;s/@R/RIGHT/;s/@U/UP/;}" "$CTL" > "$WORK/ctrlr/tate.cfg"; then
+            CMD="$CMD $ARG -ctrlrpath \"$WORK/ctrlr\" -ctrlr tate"
+        else
+            CMD="$CMD $ARG"; say "tate: $CTL not found: the picture turns, the stick does not"
+        fi
         say "tate: $TATE (MAME)"
     fi
     say "cmd: $CMD"
@@ -219,6 +228,14 @@ retroarch)
         *" $CP "*) OTH=""; for X in $CORES; do [ "$X" = "$CP" ] || OTH="$OTH $X"; done; CORES="$CP$OTH"; say "core $CP chosen (choose.txt / choices.txt), the others follow if it fails" ;;
         *) say "core $CP (choose.txt / choices.txt) is not in this rule ($CORES): ignored" ;;
         esac
+    fi
+    # TATE games run in pandory/retroarch: it can turn the picture and swap the stick's directions for one run
+    if [ -n "$TATE" ]; then
+        if [ -x "$CARD/pandory/retroarch/retroarch" ] && [ -f "$CARD/roms_pandory/scripts/zzzredirect.sh" ]; then
+            sh "$ES_DIR/tate.sh" "$TATE" "$CARD" "$ROM" "$WORK" $CORES >> "$LOG" 2>&1
+            say "exit code $?"; say "memory after: $(grep MemAvailable /proc/meminfo)"; rm -rf "$WORK"; exit 0
+        fi
+        say "tate: pandory/retroarch or roms_pandory/scripts/zzzredirect.sh is not on the card: the game runs unrotated"
     fi
     [ "$CARD" = /media/usb0 ] || [ -n "$ES_TEST" ] || { say "RetroArch games need the card in /media/usb0 (/udisk)"; exit 1; }
     [ -x /tmp/pandory ] || { say "/tmp/pandory is missing: start from the stock menu"; exit 1; }
@@ -258,18 +275,6 @@ retroarch)
     if [ -f /tmp/pandory_root ]; then cat /tmp/pandory_root > "$WORK/root.old"; say "pandory_root was: $(cat /tmp/pandory_root)"; else say "pandory_root was: (none)"; fi
     printf '%s\n' "$CARD/pandory" > /tmp/pandory_root
     HHH=hhhhhhhh; while [ ${#HHH} -lt 256 ]; do HHH="$HHH$HHH"; done
-    # TATE: the stock launcher writes retroarch.cfg itself and takes rotation only from pandory.xml. A changed COPY of it is
-    # mounted over the card's file while the game runs (nothing is written to the card).
-    XML="$CARD/pandory/pandory.xml"; MOUNTED=""
-    umount "$XML" 2>/dev/null   # left over from a run that stopped half way
-    if [ -n "$TATE" ]; then
-        if [ "$TATE" = cw ]; then ROT=3; else ROT=1; fi      # RetroArch counts counter-clockwise
-        if [ -f "$XML" ] && sh "$ES_DIR/tate.sh" "$ROT" < "$XML" > "$WORK/pandory.xml" && mount --bind "$WORK/pandory.xml" "$XML" 2>/dev/null; then
-            MOUNTED=1; say "tate: $TATE (RetroArch video_rotation $ROT)"
-        else
-            say "tate: could not apply (pandory.xml missing or not mountable), game runs unrotated"
-        fi
-    fi
     for CORE in $CORES; do
         say "trying core: $CORE"
         if [ -f "$CARD/pandory/cores/${CORE}_libretro.so" ]; then COREFILE="$CARD/pandory/cores/${CORE}_libretro.so"; else COREFILE="/usr/lib/libretro/${CORE}_libretro.so"; fi
@@ -291,7 +296,6 @@ retroarch)
         say "core $CORE ran $((T1 - T0)) s without a crash"
         break
     done
-    if [ -n "$MOUNTED" ]; then umount "$XML" 2>/dev/null || umount -l "$XML" 2>/dev/null; fi
     if [ -f "$WORK/root.old" ]; then cat "$WORK/root.old" > /tmp/pandory_root; else rm -f /tmp/pandory_root; fi
     if [ -n "$MADEREC" ]; then
         rm -f "$REC"; say "menu record removed again (it was made here)"
