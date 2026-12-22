@@ -1,25 +1,9 @@
 #!/bin/sh
-# Run by es.sh at every start: whatever a clean card lacks is created (nothing that exists is changed).
-#   setup.sh <card> <es folder>
+# Run by es.sh at every start: RetroArch's settings for pandory/retroarch are taken from THIS box when missing
+# (nothing that exists is changed).   setup.sh <card> <es folder>
 CARD="$1"; ESD="$2"; P="$CARD/pandory"; RA="$P/retroarch"; D="$ESD/defaults"
 T="${ES_TMP:-/tmp}"; TARGET="${RA_TARGET:-/usr/bin/retroarch}"
 say() { echo "setup: $*"; }
-
-mkdir -p "$P/keymaps" "$CARD/roms/mame2010" "$CARD/roms_md" "$CARD/roms_sfc" "$CARD/roms_fc" "$CARD/roms_fba2012" "$CARD/roms_mame2003" "$CARD/movies" 2>/dev/null
-
-# pandory.xml: none, or only the few lines the stock launcher writes by itself when there is none (kept as pandory.xml.minimal)
-if [ -f "$P/pandory.xml" ] && ! grep -q '<roms\|keymap=' "$P/pandory.xml"; then mv "$P/pandory.xml" "$P/pandory.xml.minimal"; say "the launcher's minimal pandory.xml is kept as pandory.xml.minimal"; fi
-[ -f "$P/pandory.xml" ] || { cat "$D/pandory.xml" > "$P/pandory.xml" && say "pandory.xml created"; }
-for F in "$D"/keymaps/*.rmp; do
-    [ -f "$F" ] && [ ! -f "$P/keymaps/${F##*/}" ] && cat "$F" > "$P/keymaps/${F##*/}"
-done
-
-# a card without any game: an empty test game, so EmulationStation has something to show
-if [ -z "$(for F in "$CARD"/roms/* "$CARD"/roms/mame2010/* "$CARD"/roms_md/* "$CARD"/roms_sfc/* "$CARD"/roms_fc/* "$CARD"/roms_fba2012/* "$CARD"/roms_mame2003/* "$CARD"/roms_pandory/*/*.zip; do
-          case "${F##*/}" in had.zip|hadc.zip|rade.zip) continue ;; esac   # the box's own asset files, not games
-          [ -f "$F" ] && { echo x; break; }; done)" ]; then
-    { printf 'PK\005\006'; dd if=/dev/zero bs=1 count=18 2>/dev/null; } > "$CARD/roms/test.zip" && say "no games on the card: empty test game roms/test.zip created"
-fi
 
 # RetroArch's settings come from THIS box (the boxes differ): retroarch.cfg and the core options the stock launcher writes.
 [ -x "$RA/retroarch" ] || { say "pandory/retroarch is missing"; exit 0; }

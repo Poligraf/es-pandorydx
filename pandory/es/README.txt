@@ -155,10 +155,8 @@ RetroArch
   Every RetroArch game runs in pandory/retroarch: install the RetroArch package on the card too (pandory/retroarch and
   roms_pandory/scripts/zzzredirect.sh). The stock RetroArch is not used.
 
-New card
-  At start ES creates what is missing: pandory.xml, keymaps, the rom folders, RetroArch's settings (copied from this box) and,
-  when there is no game at all, an empty test game roms/test.zip. The box's had.zip, hadc.zip and rade.zip must be the
-  patched copies in roms/, or the card's pandory file is never run.
+RetroArch settings
+  At start ES copies this box's RetroArch settings into pandory/retroarch when they are missing.
 
 Controls in the menu
   Arrows move, button 1 (A) chooses, button 2 (B) goes back, Start (1) opens the menu, Select (I) is Select.
