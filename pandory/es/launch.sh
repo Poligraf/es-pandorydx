@@ -185,6 +185,12 @@ cmd)
     NAME="${ROMNAME%.*}"
     CMD="$(printf '%s' "$REST" | sed 's#%ROM%#"$ROM"#g; s#%NAME%#"$NAME"#g')"    # quoted, so names with spaces work
     say "cmd: $CMD"
+    # clean start for every standalone port, as after a fresh boot: no leftover emulator from an earlier game
+    # (a hung or muted one keeps the sound card busy), then the stock sound setup (internal card, path HP)
+    for LEFT in mame hypseus retroarch; do pkill -KILL -x "$LEFT" 2>/dev/null && say "stopped leftover $LEFT"; done
+    sleep 1
+    sh "$ES_DIR/sound.sh"
+    say "audio: device file $(cat /tmp/alsa_device.cfg 2>/dev/null), card used by: $(sndusers), $(amixer sget Master 2>/dev/null | tail -n 1 | tr -s ' ')"
     ( cd "$CARD/pandory" && eval "$CMD" ) >> "$LOG" 2>&1
     RC=$?
     say "exit code $RC"
@@ -200,6 +206,7 @@ retroarch)
     fi
     [ "$CARD" = /media/usb0 ] || [ -n "$ES_TEST" ] || { say "RetroArch games need the card in /media/usb0 (/udisk)"; exit 1; }
     [ -x /tmp/pandory ] || { say "/tmp/pandory is missing: start from the stock menu"; exit 1; }
+    ( sleep 10; say "mixer 10 s into the RetroArch game: $(amixer sget Master 2>/dev/null | tail -n 1 | tr -s ' ')" ) &   # what level RetroArch plays at
     # The stock menu creates the game record when it starts a game. Before the menu has run (ES started at boot) there is none:
     # then it is made from retro_tmp.template (a real record) and removed again after the game.
     TEMPLATE="$ES_DIR/retro_tmp.template"; MADEREC=""
