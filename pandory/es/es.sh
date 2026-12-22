@@ -77,7 +77,10 @@ export AUDIODEV="${ES_AUDIODEV:-internal}"
 # decoder: picture width of the previews and decoder threads (see README)
 export ES_VIDEO_MAX_WIDTH="${ES_VIDEO_MAX_WIDTH:-320}"
 export ES_VIDEO_THREADS="${ES_VIDEO_THREADS:-2}"
-RES="${ES_RES:-640 480}"
+# picture size: the screen's own current mode (HDMI and other panels are not 640x480). ES_RES="640 480" forces a size.
+RESARG=""
+[ -n "$ES_RES" ] && RESARG="--resolution $ES_RES"
+echo "display: ${ES_RES:-the screen's own mode}; hdmi $(cat /sys/class/drm/card*-HDMI-A-1/status 2>/dev/null); drm_mode.cfg: $(tr '\n' ' ' < /tmp/drm_mode.cfg 2>/dev/null)" >> "$LOG"
 
 # Loop: the front end runs; when a game is chosen launch.sh stops it and leaves a request in "pending". The game runs
 # here with the front end closed (memory and display are free), then the front end starts again on the same system.
@@ -90,7 +93,7 @@ rm -f /tmp/es-restart /tmp/es-sysrestart /tmp/es-shutdown /tmp/es-net.started /t
 [ -e "$ES_DIR/debug" ] && sh "$ES_DIR/debug.sh" "$ES_DIR" > /dev/null 2>&1 &
 while :; do
     echo "starting es at uptime $(cut -d' ' -f1 /proc/uptime) s" >> "$LOG"
-    ./es --no-splash --resolution 640 480 >> "$LOG" 2>&1 &
+    ./es --no-splash $RESARG >> "$LOG" 2>&1 &
     ESPID=$!
     echo "$ESPID" > "$ES_DIR/es.pid"
     # memory of the front end 12 s after start, for the log
