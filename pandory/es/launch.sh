@@ -33,7 +33,7 @@ say "memory before: $(grep MemAvailable /proc/meminfo)"
 sndusers() { for P in /proc/[0-9]*; do ls -l "$P/fd" 2>/dev/null | grep -q '/dev/snd/pcm' && echo "$(cat "$P/comm" 2>/dev/null)($(basename "$P"))"; done | tr '\n' ' '; }
 say "sound card used by: $(sndusers)"
 # sound set-up of the stock menu: before EVERY game (cheap, and the stock menu may have changed it since), then what the mixer says
-if [ ! -f /tmp/es-sound.done ]; then sh "$ES_DIR/sound.sh"; touch /tmp/es-sound.done; say "sound set up (sound.sh)"; fi   # RetroArch games: exactly as in v52
+if [ ! -f /tmp/es-sound.done ]; then sh "$ES_DIR/sound.sh" >> "$LOG" 2>&1 && touch /tmp/es-sound.done; fi   # once per boot, again only if it failed
 say "sound: Playback Path value $(amixer cget name='Playback Path' 2>/dev/null | grep ': values=' | tr -d ' ') (3 = HP), $(amixer sget Master 2>/dev/null | tail -n 1 | tr -s ' ')"
 say "sound: pcm names in /etc/asound.conf: $(grep -o '^pcm\.[!A-Za-z0-9_]*' /etc/asound.conf 2>/dev/null | tr '\n' ' ')"
 ROMNAME="$(basename "$ROM")"
@@ -189,9 +189,10 @@ cmd)
     # (a hung or muted one keeps the sound card busy), then the stock sound setup (internal card, path HP)
     for LEFT in mame hypseus retroarch; do pkill -KILL -x "$LEFT" 2>/dev/null && say "stopped leftover $LEFT"; done
     sleep 1
-    sh "$ES_DIR/sound.sh"
-    say "audio: device file $(cat /tmp/alsa_device.cfg 2>/dev/null), card used by: $(sndusers), $(amixer sget Master 2>/dev/null | tail -n 1 | tr -s ' ')"
-    ( cd "$CARD/pandory" && eval "$CMD" ) >> "$LOG" 2>&1
+    sh "$ES_DIR/sound.sh" >> "$LOG" 2>&1
+    say "audio: AUDIODEV internal, device file $(cat /tmp/alsa_device.cfg 2>/dev/null), card used by: $(sndusers), $(amixer sget Master 2>/dev/null | tail -n 1 | tr -s ' ')"
+    # SDL ports play on the card the stock system uses ("default" can be busy); a port script may still set its own
+    ( cd "$CARD/pandory" && export AUDIODEV=internal && eval "$CMD" ) >> "$LOG" 2>&1
     RC=$?
     say "exit code $RC"
     ;;
