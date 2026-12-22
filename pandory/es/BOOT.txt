@@ -1,0 +1,32 @@
+START PANDORY ES AT BOOT  (optional)
+====================================
+Normal install: ES starts from the stock menu (Scripts > EmulationStation). This is the optional version where
+ES starts by itself when the console is switched on; Start > Quit in ES then goes on to the stock menu.
+
+INSTALL  (on the console, with the card in)
+  1. Copy the zip's pandory and roms_pandory folders onto the card as usual. Nothing changes yet.
+  2. Stock menu > Scripts > ES_boot_install. It does, in this order, and stops at the first problem:
+       a. copies the card's pandory/pandory to pandory/pandory.esbackup and compares the copy byte by byte;
+       b. only then replaces pandory/pandory by pandory/pandory.es-boot (the same launcher plus a hook that runs
+          pandory/boot.sh once per boot), checking that copy too, and puts the original back if it does not verify;
+       c. writes pandory/boot.sh. A boot.sh of your own is first saved as boot.sh.esbackup.
+     Its log is pandory/es/boot-install.log. If pandory.esbackup exists already it is never overwritten.
+  3. Restart the console.
+
+GO BACK
+  - Scripts > ES_boot_remove puts pandory.esbackup back as pandory and takes the hook out (your own boot.sh returns).
+  - Without the console: on a computer, rename pandory/pandory.esbackup to pandory/pandory (replace the other) and
+    delete pandory/boot.sh.
+  - To skip ES for one boot or for good without touching anything: create an empty file pandory/es/noboot (or delete
+    pandory/boot.sh).  The hook runs once per boot, so a script that crashes cannot make the console loop.
+
+NOTES
+  - pandory.es-boot is built from the dxnative sources (commit 75d966b) plus a small patch: after the games are scanned it
+    runs boot.sh once. It is not byte-for-byte the file you had; that file is the backup. Boot-hook test on the device:
+    see the earlier estest-boot.log (the hook ran at boot, a game ran, the stock menu came up afterwards).
+  - RetroArch games need the stock menu's game record, which does not exist yet at boot. launch.sh makes it from
+    retro_tmp.template (a real record) for the length of the game and removes it again. This path is new in v39-boot: if a
+    RetroArch game does not start at boot, launch.log says why; ports and standalone emulators do not depend on it.
+  - If you update the stock firmware or restore a newer pandory file, run ES_boot_remove first, then ES_boot_install again.
+
+mpv is included in this zip. The launcher source is https://github.com/Poligraf/dxnative (commit 75d966b) plus licenses/dxnative-boothook.patch.
