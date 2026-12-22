@@ -191,9 +191,13 @@ cmd)
     sleep 1
     sh "$ES_DIR/sound.sh" >> "$LOG" 2>&1
     say "audio: AUDIODEV internal, device file $(cat /tmp/alsa_device.cfg 2>/dev/null), card used by: $(sndusers), $(amixer sget Master 2>/dev/null | tail -n 1 | tr -s ' ')"
+    [ -e "$ES_DIR/debug" ] && sh "$ES_DIR/audio-debug.sh" "$ES_DIR" "before game $ROMNAME"
+    [ -e "$ES_DIR/debug" ] && sh "$ES_DIR/audio-debug.sh" "$ES_DIR" "during game $ROMNAME" 8 &
+    DBG=$!
     # SDL ports play on the card the stock system uses ("default" can be busy); a port script may still set its own
     ( cd "$CARD/pandory" && export AUDIODEV=internal && eval "$CMD" ) >> "$LOG" 2>&1
     RC=$?
+    [ -e "$ES_DIR/debug" ] && kill "$DBG" 2>/dev/null
     say "exit code $RC"
     ;;
 retroarch)

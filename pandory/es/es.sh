@@ -84,11 +84,13 @@ RES="${ES_RES:-640 480}"
 rm -f "$ES_DIR/pending" "$ES_DIR/pending.sys" "$ES_DIR/es.pid"
 # network for the scraper: nothing is loaded at boot (faster start). The USB-Ethernet drivers (pandory/es/drivers) are loaded only when
 # you choose START NETWORK in the main menu or open SCRAPER (net.sh; it stops by itself once a game is started).
-( sh "$ES_DIR/sound.sh" >> "$LOG" 2>&1 && touch /tmp/es-sound.done; echo "sound.sh finished at uptime $(cut -d' ' -f1 /proc/uptime) s" >> "$LOG" ) &
+( [ -e "$ES_DIR/debug" ] && sh "$ES_DIR/audio-debug.sh" "$ES_DIR" "ES start, before sound setup (boot hook: $(tr '\000' ' ' < /proc/$PPID/cmdline 2>/dev/null))"; sh "$ES_DIR/sound.sh" >> "$LOG" 2>&1 && touch /tmp/es-sound.done; echo "sound.sh finished at uptime $(cut -d' ' -f1 /proc/uptime) s" >> "$LOG"; [ -e "$ES_DIR/debug" ] && sh "$ES_DIR/audio-debug.sh" "$ES_DIR" "ES start, after sound setup" ) &
 rm -f /tmp/es-restart /tmp/es-sysrestart /tmp/es-shutdown /tmp/es-net.started /tmp/es-net.running
+# diagnostics: while the file pandory/es/debug exists, screen and controller details go to pandory/es/es-debug.log
+[ -e "$ES_DIR/debug" ] && sh "$ES_DIR/debug.sh" "$ES_DIR" > /dev/null 2>&1 &
 while :; do
     echo "starting es at uptime $(cut -d' ' -f1 /proc/uptime) s" >> "$LOG"
-    ./es --no-splash --resolution $RES >> "$LOG" 2>&1 &
+    ./es --no-splash --resolution 640 480 >> "$LOG" 2>&1 &
     ESPID=$!
     echo "$ESPID" > "$ES_DIR/es.pid"
     # memory of the front end 12 s after start, for the log
