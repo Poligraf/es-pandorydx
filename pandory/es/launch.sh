@@ -182,7 +182,8 @@ KIND="${RULE%% *}"; REST="${RULE#* }"
 
 # TATE mode, per game (ES: Select on a game > TATE): off, cw (90 right) or ccw (90 left)
 TATE=""
-case "$SYSN" in arcade|mame2010)
+ARC=""; [ -n "$SYSN" ] && ARC="$(awk -F';' -v n="$SYSN" '{ s=$1; gsub(/[ \t]/,"",s) } s == n && $6 ~ /platform=arcade/ { print 1; exit }' "$SYSF" 2>/dev/null)"
+case "$ARC" in 1)
     K="$(printf '%s' "Tate.$SYSN.$ROMNAME" | sed 's/&/\&amp;/g')"
     TATE="$(grep -F "name=\"$K\" value=" "$ES_DIR/home/.emulationstation/es_settings.cfg" 2>/dev/null | head -n 1 | sed 's/.* value="\([a-z]*\)".*/\1/')" ;;
 esac

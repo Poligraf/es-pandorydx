@@ -1,6 +1,6 @@
 diff -ruN es-base/es-app/src/guis/GuiGamelistOptions.cpp es-tate/es-app/src/guis/GuiGamelistOptions.cpp
 --- es-base/es-app/src/guis/GuiGamelistOptions.cpp	2026-12-22 18:37:21.875439418 +1300
-+++ es-tate/es-app/src/guis/GuiGamelistOptions.cpp	2026-12-22 21:51:41.437470805 +1300
++++ es-tate/es-app/src/guis/GuiGamelistOptions.cpp	2026-12-22 23:25:07.235791834 +1300
 @@ -11,6 +11,7 @@
  #include "FileSorts.h"
  #include "GuiMetaDataEd.h"
@@ -16,7 +16,7 @@ diff -ruN es-base/es-app/src/guis/GuiGamelistOptions.cpp es-tate/es-app/src/guis
 +	if (!mFromPlaceholder && file->getType() == GAME) {
 +		FileData* source = file->getSourceFileData();
 +		const std::string sys = source->getSystem()->getName();
-+		if (sys == "arcade" || sys == "mame2010") {
++		if (source->getSystem()->hasPlatformId(PlatformIds::ARCADE)) {
 +			mTateKey = "Tate." + sys + "." + source->getFileName();
 +			const std::string now = Settings::getInstance()->getString(mTateKey);
 +			mTate = std::make_shared<OptionListComponent<std::string>>(mWindow, "TATE (THIS GAME)", false);
@@ -55,6 +55,67 @@ diff -ruN es-base/es-app/src/guis/GuiGamelistOptions.h es-tate/es-app/src/guis/G
  	bool mFiltersChanged;
  	bool mJumpToSelected;
  	bool mMetadataChanged;
+diff -ruN es-base/es-app/src/guis/GuiMenu.cpp es-tate/es-app/src/guis/GuiMenu.cpp
+--- es-base/es-app/src/guis/GuiMenu.cpp	2026-12-22 18:37:21.875922045 +1300
++++ es-tate/es-app/src/guis/GuiMenu.cpp	2026-12-22 23:40:48.595184782 +1300
+@@ -1,5 +1,7 @@
+ #include "guis/GuiMenu.h"
+ 
++#include "AudioManager.h"
++
+ #include "components/OptionListComponent.h"
+ #include "components/SliderComponent.h"
+ #include "components/SwitchComponent.h"
+@@ -58,6 +60,28 @@
+ 	return loaded ? 1 : 0;
+ }
+ 
++// Pandory: USB audio. The drivers package (pandory/drivers + roms_pandory/scripts/usb_audio_default.sh) switches the
++// sound to a USB adapter; running its script again switches back.
++static bool usbAudioAvailable()
++{
++	const char* d = getenv("ES_DIR");
++	struct stat st;
++	return d && stat((std::string(d) + "/../drivers/snd_usb_audio.ko").c_str(), &st) == 0
++		&& stat((std::string(d) + "/../../roms_pandory/scripts/usb_audio_default.sh").c_str(), &st) == 0;
++}
++static bool usbAudioOn()
++{
++	bool on = false;
++	FILE* f = fopen("/proc/mounts", "r");
++	if(f)
++	{
++		char line[512];
++		while(fgets(line, sizeof(line), f)) if(strstr(line, " /etc/asound.conf ")) { on = true; break; }
++		fclose(f);
++	}
++	return on;
++}
++
+ GuiMenu::GuiMenu(Window* window) : GuiComponent(window), mMenu(window, "MAIN MENU"), mVersion(window)
+ {
+ 	bool isFullUI = UIModeController::getInstance()->isUIModeFull();
+@@ -69,6 +93,20 @@
+ 				const int r = startNetwork();
+ 				mWindow->pushGui(new GuiMsgBox(mWindow, r == 0 ? "LOADING THE USB-ETHERNET DRIVERS AND ASKING FOR AN ADDRESS. THIS TAKES ABOUT 20 SECONDS (SEE PANDORY/ES/NET.LOG)." : r == 1 ? "THE DRIVERS ARE LOADED ALREADY. ASKING FOR AN ADDRESS AGAIN (SEE PANDORY/ES/NET.LOG)." : "THE NETWORK IS BEING STARTED, PLEASE WAIT (SEE PANDORY/ES/NET.LOG).", "OK", nullptr));
+ 			});
++		if(usbAudioAvailable())
++			addEntry(usbAudioOn() ? "USB AUDIO: ON" : "USB AUDIO: OFF", 0xC8CDD2FF, false, [this] {
++				const bool was = usbAudioOn();
++				// ES lets the sound card go while it is switched, then opens whatever is the default now
++				AudioManager::getInstance()->deinit();
++				system("sh \"$ES_DIR/../../roms_pandory/scripts/usb_audio_default.sh\" >/dev/null 2>&1");
++				AudioManager::getInstance()->init();
++				const bool now = usbAudioOn();
++				Window* window = mWindow;
++				delete this;
++				window->pushGui(new GuiMsgBox(window, now ? "USB AUDIO IS ON: SOUND PLAYS ON THE USB ADAPTER. IT LASTS UNTIL A RESTART."
++					: was ? "USB AUDIO IS OFF: SOUND PLAYS ON THE CABINET."
++					: "NO USB AUDIO: IS THE ADAPTER PLUGGED IN? SEE PANDORY/DRIVERS/USB_AUDIO_DEFAULT.LOG.", "OK", nullptr));
++			});
+ 		addEntry("SOUND SETTINGS", 0xC8CDD2FF, true, [this] { openSoundSettings(); });
+ 		addEntry("UI SETTINGS", 0xC8CDD2FF, true, [this] { openUISettings(); });
+ 		addEntry("GAME COLLECTION SETTINGS", 0xC8CDD2FF, true, [this] { openCollectionSystemSettings(); });
 diff -ruN es-base/es-app/src/guis/GuiMenu.h es-tate/es-app/src/guis/GuiMenu.h
 --- es-base/es-app/src/guis/GuiMenu.h	2026-11-29 05:11:39.000000000 +1300
 +++ es-tate/es-app/src/guis/GuiMenu.h	2026-12-22 21:51:41.435786616 +1300

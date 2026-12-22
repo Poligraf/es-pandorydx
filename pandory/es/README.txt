@@ -158,6 +158,16 @@ RetroArch
 RetroArch settings
   At start ES copies this box's RetroArch settings into pandory/retroarch when they are missing.
 
+Rom folders
+  Copy games into roms_pandory/<system>/ (arcade, cps1, neogeo, nes, snes, megadrive, psx, lynx, zxspectrum, doom ...). ES creates
+  the folders at start; a system appears in the list once it has a game. BIOS files go in the same folder as the games.
+  Arcade BIOS zips (neogeo.zip, pgm.zip) belong there too and are not listed. Ports are in the Ports list.
+  All cores are used by some system; on a game, the launch menu lets you pick another core.
+
+USB audio
+  Plug in a USB audio adapter, then Start > USB AUDIO. The cabinet is muted and sound plays on the adapter until you choose it
+  again or restart. The kernel drivers are GPL-2.0 (pandory/drivers: licence and source notes).
+
 Controls in the menu
   Arrows move, button 1 (A) chooses, button 2 (B) goes back, Start (1) opens the menu, Select (I) is Select.
   Player 2's keys work too. A joystick or gamepad works without setting it up: first stick or d-pad, A/B, Start,

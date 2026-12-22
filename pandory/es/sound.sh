@@ -2,6 +2,8 @@
 # Same sound setup as the stock menu does when it starts (found in its program): play on the internal card, output path HP.
 # When ES starts at boot the card may not be ready yet, so the output path is retried until the mixer accepts it.
 # Exit status: 0 = set up, 1 = not possible (the caller tries again before the next game). Prints one line for the log.
+# USB audio switched on (usb_audio_default.sh): leave the cabinet muted
+if grep -q 'pandory usb audio default' /etc/asound.conf 2>/dev/null; then echo "sound: USB audio is on, left alone"; exit 0; fi
 N=0
 while :; do
     [ -x /usr/bin/av_config_hp.sh ] && /usr/bin/av_config_hp.sh --set-playback internal >/dev/null 2>&1
