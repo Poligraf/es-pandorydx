@@ -145,3 +145,12 @@ Picture and sound problems
   If something is wrong: create an empty file pandory/es/debug on the card, start the console, wait 2 minutes
   while moving the joystick, then send es.log, launch.log, es-debug.log, es-audio-debug.log and es-input-*.bin
   from pandory/es. Delete the file "debug" afterwards.
+
+TATE mode (turned screen)
+  Main menu > TATE MODE (ROTATION): OFF, 90 RIGHT or 90 LEFT, separately for Arcade and MAME 2010. It turns the
+  games, not the EmulationStation menus. If the picture is upside down, choose the other direction.
+
+Controls in the menu
+  Arrows move, button 1 (A) chooses, button 2 (B) goes back, Start (1) opens the menu, Select (I) is Select.
+  Player 2's keys work too. A joystick or gamepad works without setting it up: first stick or d-pad, A/B, Start,
+  Select. CONFIGURE INPUT changes that.
