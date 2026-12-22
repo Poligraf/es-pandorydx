@@ -87,3 +87,4 @@ v59: TATE mode is per game (Select > TATE (THIS GAME)) instead of per system, an
 v60: every RetroArch game runs in pandory/retroarch (the stock RetroArch is no longer used; install the RetroArch package). RetroArch's settings are copied from this box when missing. had.zip, hadc.zip and rade.zip are no longer listed as games.
 v61: without the RetroArch package on the card, games run in the stock RetroArch again (no TATE there).
 v62: a system and a folder under roms_pandory/ for the cores of pandory/retroarch (not vice_x64, vice_xvic, vice_xplus4, vice_xpet, np2kai) (folders are made at start), TATE on every arcade list, USB AUDIO in the main menu.
+v63: USB AUDIO switches the menu sound and the volume slider at once; updating no longer overwrites es_settings.cfg / es_input.cfg; Macintosh and Odyssey 2 scraper names; README folder names.

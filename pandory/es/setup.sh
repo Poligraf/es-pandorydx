@@ -5,6 +5,12 @@ CARD="$1"; ESD="$2"; P="$CARD/pandory"; RA="$P/retroarch"; D="$ESD/defaults"
 T="${ES_TMP:-/tmp}"; TARGET="${RA_TARGET:-/usr/bin/retroarch}"
 say() { echo "setup: $*"; }
 
+# ES's own settings and key map are only put there when missing, so copying a newer version over the card keeps yours
+for F in es_settings.cfg es_input.cfg; do
+    [ -s "$ESD/home/.emulationstation/$F" ] && continue
+    mkdir -p "$ESD/home/.emulationstation" && cat "$D/$F" > "$ESD/home/.emulationstation/$F" && say "$F created"
+done
+
 # a folder for every system of systems.txt under roms_pandory/, so games only have to be copied in
 N=0
 for F in $(awk -F';' '!/^[ \t]*#/ && NF >= 3 { d=$3; gsub(/[ \t\r]/,"",d); if (d ~ /^roms_pandory\/[A-Za-z0-9_-]+$/ && d != "roms_pandory/scripts") print d }' "$ESD/systems.txt" | sort -u) roms_pandory/bios; do

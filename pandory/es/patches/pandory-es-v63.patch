@@ -57,7 +57,7 @@ diff -ruN es-base/es-app/src/guis/GuiGamelistOptions.h es-tate/es-app/src/guis/G
  	bool mMetadataChanged;
 diff -ruN es-base/es-app/src/guis/GuiMenu.cpp es-tate/es-app/src/guis/GuiMenu.cpp
 --- es-base/es-app/src/guis/GuiMenu.cpp	2026-12-22 18:37:21.875922045 +1300
-+++ es-tate/es-app/src/guis/GuiMenu.cpp	2026-12-22 23:40:48.595184782 +1300
++++ es-tate/es-app/src/guis/GuiMenu.cpp	2026-12-23 07:26:45.843508796 +1300
 @@ -1,5 +1,7 @@
  #include "guis/GuiMenu.h"
  
@@ -66,7 +66,15 @@ diff -ruN es-base/es-app/src/guis/GuiMenu.cpp es-tate/es-app/src/guis/GuiMenu.cp
  #include "components/OptionListComponent.h"
  #include "components/SliderComponent.h"
  #include "components/SwitchComponent.h"
-@@ -58,6 +60,28 @@
+@@ -17,6 +19,7 @@
+ #include "SystemData.h"
+ #include "VolumeControl.h"
+ #include <SDL_events.h>
++#include <alsa/asoundlib.h>
+ #include <algorithm>
+ #include "platform.h"
+ #include "FileSorts.h"
+@@ -58,6 +61,28 @@
  	return loaded ? 1 : 0;
  }
  
@@ -95,7 +103,7 @@ diff -ruN es-base/es-app/src/guis/GuiMenu.cpp es-tate/es-app/src/guis/GuiMenu.cp
  GuiMenu::GuiMenu(Window* window) : GuiComponent(window), mMenu(window, "MAIN MENU"), mVersion(window)
  {
  	bool isFullUI = UIModeController::getInstance()->isUIModeFull();
-@@ -69,6 +93,20 @@
+@@ -69,6 +94,24 @@
  				const int r = startNetwork();
  				mWindow->pushGui(new GuiMsgBox(mWindow, r == 0 ? "LOADING THE USB-ETHERNET DRIVERS AND ASKING FOR AN ADDRESS. THIS TAKES ABOUT 20 SECONDS (SEE PANDORY/ES/NET.LOG)." : r == 1 ? "THE DRIVERS ARE LOADED ALREADY. ASKING FOR AN ADDRESS AGAIN (SEE PANDORY/ES/NET.LOG)." : "THE NETWORK IS BEING STARTED, PLEASE WAIT (SEE PANDORY/ES/NET.LOG).", "OK", nullptr));
  			});
@@ -103,9 +111,13 @@ diff -ruN es-base/es-app/src/guis/GuiMenu.cpp es-tate/es-app/src/guis/GuiMenu.cp
 +			addEntry(usbAudioOn() ? "USB AUDIO: ON" : "USB AUDIO: OFF", 0xC8CDD2FF, false, [this] {
 +				const bool was = usbAudioOn();
 +				// ES lets the sound card go while it is switched, then opens whatever is the default now
-+				AudioManager::getInstance()->deinit();
++				if(auto audio = AudioManager::getInstance()) audio->deinit();
++				VolumeControl::getInstance()->deinit();
 +				system("sh \"$ES_DIR/../../roms_pandory/scripts/usb_audio_default.sh\" >/dev/null 2>&1");
-+				AudioManager::getInstance()->init();
++				// ALSA keeps the configuration it has read: make it read /etc/asound.conf again
++				snd_config_update_free_global();
++				VolumeControl::getInstance()->init();
++				AudioManager::getInstance();   // opens the sound again, unless menu sounds are off
 +				const bool now = usbAudioOn();
 +				Window* window = mWindow;
 +				delete this;
@@ -127,6 +139,34 @@ diff -ruN es-base/es-app/src/guis/GuiMenu.h es-tate/es-app/src/guis/GuiMenu.h
  	void openQuitMenu();
  	void openScraperSettings();
  	void openScreensaverOptions();
+diff -ruN es-base/es-app/src/VolumeControl.cpp es-tate/es-app/src/VolumeControl.cpp
+--- es-base/es-app/src/VolumeControl.cpp	2026-11-29 05:11:39.000000000 +1300
++++ es-tate/es-app/src/VolumeControl.cpp	2026-12-23 07:26:45.842581826 +1300
+@@ -3,6 +3,8 @@
+ #include "math/Misc.h"
+ #include "Log.h"
+ #include "Settings.h"
++#include <stdio.h>
++#include <string.h>
+ #ifdef WIN32
+ #include <mmdeviceapi.h>
+ #endif
+@@ -90,6 +92,15 @@
+ 		mixerCard = Settings::getInstance()->getString("AudioCard").c_str();
+ 		mixerName = Settings::getInstance()->getString("AudioDevice").c_str();
+ 
++		// Pandory: with USB audio on, "default" is the adapter; the games' volume (softvol "Master") stays on card 0
++		if(FILE* conf = fopen("/etc/asound.conf", "r"))
++		{
++			char line[256];
++			while(fgets(line, sizeof(line), conf))
++				if(strstr(line, "pandory usb audio default")) { mixerCard = "hw:0"; mixerName = "Master"; break; }
++			fclose(conf);
++		}
++
+ 		snd_mixer_selem_id_alloca(&mixerSelemId);
+ 		//sets simple-mixer index and name
+ 		snd_mixer_selem_id_set_index(mixerSelemId, mixerIndex);
 diff -ruN es-base/es-core/src/guis/GuiDetectDevice.h es-tate/es-core/src/guis/GuiDetectDevice.h
 --- es-base/es-core/src/guis/GuiDetectDevice.h	2026-11-29 05:11:39.000000000 +1300
 +++ es-tate/es-core/src/guis/GuiDetectDevice.h	2026-12-22 18:55:09.672452992 +1300

@@ -159,7 +159,7 @@ RetroArch settings
   At start ES copies this box's RetroArch settings into pandory/retroarch when they are missing.
 
 Rom folders
-  Copy games into roms_pandory/<system>/ (arcade, cps1, neogeo, nes, snes, megadrive, psx, lynx, zxspectrum, doom ...). ES creates
+  Copy games into roms_pandory/<system>/ (arcade, cps1, neogeo, nes, snes, megadrive, psx, atarilynx, atarijaguar, zxspectrum, doom ...). ES creates
   the folders at start; a system appears in the list once it has a game. BIOS files go in the same folder as the games.
   Arcade BIOS zips (neogeo.zip, pgm.zip) belong there too and are not listed. Ports are in the Ports list.
   On a game, the launch menu lets you pick another core where a system has several.
