@@ -162,7 +162,7 @@ Rom folders
   Copy games into roms_pandory/<system>/ (arcade, cps1, neogeo, nes, snes, megadrive, psx, lynx, zxspectrum, doom ...). ES creates
   the folders at start; a system appears in the list once it has a game. BIOS files go in the same folder as the games.
   Arcade BIOS zips (neogeo.zip, pgm.zip) belong there too and are not listed. Ports are in the Ports list.
-  All cores are used by some system; on a game, the launch menu lets you pick another core.
+  On a game, the launch menu lets you pick another core where a system has several.
 
 USB audio
   Plug in a USB audio adapter, then Start > USB AUDIO. The cabinet is muted and sound plays on the adapter until you choose it

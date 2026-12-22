@@ -86,4 +86,4 @@ v58: TATE MODE (ROTATION) in the main menu: off / 90 right / 90 left for Arcade 
 v59: TATE mode is per game (Select > TATE (THIS GAME)) instead of per system, and the stick turns with the picture. Arcade TATE games run in pandory/retroarch. Fixed: CONFIGURE INPUT could not read a controller that had not been set up (v58).
 v60: every RetroArch game runs in pandory/retroarch (the stock RetroArch is no longer used; install the RetroArch package). RetroArch's settings are copied from this box when missing. had.zip, hadc.zip and rade.zip are no longer listed as games.
 v61: without the RetroArch package on the card, games run in the stock RetroArch again (no TATE there).
-v62: a system and a folder under roms_pandory/ for every core of pandory/retroarch (folders are made at start), TATE on every arcade list, USB AUDIO in the main menu.
+v62: a system and a folder under roms_pandory/ for the cores of pandory/retroarch (not vice_x64, vice_xvic, vice_xplus4, vice_xpet, np2kai) (folders are made at start), TATE on every arcade list, USB AUDIO in the main menu.
