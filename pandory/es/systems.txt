@@ -35,7 +35,7 @@ vb        ; Virtual Boy                ; roms_pandory/vb        ; .vb .vboy .zip
 ports     ; Ports and standalone games ; roms_pandory/scripts   ; .sh                                     ; cmd sh %ROM%                                                  ; skip=EmulationStation.sh,ES_Copy_GameTxt.sh,usb_audio_default.sh theme=ports
 mame2010  ; Arcade (MAME 2010)         ; roms/mame2010          ; .zip                                    ; standalone mame.sh %NAME%                                     ; platform=arcade theme=mame
 
-# Every other core of pandory/retroarch, one folder each under roms_pandory/ (created at start). A list shows only with games in it.
+# Every other core of pandory/retroarch, one folder each under roms_pandory/ (not created by ES: ROM-FOLDERS.txt). A list shows only with games in it.
 # Some systems need BIOS files: put them in the same folder as the games.
 arcade_rp     ; Arcade                    ; roms_pandory/arcade          ; .zip .7z                                 ; retroarch mame2003 fbalpha2012 mame2003_plus fbneo mame2000 mame2003_midway fbalpha2012_cps1 fbalpha2012_cps2 fbalpha2012_cps3 fbalpha2012_neogeo ; platform=arcade theme=arcade skip=neogeo.zip,pgm.zip
 cps1          ; Capcom Play System        ; roms_pandory/cps1            ; .zip                                     ; retroarch fbalpha2012_cps1 fbalpha2012 fbneo mame2003                  ; platform=arcade theme=cps1 skip=neogeo.zip,pgm.zip

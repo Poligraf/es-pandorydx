@@ -1,0 +1,116 @@
+ROM folders
+===========
+ES does not create these: make the ones you want on the card, and copy the games in. A list appears once its folder has a
+game. BIOS files go in the same folder as the games. Several lists can share one folder (roms).
+
+Folder                      List                      Files
+roms                        Arcade (roms)             .zip
+roms                        NES                       .zip
+roms                        Super Nintendo (roms)     .zip
+roms                        Mega Drive (roms)         .zip
+roms                        Other consoles            .zip
+roms_fba2012                Arcade (FBA 2012)         .zip
+roms_mame2003               Arcade (MAME 2003)        .zip
+roms_fc                     NES / Famicom             .nes .fds .unf .unif .zip
+roms_sfc                    Super Nintendo            .sfc .smc .swc .fig .zip
+roms_md                     Mega Drive                .md .gen .smd .bin .sms .gg .zip
+roms_pandory/genesis        Genesis (PicoDrive)       .md .gen .smd .bin .zip
+roms_pandory/32x            Sega 32X                  .32x .bin .zip
+roms_pandory/gb             Game Boy                  .gb .zip
+roms_pandory/gbc            Game Boy Color            .gbc .gb .zip
+roms_pandory/gba            Game Boy Advance          .gba .zip
+roms_pandory/gblink         Game Boy (2 players)      .gb .gbc .zip
+roms_pandory/pce            PC Engine                 .pce .sgx .cue .zip
+roms_pandory/atari2600      Atari 2600                .a26 .bin .zip
+roms_pandory/atari800       Atari 800                 .atr .xex .bin .car .rom .zip
+roms_pandory/atarist        Atari ST                  .st .stx .msa .dim .ipf .zip
+roms_pandory/amiga          Amiga                     .adf .adz .dms .ipf .lha .uae .zip
+roms_pandory/amiga1200      Amiga 1200                .adf .adz .dms .ipf .lha .uae .hdf .zip
+roms_pandory/c64            Commodore 64              .d64 .t64 .prg .crt .tap .x64 .zip
+roms_pandory/vb             Virtual Boy               .vb .vboy .zip
+roms/mame2010               Arcade (MAME 2010)        .zip
+roms_pandory/arcade         Arcade                    .zip .7z
+roms_pandory/cps1           Capcom Play System        .zip
+roms_pandory/cps2           Capcom Play System II     .zip
+roms_pandory/cps3           Capcom Play System III    .zip
+roms_pandory/neogeo         Neo Geo                   .zip
+roms_pandory/neogeo_neo     Neo Geo (.neo)            .neo .zip
+roms_pandory/neogeocd       Neo Geo CD                .cue .chd
+roms_pandory/dice           Arcade (discrete logic)   .zip .dmy
+roms_pandory/nes            NES                       .nes .fds .unf .unif .zip
+roms_pandory/snes           Super Nintendo            .sfc .smc .swc .fig .zip
+roms_pandory/megadrive      Mega Drive                .md .gen .smd .bin .zip
+roms_pandory/mastersystem   Master System             .sms .zip
+roms_pandory/gamegear       Game Gear                 .gg .zip
+roms_pandory/sg1000         Sega SG-1000              .sg .zip
+roms_pandory/segacd         Sega CD                   .cue .chd .iso .m3u
+roms_pandory/psx            PlayStation               .cue .chd .pbp .m3u .iso .img
+roms_pandory/nds            Nintendo DS               .nds .zip
+roms_pandory/pokemini       Pokemon Mini              .min .zip
+roms_pandory/gameandwatch   Game & Watch              .mgw .zip
+roms_pandory/supergrafx     SuperGrafx                .pce .sgx .cue .chd .zip
+roms_pandory/atari5200      Atari 5200                .a52 .bin .zip
+roms_pandory/atari7800      Atari 7800                .a78 .bin .zip
+roms_pandory/atarilynx      Atari Lynx                .lnx .lyx .o .zip
+roms_pandory/atarijaguar    Atari Jaguar              .j64 .jag .rom .abs .cof .zip
+roms_pandory/ngp            Neo Geo Pocket            .ngp .ngc .ngpc .npc .zip
+roms_pandory/wonderswan     WonderSwan                .ws .wsc .pc2 .zip
+roms_pandory/supervision    Watara Supervision        .sv .bin .zip
+roms_pandory/megaduck       Mega Duck                 .bin .zip
+roms_pandory/vectrex        Vectrex                   .vec .bin .zip
+roms_pandory/odyssey2       Odyssey 2 / Videopac      .bin .zip
+roms_pandory/intellivision  Intellivision             .int .bin .rom .zip
+roms_pandory/channelf       Channel F                 .chf .bin .zip
+roms_pandory/coleco         ColecoVision              .col .cv .rom .bin .zip
+roms_pandory/creativision   CreatiVision / My Vision  .myv .rom .bin .zip
+roms_pandory/arcadia        Arcadia 2001              .bin .tvc .zip
+roms_pandory/scv            Super Cassette Vision     .cart .bin .rom .zip
+roms_pandory/msx            MSX                       .rom .mx1 .mx2 .dsk .cas .m3u .zip
+roms_pandory/vmu            Dreamcast VMU             .vms .dci .bin .zip
+roms_pandory/tamagotchi     Tamagotchi                .bin .b .zip
+roms_pandory/arduboy        Arduboy                   .hex .arduboy .zip
+roms_pandory/uzebox         Uzebox                    .uze .zip
+roms_pandory/chip8          CHIP-8                    .ch8 .sc8 .xo8 .zip
+roms_pandory/pico8          PICO-8                    .p8 .png .zip
+roms_pandory/tic80          TIC-80                    .tic .zip
+roms_pandory/lowresnx       LowRes NX                 .nx .zip
+roms_pandory/microw8        MicroW8                   .uw8 .wasm .zip
+roms_pandory/wasm4          WASM-4                    .wasm .zip
+roms_pandory/vaporspec      VaporSpec                 .vaporbin .zip
+roms_pandory/lutro          Lutro                     .lutro .love .zip
+roms_pandory/chailove       ChaiLove                  .chai .chailove .zip
+roms_pandory/puzzlescript   PuzzleScript              .pz .pzp .zip
+roms_pandory/c128           Commodore 128             .d64 .d71 .d81 .t64 .prg .crt .tap .zip
+roms_pandory/zxspectrum     ZX Spectrum               .tzx .tap .z80 .rzx .scl .trd .dsk .sna .szx .zip
+roms_pandory/zx81           Sinclair ZX81             .p .tzx .t81 .zip
+roms_pandory/amstradcpc     Amstrad CPC               .dsk .sna .tap .cdt .cpr .kcr .m3u .zip
+roms_pandory/bk             Elektronika BK            .bin .zip
+roms_pandory/samcoupe       SAM Coupe                 .dsk .mgt .sad .zip
+roms_pandory/thomson        Thomson MO/TO             .fd .sap .k7 .m7 .m5 .rom .zip
+roms_pandory/pc88           PC-88                     .d88 .m3u .zip
+roms_pandory/pc98           PC-98                     .d98 .fdi .fdd .hdi .hdm .d88 .xdf .zip
+roms_pandory/x68000         Sharp X68000              .dim .xdf .hdm .d88 .hdf .m3u .zip
+roms_pandory/x1             Sharp X1                  .dx1 .2d .2hd .d88 .zip
+roms_pandory/macintosh      Macintosh                 .dsk .img .hvf .cmd .zip
+roms_pandory/palm           Palm OS                   .prc .pqa .img .pdb .zip
+roms_pandory/p2000t         Philips P2000T            .cas .zip
+roms_pandory/ep128          Enterprise / TVC          .img .dsk .tap .trn .128 .bas .cas .cdt .tzx .zip
+roms_pandory/oberon         Oberon                    .dsk .zip
+roms_pandory/dos            DOS                       .exe .com .bat .conf .cue .iso .zip
+roms_pandory/pc386          PC 386                    .img .iso .m3u .zip
+roms_pandory/ti83           TI-83                     .8xp .8xk .8xg .zip
+roms_pandory/zmachine       Z-Machine                 .z1 .z3 .dat .zip
+roms_pandory/scummvm        ScummVM                   .scummvm
+roms_pandory/doom           Doom                      .wad .iwad .pwad .zip
+roms_pandory/quake          Quake                     .pak
+roms_pandory/wolf3d         Wolfenstein 3D            .wl6 .wl1 .sod .sdm .n3d .pk3 .zip
+roms_pandory/cavestory      Cave Story                .exe
+roms_pandory/rickdangerous  Rick Dangerous            .zip
+roms_pandory/flashback      Flashback                 .map .zip
+roms_pandory/tombraider     Tomb Raider               .phd .psx .tr2 .sat
+roms_pandory/outrun         OutRun (Cannonball)       .game
+roms_pandory/dinothawr      Dinothawr                 .game
+roms_pandory/jumpnbump      Jump 'n Bump              .dat .zip
+roms_pandory/dirksimple     DirkSimple (laserdisc)    .dirksimple .ogv .zip
+roms_pandory/gme            Game Music                .ay .gbs .gym .hes .kss .nsf .nsfe .sap .spc .vgm .vgz .zip
+roms_pandory/cdg            Karaoke (CD+G)            .cdg

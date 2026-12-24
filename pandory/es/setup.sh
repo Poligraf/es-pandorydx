@@ -11,13 +11,7 @@ for F in es_settings.cfg es_input.cfg; do
     mkdir -p "$ESD/home/.emulationstation" && cat "$D/$F" > "$ESD/home/.emulationstation/$F" && say "$F created"
 done
 
-# a folder for every system of systems.txt under roms_pandory/, so games only have to be copied in
-N=0
-for F in $(awk -F';' '!/^[ \t]*#/ && NF >= 3 { d=$3; gsub(/[ \t\r]/,"",d); if (d ~ /^roms_pandory\/[A-Za-z0-9_-]+$/ && d != "roms_pandory/scripts") print d }' "$ESD/systems.txt" | sort -u) roms_pandory/bios; do
-    [ -d "$CARD/$F" ] || { mkdir -p "$CARD/$F" && N=$((N + 1)); }
-done
-[ "$N" = 0 ] || say "$N rom folders created under roms_pandory/"
-# cores that take no game have no rom folder: they are listed from small entries inside ES (es/games/retroarch)
+# rom folders are not created (ROM-FOLDERS.txt lists them). Cores that take no game are listed from small entries inside ES (es/games/retroarch)
 mkdir -p "$ESD/games/retroarch"
 for G in 2048:2048 Anarch:anarch Gong:gong Mr.Boom:mrboom; do
     F="$ESD/games/retroarch/${G%:*}.core"
