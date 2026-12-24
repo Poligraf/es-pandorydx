@@ -1,5 +1,14 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
+v65
+  Fixes to v64:
+  - Pictures and videos of games in roms_fc, roms_sfc, roms_md and the roms_pandory console folders: the merged list
+    could save a broken path for them.
+  - A TATE setting made in v63 for a game in roms_pandory/arcade could be switched off by just opening Select on it.
+  - An emulator choice made for one folder's old list is no longer overridden by one for the list of "roms".
+  - Help text is readable on CRT resolutions.
+  - No "add to favorites" entry while a custom collection is being edited.
+
 v64
   - Select on a game > DEFAULT EMULATOR: change the emulator or core without starting the game.
   - Favorites and Last Played lists switched on (once, also for existing settings); Select > ADD TO FAVORITES.

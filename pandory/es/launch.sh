@@ -147,6 +147,7 @@ corepref() {
     CP=""; CPG=""
     for CHF in "$ES_DIR/choose.txt" "$ES_DIR/choices.txt"; do
         [ -f "$CHF" ] || continue
+        CPL=""; CPS=""   # in one file, the folder's own name wins over the merged list's name
         while IFS= read -r CL || [ -n "$CL" ]; do
             CL="${CL%"$CR"}"
             case "$CL" in \#*|"") continue ;; esac
@@ -154,8 +155,11 @@ corepref() {
             case "$CK" in *" core") ;; *) continue ;; esac
             CK="$(echo "${CK% core}" | sed 's/ *$//')"
             if [ "$CK" = "$ROMNAME" ]; then CPG="$CV"; continue; fi
-            for CM in $SYSN $ESSYS $FOLDER ${FOLDER#roms_} ${FOLDER##*/}; do [ "$CK" = "$CM" ] && CP="$CV"; done
+            [ -n "$ESSYS" ] && [ "$CK" = "$ESSYS" ] && CPL="$CV"
+            for CM in $SYSN $FOLDER ${FOLDER#roms_} ${FOLDER##*/}; do [ "$CK" = "$CM" ] && CPS="$CV"; done
         done < "$CHF"
+        [ -n "$CPL" ] && CP="$CPL"
+        [ -n "$CPS" ] && CP="$CPS"
     done
     [ -n "$CPG" ] && CP="$CPG"
     [ "$CP" = auto ] && CP=""
@@ -175,16 +179,19 @@ case "$RULE" in standalone\ *)
     # Later lines win, but a line for this game's file name always wins over the lines for its system.
     for CHF in "$ES_DIR/choose.txt" "$ES_DIR/choices.txt"; do
         [ -f "$CHF" ] || continue
+        FL=""; FS=""   # in one file, the folder's own name wins over the merged list's name
         while IFS= read -r CL || [ -n "$CL" ]; do
             CL="${CL%"$CR"}"
             case "$CL" in \#*|"") continue ;; esac
             CK="$(echo "${CL%%=*}" | sed 's/^ *//; s/ *$//')"; CV="$(echo "${CL#*=}" | sed 's/^ *//; s/ *$//')"
             if [ "$CK" = "$ROMNAME" ]; then GSET=1; if [ "$CV" = retroarch ]; then GFORCE=1; else GFORCE=""; fi; continue; fi
-            if [ "$CHF" = "$ES_DIR/choices.txt" ]; then KEYS="$SYSN $ESSYS"; else KEYS="$SYSN $ESSYS $ALIAS $FOLDER ${FOLDER#roms_} ${FOLDER##*/} ${SASCRIPT%.sh}"; fi
-            for CM in $KEYS; do
-                [ "$CK" = "$CM" ] && { if [ "$CV" = retroarch ]; then FORCE=1; else FORCE=""; fi; }
-            done
+            if [ "$CHF" = "$ES_DIR/choices.txt" ]; then KEYS="$SYSN"; else KEYS="$SYSN $ALIAS $FOLDER ${FOLDER#roms_} ${FOLDER##*/} ${SASCRIPT%.sh}"; fi
+            [ -n "$ESSYS" ] && [ "$CK" = "$ESSYS" ] && FL="$CV"
+            for CM in $KEYS; do [ "$CK" = "$CM" ] && FS="$CV"; done
         done < "$CHF"
+        for FV in "$FL" "$FS"; do
+            [ -n "$FV" ] && { if [ "$FV" = retroarch ]; then FORCE=1; else FORCE=""; fi; }
+        done
     done
     [ -n "$GSET" ] && FORCE="$GFORCE"
     if [ -z "$FORCE" ] && [ -f "$CARD/roms_pandory/scripts/$SASCRIPT" ]; then

@@ -1,0 +1,101 @@
+diff -ruN es-tate/es-app/src/FileData.cpp es-tate/es-app/src/FileData.cpp
+--- es-tate/es-app/src/FileData.cpp	2026-12-24 19:53:01.166421114 +1300
++++ es-tate/es-app/src/FileData.cpp	2026-12-24 20:16:23.807702697 +1300
+@@ -685,7 +685,7 @@
+ 	const std::string name     = getName();
+ 
+ 	// Pandory: a game started from Favorites or Last Played comes back to that list (ES is restarted after a game)
+-	setenv("ES_RETURN_SYSTEM", getSystem()->getName().c_str(), 1);
++	setenv("ES_RETURN_SYSTEM", CollectionSystemManager::get()->getSystemToView(getSystem())->getName().c_str(), 1);
+ 
+ 	command = Utils::String::replace(command, "%ROM%", rom);
+ 	command = Utils::String::replace(command, "%BASENAME%", basename);
+diff -ruN es-tate/es-app/src/guis/GuiGamelistOptions.cpp es-tate/es-app/src/guis/GuiGamelistOptions.cpp
+--- es-tate/es-app/src/guis/GuiGamelistOptions.cpp	2026-12-24 19:53:01.167604814 +1300
++++ es-tate/es-app/src/guis/GuiGamelistOptions.cpp	2026-12-24 20:16:23.806674998 +1300
+@@ -33,7 +33,10 @@
+ 		const std::string sys = source->getSystem()->getName();
+ 		if (source->getSystem()->hasPlatformId(PlatformIds::ARCADE)) {
+ 			mTateKey = "Tate." + sys + "." + source->getFileName();
+-			const std::string now = Settings::getInstance()->getString(mTateKey);
++			std::string now = Settings::getInstance()->getString(mTateKey);
++			const std::string old = source->getSystemEnvData()->mAlsoName;
++			if (now.empty() && !old.empty())
++				now = Settings::getInstance()->getString("Tate." + old + "." + source->getFileName());
+ 			mTate = std::make_shared<OptionListComponent<std::string>>(mWindow, "TATE (THIS GAME)", false);
+ 			mTate->add("OFF", "off", now != "cw" && now != "ccw");
+ 			mTate->add("90 RIGHT", "cw", now == "cw");
+@@ -49,7 +52,8 @@
+ 		row.elements.clear();
+ 		row.addElement(std::make_shared<TextComponent>(mWindow, source->metadata.get("favorite") == "true" ? "REMOVE FROM FAVORITES" : "ADD TO FAVORITES", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+ 		row.makeAcceptInputHandler(std::bind(&GuiGamelistOptions::toggleFavorite, this));
+-		mMenu.addRow(row);
++		if (!CollectionSystemManager::get()->isEditing())   // while a collection is edited, Y/this would add to it
++			mMenu.addRow(row);
+ 		if (getenv("ES_DIR") && sys != "ports" && sys != "ragames") {
+ 			row.elements.clear();
+ 			row.addElement(std::make_shared<TextComponent>(mWindow, "DEFAULT EMULATOR", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
+diff -ruN es-tate/es-app/src/guis/GuiHelp.cpp es-tate/es-app/src/guis/GuiHelp.cpp
+--- es-tate/es-app/src/guis/GuiHelp.cpp	2026-12-24 19:53:01.133618635 +1300
++++ es-tate/es-app/src/guis/GuiHelp.cpp	2026-12-24 20:23:36.395882529 +1300
+@@ -22,22 +22,25 @@
+ 
+ 	const float w = (float)Renderer::getScreenWidth(), h = (float)Renderer::getScreenHeight();
+ 	setSize(w, h);
+-	mBox.fitTo(Vector2f(w * 0.94f, h * 0.90f), Vector3f(w * 0.03f, h * 0.05f, 0));
+-	mTitle.setFont(Font::get(FONT_SIZE_MEDIUM));
++	mBox.fitTo(Vector2f(w * 0.94f, h * 0.85f), Vector3f(w * 0.03f, h * 0.045f, 0));   // room below for the button hints
++	// Pandory: a CRT's 224-240 lines need bigger letters than the usual small font (8 pixels there)
++	const bool low = h < 400;
++	mTitle.setFont(Font::get(low ? (int)(h * 0.065f) : FONT_SIZE_MEDIUM));
+ 	mTitle.setColor(0x222222FF);
+ 	mTitle.setHorizontalAlignment(ALIGN_CENTER);
+ 	mTitle.setSize(w * 0.90f, 0);
+-	mTitle.setPosition(w * 0.05f, h * 0.08f);
+-	mText.setFont(Font::get(FONT_SIZE_SMALL));
++	mTitle.setPosition(w * 0.05f, h * 0.07f);
++	mText.setFont(Font::get(low ? (int)(h * 0.05f) : FONT_SIZE_SMALL));
++	if (low) mText.setLineSpacing(1.15f);
+ 	mText.setColor(0x333333FF);
+ 	mText.setVerticalAlignment(ALIGN_TOP);
+ 	mText.setSize(w * 0.88f, h * 0.68f);
+-	mText.setPosition(w * 0.06f, h * 0.18f);
+-	mFoot.setFont(Font::get(FONT_SIZE_SMALL));
++	mText.setPosition(w * 0.06f, h * 0.165f);
++	mFoot.setFont(Font::get(low ? (int)(h * 0.045f) : FONT_SIZE_SMALL));
+ 	mFoot.setColor(0x777777FF);
+ 	mFoot.setHorizontalAlignment(ALIGN_CENTER);
+ 	mFoot.setSize(w * 0.90f, 0);
+-	mFoot.setPosition(w * 0.05f, h * 0.87f);
++	mFoot.setPosition(w * 0.05f, h * 0.83f);
+ 	addChild(&mBox);
+ 	addChild(&mTitle);
+ 	addChild(&mText);
+diff -ruN es-tate/es-app/src/guis/GuiLaunchMenu.cpp es-tate/es-app/src/guis/GuiLaunchMenu.cpp
+--- es-tate/es-app/src/guis/GuiLaunchMenu.cpp	2026-12-24 20:02:30.662883639 +1300
++++ es-tate/es-app/src/guis/GuiLaunchMenu.cpp	2026-12-24 20:16:23.807105042 +1300
+@@ -60,9 +60,9 @@
+ // still applies to that folder, so the menu shows it, and a new choice for the whole list removes it
+ static std::string readSystemChoice(FileData* game, const std::string& suffix)
+ {
+-	std::string v = readChoice(game->getSourceFileData()->getSystem()->getName() + suffix);
+ 	const std::string old = game->getSourceFileData()->getSystemEnvData()->mAlsoName;
+-	if (v == "auto" && !old.empty()) v = readChoice(old + suffix);
++	std::string v = old.empty() ? std::string("auto") : readChoice(old + suffix);
++	if (v == "auto") v = readChoice(game->getSourceFileData()->getSystem()->getName() + suffix);
+ 	return v;
+ }
+ 
+diff -ruN es-tate/es-core/src/utils/FileSystemUtil.cpp es-tate/es-core/src/utils/FileSystemUtil.cpp
+--- es-tate/es-core/src/utils/FileSystemUtil.cpp	2026-11-29 05:11:39.000000000 +1300
++++ es-tate/es-core/src/utils/FileSystemUtil.cpp	2026-12-24 20:16:23.805599879 +1300
+@@ -545,7 +545,8 @@
+ 			const std::string common = (_skipDirectoryCheck || isDirectory(_common)) ? getGenericPath(_common) : getParent(_common);
+ 
+ 			// check if path contains common
+-			if(path.find(common) == 0)
++			// Pandory: only at a folder boundary ("card/roms_fc/x" is not inside "card/roms")
++			if(path.find(common) == 0 && path.size() > common.size() && (path[common.size()] == '/' || common.back() == '/'))
+ 			{
+ 				_contains = true;
+ 				return path.substr(common.length() + 1);

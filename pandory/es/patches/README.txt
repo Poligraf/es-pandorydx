@@ -7,3 +7,4 @@ v58: apply pandory-es.patch, then pandory-es-v63.patch (controllers without a co
 Makefile.device is the build used for the v63 binary: GCC 6.3.1 from /opt/pandorydx, -DPANDORY_CURL, static
 curl 7.88.1 / OpenSSL 1.1.1w / FreeType 2.13.2 in deps/prefix, FFmpeg 4.4 headers, the libraries of mpv.zip.
 v64: then apply pandory-es-v64.patch (default emulator in the Select menu, favorites, help, welcome screen, one list per console).
+v65: then pandory-es-v65.patch (regressions fixed after v64, larger help text on CRT).
