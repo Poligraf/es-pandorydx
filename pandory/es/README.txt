@@ -159,7 +159,7 @@ RetroArch settings
   At start ES copies this box's RetroArch settings into pandory/retroarch when they are missing.
 
 Rom folders
-  ES does not create rom folders. ROM-FOLDERS.txt (next to this file) lists the folder for every system: make the ones you
+  ES does not create rom folders. ROM-FOLDERS.txt (next to this file) lists the folder and default core for every system: make the ones you
   want, for example roms_pandory/nes or roms_pandory/atarilynx, and copy the games in. A list appears once its folder has a
   game.
   BIOS files (Atari ST: tos.img, Kickstarts ...) go in roms_pandory/bios/, as on Pandory (ES makes that folder).
