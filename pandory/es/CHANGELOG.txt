@@ -1,5 +1,16 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
+v66
+  - No Select button needed: hold Start while a game is starting for GAME OPTIONS with TATE (arcade), add to or
+    remove from Favorites, emulator and core. The screen now says "HOLD START FOR OPTIONS".
+  - Standalone emulators can be chosen by name: FCEUX and Nestopia (NES), Genesis Plus GX (Mega Drive and other Sega
+    systems), Snes9x also for roms_pandory/snes; amiberry, hatari and dosbox once installed. A new one is picked up
+    from a "#ES-EMULATOR: systems" line in its script. Defaults are unchanged.
+  - Lists that looked double are one now: DirkSimple with Laserdisc, the built-in RetroArch games (2048, Anarch,
+    Gong, Mr.Boom) with Ports, Amiga 1200 with Amiga, .neo games with Neo Geo. A Scripts launcher of a Hypseus game is
+    no longer listed a second time under Ports. MAME 2010, MAME 2003, Game Boy (2 players) and the discrete logic
+    arcade show their names instead of another list's logo.
+
 v65
   Fixes to v64:
   - Pictures and videos of games in roms_fc, roms_sfc, roms_md and the roms_pandory console folders: the merged list

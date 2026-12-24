@@ -25,6 +25,16 @@ for D in "$HY"/singe/*/ "$HY"/vldp/*/ "$CARD"/roms_pandory/daphne/*.daphne/; do
     [ -f "$D/$N.txt" ] && printf '%s\n' "$D" > "$GD/$N.daphne"
 done
 HIDE=""
+# a Scripts launcher with the name of a Hypseus game would list that game twice (Ports and Laserdisc)
+if grep -q '^ *hypseus *;' "$MERGED"; then
+    for F in "$SCR"/*.sh; do
+        [ -f "$F" ] || continue; B="$(basename "$F")"; LB="$(echo "${B%.sh}" | tr 'A-Z' 'a-z')"
+        for G in "$GD"/*.daphne; do
+            [ -f "$G" ] || continue; N="$(basename "$G" .daphne | tr 'A-Z' 'a-z')"
+            [ "$N" = "$LB" ] && HIDE="$HIDE,$B"
+        done
+    done
+fi
 mkdir -p "$ESD/home/.emulationstation" 2>/dev/null
 : > "$ESD/home/.emulationstation/names_auto.txt"
 for F in "$SCR"/*.sh; do

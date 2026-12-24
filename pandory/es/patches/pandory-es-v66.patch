@@ -1,0 +1,362 @@
+diff -ruN es-tate/es-app/src/FileData.cpp es-tate/es-app/src/FileData.cpp
+--- es-tate/es-app/src/FileData.cpp	2026-12-24 20:16:23.807702697 +1300
++++ es-tate/es-app/src/FileData.cpp	2026-12-24 22:04:43.025705723 +1300
+@@ -27,6 +27,7 @@
+ #include "VolumeControl.h"
+ #include "Window.h"
+ #include "guis/GuiLaunchMenu.h"
++#include "views/ViewController.h"
+ #include "Settings.h"
+ #include "renderers/Renderer.h"
+ #include <assert.h>
+@@ -647,10 +648,9 @@
+ 	// launch splash + options: picture of the game, "press any button for options", then the game starts
+ 	if (Settings::getInstance()->getBool("LaunchMenu") && getenv("ES_DIR") && Settings::getInstance()->getInt("LaunchDelay") > 0)
+ 	{
+-		bool both = false;
+-		std::vector<std::string> cores;
+-		GuiLaunchMenu::queryChoices(this, both, cores);
+-		GuiLaunchMenu* menu = new GuiLaunchMenu(window, this, getImagePath(), both, cores);
++		std::vector<std::string> engines, cores;
++		GuiLaunchMenu::queryChoices(this, engines, cores);
++		GuiLaunchMenu* menu = new GuiLaunchMenu(window, this, getImagePath(), engines, cores);
+ 		window->pushGui(menu);
+ 		int last = SDL_GetTicks();
+ 		while (!menu->done())
+@@ -667,6 +667,8 @@
+ 			SDL_Delay(5);
+ 		}
+ 		bool go = menu->start();
++		// later: the caller still uses this entry, and taking it out of Favorites deletes it
++		if (menu->toggleFavorite()) ViewController::get()->toggleFavoriteLater(getSourceFileData());
+ 		window->removeGui(menu);
+ 		delete menu;
+ 		if (!go) { window->normalizeNextUpdate(); return; }
+diff -ruN es-tate/es-app/src/guis/GuiGamelistOptions.cpp es-tate/es-app/src/guis/GuiGamelistOptions.cpp
+--- es-tate/es-app/src/guis/GuiGamelistOptions.cpp	2026-12-24 20:16:23.806674998 +1300
++++ es-tate/es-app/src/guis/GuiGamelistOptions.cpp	2026-12-24 22:04:13.675012711 +1300
+@@ -304,15 +304,14 @@
+ void GuiGamelistOptions::openEmulatorChoice()
+ {
+ 	FileData* file = getGamelist()->getCursor()->getSourceFileData();
+-	bool both = false;
+-	std::vector<std::string> cores;
+-	GuiLaunchMenu::queryChoices(file, both, cores);
++	std::vector<std::string> engines, cores;
++	GuiLaunchMenu::queryChoices(file, engines, cores);
+ 	Window* window = mWindow;
+ 	delete this;
+-	if (!both && cores.size() < 2)
++	if (engines.size() < 2 && cores.size() < 2)
+ 		window->pushGui(new GuiMsgBox(window, "THIS GAME HAS ONLY ONE EMULATOR.", "OK", nullptr));
+ 	else
+-		window->pushGui(new GuiLaunchMenu(window, file, "", both, cores, true));
++		window->pushGui(new GuiLaunchMenu(window, file, "", engines, cores, true));
+ }
+ 
+ void GuiGamelistOptions::toggleFavorite()
+diff -ruN es-tate/es-app/src/guis/GuiLaunchMenu.cpp es-tate/es-app/src/guis/GuiLaunchMenu.cpp
+--- es-tate/es-app/src/guis/GuiLaunchMenu.cpp	2026-12-24 20:16:23.807105042 +1300
++++ es-tate/es-app/src/guis/GuiLaunchMenu.cpp	2026-12-24 22:04:13.674033958 +1300
+@@ -8,6 +8,8 @@
+ #include "Settings.h"
+ #include "SystemData.h"
+ #include "Window.h"
++#include "CollectionSystemManager.h"
++#include "PlatformId.h"
+ #include <fstream>
+ #include <sstream>
+ #include <string.h>
+@@ -74,26 +76,27 @@
+ 	writeChoice(system->getName() + suffix, value);
+ }
+ 
+-void GuiLaunchMenu::queryChoices(FileData* game, bool& both, std::vector<std::string>& cores)
++void GuiLaunchMenu::queryChoices(FileData* game, std::vector<std::string>& engines, std::vector<std::string>& cores)
+ {
+-	// line 1: "both" when the game can use two emulators; line 2 "cores a b c" when a RetroArch rule lists several cores
+-	both = false;
++	// line 1 "engines a b retroarch": the emulators installed for this game; line 2 "cores a b c" when a RetroArch rule lists several cores
++	engines.clear();
+ 	cores.clear();
+ 	FILE* p = popen(("sh \"$ES_DIR/launch.sh\" --options " + Utils::FileSystem::getEscapedPath(game->getPath()) + " " +
+ 		game->getSourceFileData()->getSystem()->getName() + " 2>/dev/null").c_str(), "r");
+ 	if (!p) return;
+ 	char b[512] = {0};
+-	if (fgets(b, sizeof b, p)) both = strncmp(b, "both", 4) == 0;
+-	if (fgets(b, sizeof b, p) && strncmp(b, "cores ", 6) == 0)
++	for (int line = 0; line < 2 && fgets(b, sizeof b, p); line++)
+ 	{
+-		std::istringstream ss(b + 6); std::string w;
+-		while (ss >> w) cores.push_back(w);
++		std::istringstream ss(b); std::string w;
++		ss >> w;
++		std::vector<std::string>* out = w == "engines" ? &engines : w == "cores" ? &cores : nullptr;
++		while (out && ss >> w) out->push_back(w);
+ 	}
+ 	pclose(p);
+ }
+ 
+-GuiLaunchMenu::GuiLaunchMenu(Window* window, FileData* game, const std::string& imagePath, bool canChooseEngine, const std::vector<std::string>& cores, bool settingsOnly) : GuiComponent(window),
+-	mGame(game), mImage(window), mTitle(window), mHint(window), mMenu(nullptr), mCores(cores), mCanEngine(canChooseEngine), mCanChoose(canChooseEngine || cores.size() >= 2),
++GuiLaunchMenu::GuiLaunchMenu(Window* window, FileData* game, const std::string& imagePath, const std::vector<std::string>& engines, const std::vector<std::string>& cores, bool settingsOnly) : GuiComponent(window),
++	mGame(game), mImage(window), mTitle(window), mHint(window), mMenu(nullptr), mCores(cores), mEngines(engines), mToggleFavorite(false), mCanChoose(true),
+ 	mDone(false), mStart(false), mSettingsOnly(settingsOnly), mElapsed(0), mDelay(Settings::getInstance()->getInt("LaunchDelay")), mHold(Settings::getInstance()->getInt("LaunchHold")), mHoldTime(0), mHolding(false)
+ {
+ 	mHolding = InputManager::getInstance()->anyButtonHeld();   // still holding the button that started the game = a hold
+@@ -113,7 +116,7 @@
+ 	mTitle.setSize(w, 0);
+ 	mTitle.setPosition(0, h * 0.74f);
+ 	mHint.setFont(Font::get(FONT_SIZE_SMALL));
+-	mHint.setText(mCanChoose ? "HOLD ANY BUTTON FOR OPTIONS" : "STARTING...");
++	mHint.setText(mCanChoose ? "HOLD START FOR OPTIONS" : "STARTING...");
+ 	mHint.setColor(0x8A939BFF);
+ 	mHint.setHorizontalAlignment(ALIGN_CENTER);
+ 	mHint.setSize(w, 0);
+@@ -131,7 +134,6 @@
+ 	{
+ 		mHoldTime += deltaTime;
+ 		if (mCanChoose && mHoldTime >= mHold) { openMenu(); return; }
+-		if (!mCanChoose && mHoldTime >= mHold) mHint.setText("NO OTHER EMULATOR OR CORE FOR THIS GAME");
+ 	}
+ 	// time is up: start the game, unless a button is being held (then wait for the hold to finish or the button to be released)
+ 	if (mElapsed >= mDelay && !(mHolding && mCanChoose)) finish(true);
+@@ -152,35 +154,43 @@
+ 		mMenu->render(parentTrans);
+ }
+ 
+-void GuiLaunchMenu::finish(bool start)
++void GuiLaunchMenu::save()
+ {
+-	if (start && mMenu && mCanChoose)
++	if (!mMenu) return;
++	const std::string gameKey = Utils::FileSystem::getFileName(mGame->getPath());
++	const bool whole = mWholeSystem && mWholeSystem->getState();
++	if (mEngine)
+ 	{
+-		const std::string gameKey = Utils::FileSystem::getFileName(mGame->getPath());
+-		const bool whole = mWholeSystem->getState();
+-		if (mEngine && mCanEngine)
++		const std::string sel = mEngine->getSelected();
++		if (whole)
+ 		{
+-			const std::string sel = mEngine->getSelected();
+-			if (whole)
+-			{
+-				writeSystemChoice(mGame, "", sel); // the whole system ...
+-				writeChoice(gameKey, "auto");    // ... and this game follows it
+-			}
+-			else if (sel != mInitial)
+-				writeChoice(gameKey, sel);       // only this game; nothing is written when nothing was changed
++			writeSystemChoice(mGame, "", sel); // the whole system ...
++			writeChoice(gameKey, "auto");    // ... and this game follows it
+ 		}
+-		if (mCore)
++		else if (sel != mInitial)
++			writeChoice(gameKey, sel);       // only this game; nothing is written when nothing was changed
++	}
++	if (mCore)
++	{
++		const std::string sel = mCore->getSelected();   // "<name> core = <core>" lines, read by launch.sh
++		if (whole)
+ 		{
+-			const std::string sel = mCore->getSelected();   // "<name> core = <core>" lines, read by launch.sh
+-			if (whole)
+-			{
+-				writeSystemChoice(mGame, " core", sel);
+-				writeChoice(gameKey + " core", "auto");
+-			}
+-			else if (sel != mInitialCore)
+-				writeChoice(gameKey + " core", sel);
++			writeSystemChoice(mGame, " core", sel);
++			writeChoice(gameKey + " core", "auto");
+ 		}
++		else if (sel != mInitialCore)
++			writeChoice(gameKey + " core", sel);
+ 	}
++	if (mTate && Settings::getInstance()->getString(mTateKey) != mTate->getSelected())
++	{
++		Settings::getInstance()->setString(mTateKey, mTate->getSelected());
++		Settings::getInstance()->saveFile();   // at once: launch.sh reads it from the file
++	}
++}
++
++void GuiLaunchMenu::finish(bool start)
++{
++	if (start) save();
+ 	mStart = start;
+ 	mDone = true;
+ 	if (mSettingsOnly) delete this;
+@@ -188,36 +198,67 @@
+ 
+ void GuiLaunchMenu::openMenu()
+ {
+-	mMenu = new MenuComponent(mWindow, mSettingsOnly ? "DEFAULT EMULATOR" : "LAUNCH OPTIONS");
+-	mMenu->setPosition((Renderer::getScreenWidth() - mMenu->getSize().x()) / 2, Renderer::getScreenHeight() * 0.12f);
++	mMenu = new MenuComponent(mWindow, mSettingsOnly ? "DEFAULT EMULATOR" : "GAME OPTIONS");
+ 	const std::string gameKey = Utils::FileSystem::getFileName(mGame->getPath());
++	FileData* source = mGame->getSourceFileData();
++
++	if (!mSettingsOnly && source->getSystem()->hasPlatformId(PlatformIds::ARCADE))
++	{
++		mTateKey = "Tate." + source->getSystem()->getName() + "." + source->getFileName();
++		std::string now = Settings::getInstance()->getString(mTateKey);
++		const std::string old = source->getSystemEnvData()->mAlsoName;
++		if (now.empty() && !old.empty()) now = Settings::getInstance()->getString("Tate." + old + "." + source->getFileName());
++		mTate = std::make_shared< OptionListComponent<std::string> >(mWindow, "TATE", false);
++		mTate->add("OFF", "off", now != "cw" && now != "ccw");
++		mTate->add("90 RIGHT", "cw", now == "cw");
++		mTate->add("90 LEFT", "ccw", now == "ccw");
++		mMenu->addWithLabel("TATE (THIS GAME)", mTate);
++	}
++	if (!mSettingsOnly && !CollectionSystemManager::get()->isEditing())
++	{
++		ComponentListRow row;
++		row.addElement(std::make_shared<TextComponent>(mWindow, source->metadata.get("favorite") == "true" ? "REMOVE FROM FAVORITES" : "ADD TO FAVORITES", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
++		row.makeAcceptInputHandler([this] { save(); mToggleFavorite = true; finish(false); });
++		mMenu->addRow(row);
++	}
++
+ 	std::string cur = readChoice(gameKey);
+ 	if (cur == "auto") cur = readSystemChoice(mGame, "");
++	// "standalone" (an older choice, or choose.txt) = the first standalone emulator in the list
++	if (cur == "standalone" && !mEngines.empty()) cur = mEngines[0];
+ 	mInitial = cur;
+-	mEngine = std::make_shared< OptionListComponent<std::string> >(mWindow, "EMULATOR", false);
+-	mEngine->add("AUTO", "auto", cur == "auto");
+-	mEngine->add("STANDALONE", "standalone", cur == "standalone");
+-	mEngine->add("RETROARCH", "retroarch", cur == "retroarch");
+-	mWholeSystem = std::make_shared<SwitchComponent>(mWindow);
++	if (mEngines.size() >= 2)
++	{
++		mEngine = std::make_shared< OptionListComponent<std::string> >(mWindow, "EMULATOR", false);
++		bool known = false;
++		for (size_t i = 0; i < mEngines.size(); i++) known = known || mEngines[i] == cur;
++		mEngine->add("AUTO", "auto", !known);
++		if (!known) mInitial = "auto";
++		for (size_t i = 0; i < mEngines.size(); i++)
++			mEngine->add(Utils::String::toUpper(mEngines[i]), mEngines[i], cur == mEngines[i]);
++		mMenu->addWithLabel("EMULATOR", mEngine);
++	}
+ 	if (mCores.size() >= 2)
+ 	{
+ 		std::string curCore = readChoice(gameKey + " core");
+ 		if (curCore == "auto") curCore = readSystemChoice(mGame, " core");
+-		mInitialCore = curCore;
++		bool known = false;
++		for (size_t i = 0; i < mCores.size(); i++) known = known || mCores[i] == curCore;
++		mInitialCore = known ? curCore : "auto";
+ 		mCore = std::make_shared< OptionListComponent<std::string> >(mWindow, "CORE", false);
+-		mCore->add("AUTO", "auto", curCore == "auto");
++		mCore->add("AUTO", "auto", !known);
+ 		for (size_t i = 0; i < mCores.size(); i++)
+ 			mCore->add(Utils::String::toUpper(mCores[i]), mCores[i], curCore == mCores[i]);
++		mMenu->addWithLabel("CORE", mCore);
+ 	}
+-	if (mCanChoose)
++	if (mEngine || mCore)
+ 	{
+-		if (mCanEngine) mMenu->addWithLabel("EMULATOR", mEngine);
+-		if (mCore) mMenu->addWithLabel("CORE", mCore);
++		mWholeSystem = std::make_shared<SwitchComponent>(mWindow);
+ 		mMenu->addWithLabel("FOR THE WHOLE SYSTEM", mWholeSystem);
+ 	}
+ 	mMenu->addButton(mSettingsOnly ? "SAVE" : "START", mSettingsOnly ? "save" : "start", [this] { finish(true); });
+ 	mMenu->addButton("CANCEL", "cancel", [this] { finish(false); });
+-	mMenu->setPosition((Renderer::getScreenWidth() - mMenu->getSize().x()) / 2, Renderer::getScreenHeight() * 0.12f);
++	mMenu->setPosition((Renderer::getScreenWidth() - mMenu->getSize().x()) / 2, Renderer::getScreenHeight() * 0.08f);
+ }
+ 
+ bool GuiLaunchMenu::input(InputConfig* config, Input input)
+diff -ruN es-tate/es-app/src/guis/GuiLaunchMenu.h es-tate/es-app/src/guis/GuiLaunchMenu.h
+--- es-tate/es-app/src/guis/GuiLaunchMenu.h	2026-12-24 19:53:01.163801892 +1300
++++ es-tate/es-app/src/guis/GuiLaunchMenu.h	2026-12-24 22:04:13.670479812 +1300
+@@ -8,17 +8,20 @@
+ #include "components/SwitchComponent.h"
+ #include "components/TextComponent.h"
+ #include "GuiComponent.h"
++#include <string>
++#include <vector>
+ 
+ class FileData;
+ 
+ // Shown for a moment before a game starts: the game's picture and "press any button for options".
+-// A button press opens a small menu (which emulator to use for this game or the whole system); no press starts the game.
++// Holding Start (or any button) opens a small menu: TATE, favorites, which emulator / core; no press starts the game.
++// The cabinet has no Select button, so everything that can be set for one game has to be here.
+ class GuiLaunchMenu : public GuiComponent
+ {
+ public:
+-	GuiLaunchMenu(Window* window, FileData* game, const std::string& imagePath, bool canChooseEngine, const std::vector<std::string>& cores, bool settingsOnly = false);
++	GuiLaunchMenu(Window* window, FileData* game, const std::string& imagePath, const std::vector<std::string>& engines, const std::vector<std::string>& cores, bool settingsOnly = false);
+ 	// which emulators / cores the game can use (launch.sh --options)
+-	static void queryChoices(FileData* game, bool& both, std::vector<std::string>& cores);
++	static void queryChoices(FileData* game, std::vector<std::string>& engines, std::vector<std::string>& cores);
+ 	~GuiLaunchMenu();
+ 
+ 	void update(int deltaTime) override;
+@@ -28,10 +31,12 @@
+ 
+ 	bool done() const { return mDone; }
+ 	bool start() const { return mStart; }
++	bool toggleFavorite() const { return mToggleFavorite; }   // asked for: done by the caller, after the screen is gone
+ 
+ private:
+ 	void openMenu();
+ 	void finish(bool start);
++	void save();
+ 
+ 	FileData* mGame;
+ 	ImageComponent mImage;
+@@ -41,9 +46,12 @@
+ 	std::shared_ptr< OptionListComponent<std::string> > mEngine;
+ 	std::shared_ptr< OptionListComponent<std::string> > mCore;   // RetroArch core, when the rule lists several
+ 	std::shared_ptr<SwitchComponent> mWholeSystem;
++	std::shared_ptr< OptionListComponent<std::string> > mTate;   // arcade games
++	std::string mTateKey;
++	std::vector<std::string> mEngines;   // emulators installed for this game: standalone script names and "retroarch"
++	bool mToggleFavorite;
+ 	std::vector<std::string> mCores;
+ 	std::string mInitialCore;
+-	bool mCanEngine;
+ 	std::string mInitial;   // emulator shown when the menu opened
+ 	bool mCanChoose;   // anything to choose: an emulator or a core
+ 	bool mDone;
+diff -ruN es-tate/es-app/src/views/ViewController.cpp es-tate/es-app/src/views/ViewController.cpp
+--- es-tate/es-app/src/views/ViewController.cpp	2026-11-29 05:11:39.000000000 +1300
++++ es-tate/es-app/src/views/ViewController.cpp	2026-12-24 22:04:13.676524650 +1300
+@@ -463,6 +463,15 @@
+ 
+ void ViewController::update(int deltaTime)
+ {
++	if (mFavoriteLater && !mLockInput)
++	{
++		FileData* game = mFavoriteLater;
++		mFavoriteLater = nullptr;
++		SystemData* system = game->getSystem();
++		CollectionSystemManager::get()->confirmNextPress();
++		CollectionSystemManager::get()->toggleGameInCollection(game);
++		system->writeMetaData();
++	}
+ 	if(mCurrentView)
+ 	{
+ 		mCurrentView->update(deltaTime);
+diff -ruN es-tate/es-app/src/views/ViewController.h es-tate/es-app/src/views/ViewController.h
+--- es-tate/es-app/src/views/ViewController.h	2026-11-29 05:11:39.000000000 +1300
++++ es-tate/es-app/src/views/ViewController.h	2026-12-24 22:04:13.676395509 +1300
+@@ -43,6 +43,7 @@
+ 	// Plays a nice launch effect and launches the game at the end of it.
+ 	// Once the game terminates, plays a return effect.
+ 	void launch(FileData* game, Vector3f centerCameraOn = Vector3f(Renderer::getScreenWidth() / 2.0f, Renderer::getScreenHeight() / 2.0f, 0));
++	void toggleFavoriteLater(FileData* game) { mFavoriteLater = game; }   // done in the next update
+ 
+ 	bool input(InputConfig* config, Input input) override;
+ 	void update(int deltaTime) override;
+@@ -101,6 +102,7 @@
+ 	Transform4x4f mCamera;
+ 	float mFadeOpacity;
+ 	bool mLockInput;
++	FileData* mFavoriteLater = nullptr;
+ 
+ 	State mState;
+ };

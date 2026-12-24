@@ -31,8 +31,9 @@ CONTENTS
   than one folder (section 6 A). ES shows them together. If the same file name is in two of the
   folders, only one of them is listed.
 
-  FAVORITES and LAST PLAYED are lists of their own, next to the consoles. Add a favorite with
-  Select on a game > ADD TO FAVORITES. Both lists show even while they are empty.
+  FAVORITES and LAST PLAYED are lists of their own, next to the consoles. To add a favorite:
+  start the game, HOLD START until GAME OPTIONS opens, choose ADD TO FAVORITES (section 2).
+  Both lists show even while they are empty.
 
 
 2. CHANGE THE EMULATOR (CORE) FOR A GAME OR A SYSTEM
@@ -40,19 +41,19 @@ CONTENTS
   Yes, you are allowed to change it. Every system has a DEFAULT (section 6). You can pick another
   one where section 6 shows an "or:" line.
 
-  THE EASY WAY
-  a. Choose a game and press Select (I).
-  b. Choose DEFAULT EMULATOR:
-       EMULATOR               AUTO, STANDALONE or RETROARCH
-                              (only when the system has both kinds)
-       CORE                   AUTO or one of the cores for this system
-                              (only when there are two or more)
+  GAME OPTIONS (no Select button needed)
+  a. Choose a game and press button 1, then HOLD START (1) until the menu opens (any button works).
+  b. The menu has:
+       TATE (THIS GAME)       arcade games only (section 4)
+       ADD TO FAVORITES       or REMOVE; goes back to the list without starting the game
+       EMULATOR               AUTO, or one of the emulators installed for this system
+                              (only when there are two or more: FCEUX, NESTOPIA, RETROARCH ...)
+       CORE                   AUTO or one of the RetroArch cores (only when there are two or more)
        FOR THE WHOLE SYSTEM   off = only this game.   on = every game of this list.
-  c. Choose SAVE. CANCEL or button 2 (B) goes back without saving.
+  c. START plays the game with these settings. CANCEL or button 2 (B) goes back.
 
-  WHILE A GAME STARTS
-  Hold button 1 (A) on a game and do not let go: after 1.5 seconds the same menu opens, with
-  START instead of SAVE.
+  On a cabinet that has a Select key, Select on a game also offers DEFAULT EMULATOR, TATE and
+  favorites without starting anything.
 
   To go back to the default: open the same menu and set AUTO.
   (If you chose it for one game AND for the system, the game's own choice wins.)
@@ -66,10 +67,24 @@ CONTENTS
        arcade core = fbalpha2012           the Arcade lists
        kof97.zip core = fbalpha2012        one game only
        c64 = retroarch                     RetroArch instead of the own program
+       nes = fceux                         a standalone emulator by name
   If the chosen core crashes, ES tries the others.
 
   "(own program)" in section 6 means a separate emulator, not a RetroArch core. If it is not
   installed, the first RetroArch core of the "or:" line is used.
+
+  STANDALONE EMULATORS. An installed one is offered in GAME OPTIONS. Where it is not the default,
+  choose it there (FOR THE WHOLE SYSTEM = use it for every game of the list):
+       NES            fceux, nestopia          (RetroArch is the default)
+       Mega Drive, Master System, Game Gear, SG-1000, Sega CD
+                      genesis                  (RetroArch is the default)
+       Super Nintendo snes9x        Commodore 64   vice         MAME 2010   mame
+       Amiga          amiberry      Atari ST       hatari       DOS         dosbox
+  A new emulator (PC Engine, Game Boy, GBA ...) needs no ES update: put this line near the top of
+  its script in roms_pandory/scripts/ and it is offered for those systems (names: section 6):
+       #ES-EMULATOR: gb, gbc, gba
+  The script gets the game's full path as its first argument. To make it the default, add
+  "gb = <script name without .sh>" to choose.txt.
 
 
 3. BIOS FILES
@@ -86,12 +101,12 @@ CONTENTS
 4. CONTROLS, TATE, USB AUDIO
 ----------------------------
 Controls in the menu
-  Arrows move, button 1 (A) chooses, button 2 (B) goes back, Start (1) opens the menu, Select
-  (I) opens the options of the chosen game. Player 2's keys work too. A joystick or gamepad works without setting it up:
+  Arrows move, button 1 (A) chooses, button 2 (B) goes back, Start (1) opens the menu. Holding
+  Start while a game is starting opens its options (section 2). Player 2's keys work too. A joystick or gamepad works without setting it up:
   first stick or d-pad, A/B, Start, Select. CONFIGURE INPUT changes that.
 
 TATE mode (turned screen), per game
-  On an Arcade or MAME 2010 game press Select > TATE (THIS GAME): OFF, 90 RIGHT or 90 LEFT. The
+  On an Arcade or MAME 2010 game: start it, hold Start, set TATE (THIS GAME) to 90 RIGHT or 90 LEFT, then START. The
   game is turned and the stick turns with it (left/right become up/down). Remembered for that
   game. If it is upside down, choose the other one. MAME 2010 needs nothing extra. Arcade TATE
   needs your own RetroArch (section 7g); with the stock one the game runs unrotated.
@@ -543,6 +558,7 @@ Add ONE line to systems.txt (six columns separated by " ; "):
      theme=FOLDER   look of the list (default: default)
      platform=arcade  use the real arcade names
      into=NAME      show this folder's games in the list NAME instead of a list of its own
+     emulators=a,b  standalone emulators (scripts a.sh, b.sh) offered besides the rule
      skip=a,b       hide files/folders      videos=yes|no   look for previews
 
    Example:  dos ; DOS ; roms_pandory/dos ; .zip .conf ; cmd sh
@@ -558,10 +574,11 @@ In this order, the first match wins:
  1. a rule for that game in emulators.txt   rom:NAME.zip = ...
  2. the rule of the system in systems.txt
  3. emulators.txt  ext:xxx = ...  (zips in the shared roms/ folder that hold one game)
-Then, if the rule offers BOTH standalone and RetroArch:
+Then, if a standalone emulator is installed for the system (the rule's, emulators=a,b in
+systems.txt, or a script with #ES-EMULATOR):
  a. a line in choose.txt (yours:  snes = retroarch,  c64 = standalone ...)
  b. the choice made in the menu (choices.txt)
- c. otherwise standalone, if installed
+ c. otherwise the rule: its standalone emulator if installed, else RetroArch
 
 7e. Settings file
 -----------------

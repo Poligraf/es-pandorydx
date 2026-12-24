@@ -1,5 +1,5 @@
 # Easier: hold button 1 when you start a game (README.txt section 2). This file is the by-hand way.
-# Choose the emulator per system:   <name> = retroarch | standalone
+# Choose the emulator per system:   <name> = retroarch | standalone | <script name, e.g. fceux>
 # Without a line the standalone emulator is used when it is installed (its script is in roms_pandory/scripts), else RetroArch.
 # <name> can be the system (snes, sfc, nes, megadrive, consoles, arcade), the folder (roms_sfc, roms_fc, gba, c64 ...) or the
 # emulator (snes9x, vice, mame). Only systems that have a standalone rule in emulators.txt are affected.

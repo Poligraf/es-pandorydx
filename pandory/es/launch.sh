@@ -129,15 +129,31 @@ if [ "$FOLDER" = roms ] && [ "$RULEBY" != rom ] && [ "$RULEBY" != sys ] && { [ -
 fi
 say "rule: ${RULE:-none} (from ${RULEBY:-zip content}, folder $FOLDER, system ${SYSN:-?})"
 [ -n "$RULE" ] || { [ -n "$OPTIONS" ] && { echo single; exit 0; }; say "no rule for this game: add one to emulators.txt"; exit 1; }
+# The standalone emulators installed for this game: the rule's own, the ones named in systems.txt (emulators=a,b) and any
+# roms_pandory/scripts/<name>.sh with a line "#ES-EMULATOR: <system>, <system>". EMUS = their names (script without .sh)
+SCRIPTS="$CARD/roms_pandory/scripts"; EMUS=""; RULESA=""; RULEARG=""
+addemu() { [ -f "$SCRIPTS/$1.sh" ] || return 0; case " $EMUS " in *" $1 "*) ;; *) EMUS="${EMUS:+$EMUS }$1" ;; esac; }
+case "$RULE" in standalone\ *)
+    RULESA="${RULE#standalone }"; RULESA="${RULESA%% || *}"; RULEARG="${RULESA#"${RULESA%% *}"}"; RULESA="${RULESA%% *}"; RULESA="${RULESA%.sh}"
+    addemu "$RULESA" ;;
+esac
+if [ -n "$SYSN" ]; then
+    for E in $(awk -F';' -v n="$SYSN" '{ s=$1; gsub(/[ \t]/,"",s) } s == n && substr($1,1,1) != "#" { m=split($6,o," "); for (i=1;i<=m;i++) if (substr(o[i],1,10) == "emulators=") print substr(o[i],11); exit }' "$SYSF" 2>/dev/null | tr ',\r' '  '); do addemu "$E"; done
+    for F in $(grep -l '^#ES-EMULATOR:' "$SCRIPTS"/*.sh 2>/dev/null); do
+        for S in $(sed -n 's/^#ES-EMULATOR://p' "$F" | tr ',\t\r' '   '); do
+            if [ "$S" = "$SYSN" ] || [ "$S" = "$ESSYS" ]; then E="${F##*/}"; addemu "${E%.sh}"; fi
+        done
+    done
+fi
 if [ -n "$OPTIONS" ]; then
-    # line 1: "both" when a "standalone x || retroarch y" rule has its standalone script installed, else "single"
-    # line 2 (only when a RetroArch rule lists two or more cores): "cores a b c" - the launch menu offers them
-    ENG=single; RA=""
+    # line 1: "engines a b retroarch"; line 2 (only when a RetroArch rule lists two or more cores): "cores a b c"
+    RA=""
     case "$RULE" in
-    standalone\ *\ \|\|\ *) SA="${RULE#standalone }"; SA="${SA%% || *}"; [ -f "$CARD/roms_pandory/scripts/${SA%% *}" ] && ENG=both; RA="${RULE#* || }" ;;
+    standalone\ *\ \|\|\ *) RA="${RULE#* || }" ;;
     retroarch\ *) RA="$RULE" ;;
     esac
-    echo "$ENG"
+    ENG="$EMUS"; case "$RA" in retroarch\ *) ENG="${ENG:+$ENG }retroarch" ;; esac
+    echo "engines $ENG"
     case "$RA" in retroarch\ *) RC="${RA#retroarch }"; set -- $RC; [ $# -ge 2 ] && echo "cores $RC" ;; esac
     exit 0
 fi
@@ -166,15 +182,17 @@ corepref() {
     echo "$CP"
 }
 
-# "standalone <script> [args] || <fallback rule>": use the standalone emulator's launcher (roms_pandory/scripts/<script>) when it is
-# installed, else the fallback. choose.txt can force RetroArch (or standalone) per system.
-case "$RULE" in standalone\ *)
-    SA="${RULE#standalone }"; FB=""
-    case "$SA" in *" || "*) FB="${SA#* || }"; SA="${SA%% || *}" ;; esac
-    SASCRIPT="${SA%% *}"
-    FORCE=""; GSET=""; GFORCE=""
+# Which emulator: "standalone <script> [args] || <fallback rule>" uses the standalone one when installed, else the fallback; a
+# "retroarch" rule uses RetroArch. choose.txt and the launch menu can pick retroarch, standalone or an emulator by name.
+FB=""; SASCRIPT=""
+case "$RULE" in
+standalone\ *) SA="${RULE#standalone }"; case "$SA" in *" || "*) FB="${SA#* || }" ;; esac ;;
+retroarch\ *) FB="$RULE" ;;
+esac
+if [ -n "$RULESA" ] || [ -n "$EMUS" ]; then
+    PICK=""; GPICK=""; GSET=""
     ALIAS=""; case "$SYSN" in sfc) ALIAS=snes ;; snes) ALIAS=sfc ;; fc) ALIAS=nes ;; nes) ALIAS=fc ;; md) ALIAS=megadrive ;; megadrive) ALIAS=md ;; esac
-    # choose.txt = your own lines ("<system, folder, emulator or file name> = retroarch | standalone");
+    # choose.txt = your own lines ("<system, folder, emulator or file name> = retroarch | standalone | <emulator>");
     # choices.txt = written by the launch menu ("<system or file name> = ..."), read after choose.txt.
     # Later lines win, but a line for this game's file name always wins over the lines for its system.
     for CHF in "$ES_DIR/choose.txt" "$ES_DIR/choices.txt"; do
@@ -184,24 +202,31 @@ case "$RULE" in standalone\ *)
             CL="${CL%"$CR"}"
             case "$CL" in \#*|"") continue ;; esac
             CK="$(echo "${CL%%=*}" | sed 's/^ *//; s/ *$//')"; CV="$(echo "${CL#*=}" | sed 's/^ *//; s/ *$//')"
-            if [ "$CK" = "$ROMNAME" ]; then GSET=1; if [ "$CV" = retroarch ]; then GFORCE=1; else GFORCE=""; fi; continue; fi
-            if [ "$CHF" = "$ES_DIR/choices.txt" ]; then KEYS="$SYSN"; else KEYS="$SYSN $ALIAS $FOLDER ${FOLDER#roms_} ${FOLDER##*/} ${SASCRIPT%.sh}"; fi
+            if [ "$CK" = "$ROMNAME" ]; then GSET=1; GPICK="$CV"; continue; fi
+            if [ "$CHF" = "$ES_DIR/choices.txt" ]; then KEYS="$SYSN"; else KEYS="$SYSN $ALIAS $FOLDER ${FOLDER#roms_} ${FOLDER##*/} $RULESA"; fi
             [ -n "$ESSYS" ] && [ "$CK" = "$ESSYS" ] && FL="$CV"
             for CM in $KEYS; do [ "$CK" = "$CM" ] && FS="$CV"; done
         done < "$CHF"
-        for FV in "$FL" "$FS"; do
-            [ -n "$FV" ] && { if [ "$FV" = retroarch ]; then FORCE=1; else FORCE=""; fi; }
-        done
+        for FV in "$FL" "$FS"; do [ -n "$FV" ] && PICK="$FV"; done
     done
-    [ -n "$GSET" ] && FORCE="$GFORCE"
-    if [ -z "$FORCE" ] && [ -f "$CARD/roms_pandory/scripts/$SASCRIPT" ]; then
-        RULE="cmd sh \"\$CARD/roms_pandory/scripts/$SASCRIPT\"${SA#"$SASCRIPT"}"; say "standalone: $SASCRIPT"
+    [ -n "$GSET" ] && PICK="$GPICK"
+    # what that means here: an installed emulator, retroarch, or the rule as it is
+    FIRST="${EMUS%% *}"
+    case "$PICK" in
+    retroarch) if [ -n "$FB" ]; then SASCRIPT=""; else SASCRIPT="$FIRST"; fi ;;
+    standalone) SASCRIPT="$FIRST" ;;
+    *) case " $EMUS " in *" $PICK "*) SASCRIPT="$PICK" ;; *) [ -n "$RULESA" ] && [ -f "$SCRIPTS/$RULESA.sh" ] && SASCRIPT="$RULESA" ;; esac ;;
+    esac
+    if [ -n "$SASCRIPT" ]; then
+        if [ "$SASCRIPT" = "$RULESA" ]; then ARGS="$RULEARG"; else ARGS=' %ROM%'; fi
+        SASCRIPT="$SASCRIPT.sh"
+        RULE="cmd sh \"\$CARD/roms_pandory/scripts/$SASCRIPT\"$ARGS"; say "standalone: $SASCRIPT"
     elif [ -n "$FB" ]; then
-        RULE="$FB"; if [ -n "$FORCE" ]; then say "standalone $SASCRIPT set to retroarch (choose.txt / choices.txt): using $FB"; else say "standalone $SASCRIPT not installed: using $FB"; fi
+        RULE="$FB"; [ -z "$RULESA" ] || say "standalone $RULESA.sh not used: $FB"
     else
-        say "standalone $SASCRIPT not installed and no fallback"; exit 1
-    fi ;;
-esac
+        say "standalone $RULESA.sh not installed and no fallback"; exit 1
+    fi
+fi
 KIND="${RULE%% *}"; REST="${RULE#* }"
 
 # TATE mode, per game (ES: Select on a game > TATE): off, cw (90 right) or ccw (90 left)
