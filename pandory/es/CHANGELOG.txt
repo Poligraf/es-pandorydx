@@ -1,5 +1,10 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
+v72
+  - No sound when ES starts at boot: cause found. The console's sound program (snd_test) holds the card until the stock
+    menu asks it to let go, and ES at boot runs before that menu. ES now sends the same request (sound-release.sh).
+  - Scraper: the shared TheGamesDB key had used up its monthly allowance (HTTP 429). ES now uses ScreenScraper.
+
 v71
   - At boot ES now leaves sound alone (no mixer set-up, card not opened; menu silent until the first game has run).
     File pandory/es/nosound: ES never uses the sound card.

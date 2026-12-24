@@ -100,6 +100,13 @@ if [ -n "$QUIET" ]; then ES_NOSOUND=1; export ES_NOSOUND; echo "sound: left alon
 rm -f /tmp/es-restart /tmp/es-sysrestart /tmp/es-shutdown /tmp/es-net.started /tmp/es-net.running
 # diagnostics: while the file pandory/es/debug exists, screen and controller details go to pandory/es/es-debug.log
 [ -e "$ES_DIR/debug" ] && sh "$ES_DIR/debug.sh" "$ES_DIR" > /dev/null 2>&1 &
+sh "$ES_DIR/sound-release.sh" >> "$LOG" 2>&1   # the console's sound program lets go of the card
+# scraper: TheGamesDB's monthly allowance runs out (HTTP 429), so change to ScreenScraper, once; the menu can change it back
+SET=home/.emulationstation/es_settings.cfg
+if [ -f "$SET" ] && [ ! -e home/.emulationstation/scraper.changed ]; then
+    sed 's/name="Scraper" value="TheGamesDB"/name="Scraper" value="ScreenScraper"/' "$SET" > "$SET.new" && [ -s "$SET.new" ] && cat "$SET.new" > "$SET" && : > home/.emulationstation/scraper.changed
+    rm -f "$SET.new"
+fi
 while :; do
     echo "starting es at uptime $(cut -d' ' -f1 /proc/uptime) s" >> "$LOG"
     ./es --no-splash $RESARG >> "$LOG" 2>&1 &

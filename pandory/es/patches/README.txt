@@ -13,3 +13,4 @@ v67: then pandory-es-v67.patch (search and list options in the Start menu).
 v68: then pandory-es-v68.patch (downloads wait while the network is starting).
 v69: then pandory-es-v69.patch (network problem shown by the scraper).
 v71: then pandory-es-v71.patch (menu sounds off at boot, leave at once on exit, 429 message).
+v72: then pandory-es-v72.patch (ScreenScraper is the default scraper).

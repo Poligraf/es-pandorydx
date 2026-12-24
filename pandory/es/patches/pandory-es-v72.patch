@@ -1,0 +1,12 @@
+diff -ruN es-tate/es-core/src/Settings.cpp es-tate/es-core/src/Settings.cpp
+--- es-tate/es-core/src/Settings.cpp	2026-12-24 19:53:01.175781743 +1300
++++ es-tate/es-core/src/Settings.cpp	2026-12-24 23:31:40.414123000 +1300
+@@ -107,7 +107,7 @@
+ 	mStringMap["TransitionStyle"] = "fade";
+ 	mStringMap["ThemeSet"] = "";
+ 	mStringMap["ScreenSaverBehavior"] = "dim";
+-	mStringMap["Scraper"] = "TheGamesDB";
++	mStringMap["Scraper"] = "ScreenScraper"; // Pandory: the shared TheGamesDB key has a small monthly allowance
+ 	mStringMap["GamelistViewStyle"] = "automatic";
+ 	mStringMap["SaveGamelistsMode"] = "on exit";
+ 
