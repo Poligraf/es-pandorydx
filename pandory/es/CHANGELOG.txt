@@ -1,5 +1,10 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
+v68
+  - Scraper: a search started while the network is still coming up waits for it (and for the clock).
+  - No sound: sound-check.sh tests the output at ES start and before every game; when it cannot be opened,
+    pandory/es/sound.log records who holds the sound card. The cause is not known yet.
+
 v67
   - Help: pages listing the ROM folder, file types and default emulator of every system; up / down skips 5 pages.
   - Search (on-screen keyboard) and the list options are in the Start menu of a game list: they only opened with

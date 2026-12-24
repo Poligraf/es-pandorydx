@@ -7,6 +7,8 @@ RESOLV="${NET_RESOLV:-/etc/resolv.conf}"
 NAME=api.thegamesdb.net
 [ -e "$ES_DIR/nonet" ] && exit 0
 echo "net: $(date)" > "$LOG"
+stamp() { echo "[$(cut -d' ' -f1 /proc/uptime) s] $1" >> "$LOG"; }
+stamp "start"
 alive() { [ -f "$ES_DIR/es.pid" ]; }   # false once a game has been started: then nothing here may run
 has_ip() { ifconfig 2>/dev/null | grep -A1 -E '^(eth|usb|enx|wlan)' | grep -q 'inet addr'; }
 resolves() { nslookup "$NAME" > /dev/null 2>&1; }
@@ -37,6 +39,7 @@ if ! has_ip; then
 fi
 if ! has_ip; then echo "no address: cable or adapter missing?" >> "$LOG"; exit 1; fi
 alive || exit 0
+stamp "address"
 if ! resolves; then
     state "the address is there but $NAME does not resolve" >> "$LOG"
     # ask DHCP again: an address that was already set may have come without a route or name servers
@@ -63,6 +66,7 @@ else
     else WHY="the internet answers but no name server does"; fi
     echo "network: NOT usable for scraping: $WHY" >> "$LOG"
 fi
+stamp "name lookup checked"
 # the clock starts at 1970 without a battery: certificates need the date (NTP; failing that the front end skips the date check)
 alive || exit 0
 if [ "$(date +%Y)" -lt 2024 ]; then
@@ -78,4 +82,5 @@ if [ "$(date +%Y)" -lt 2024 ]; then
     done
     echo "date now: $(date)" >> "$LOG"
 fi
+stamp "done"
 exit 0

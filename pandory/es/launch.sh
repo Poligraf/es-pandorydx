@@ -263,6 +263,7 @@ cmd)
     for LEFT in mame hypseus retroarch; do pkill -KILL -x "$LEFT" 2>/dev/null && say "stopped leftover $LEFT"; done
     sleep 1
     sh "$ES_DIR/sound.sh" >> "$LOG" 2>&1
+    say "$(sh "$ES_DIR/sound-check.sh" "$ES_DIR" "before $ROMNAME" 2>&1)"
     say "audio: AUDIODEV internal, device file $(cat /tmp/alsa_device.cfg 2>/dev/null), card used by: $(sndusers), $(amixer sget Master 2>/dev/null | tail -n 1 | tr -s ' ')"
     [ -e "$ES_DIR/debug" ] && sh "$ES_DIR/audio-debug.sh" "$ES_DIR" "before game $ROMNAME"
     [ -e "$ES_DIR/debug" ] && sh "$ES_DIR/audio-debug.sh" "$ES_DIR" "during game $ROMNAME" 8 &

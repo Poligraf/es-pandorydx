@@ -1,0 +1,35 @@
+diff -ruN es-tate/es-app/src/guis/GuiMenu.cpp es-tate/es-app/src/guis/GuiMenu.cpp
+--- es-tate/es-app/src/guis/GuiMenu.cpp	2026-12-24 22:39:17.448069313 +1300
++++ es-tate/es-app/src/guis/GuiMenu.cpp	2026-12-24 22:52:47.571690440 +1300
+@@ -62,7 +62,9 @@
+ 	if(!networkAvailable()) return -1;
+ 	if(stat("/tmp/es-net.running", &st) == 0) return 2;
+ 	const bool loaded = netLoaded();
+-	system("( touch /tmp/es-net.running; sh \"$ES_DIR/net.sh\"; rm -f /tmp/es-net.running ) >/dev/null 2>&1 &");
++	// the flag exists before this returns: a download started right away waits for it (HttpReq)
++	if(FILE* flag = fopen("/tmp/es-net.running", "w")) fclose(flag);
++	system("( sh \"$ES_DIR/net.sh\"; rm -f /tmp/es-net.running ) >/dev/null 2>&1 &");
+ 	return loaded ? 1 : 0;
+ }
+ 
+diff -ruN es-tate/es-core/src/HttpReq.cpp es-tate/es-core/src/HttpReq.cpp
+--- es-tate/es-core/src/HttpReq.cpp	2026-12-22 18:37:21.877536701 +1300
++++ es-tate/es-core/src/HttpReq.cpp	2026-12-24 22:52:47.572803315 +1300
+@@ -38,6 +38,7 @@
+ #ifdef PANDORY_CURL
+ #include <curl/curl.h>
+ #include <atomic>
++#include <chrono>
+ #include <mutex>
+ #include <thread>
+ #include <cstdlib>
+@@ -85,6 +86,9 @@
+ 		curl_easy_setopt(curl, CURLOPT_CAINFO, ca.c_str());
+ 	else if(access("/etc/ssl/certs/ca-certificates.crt", R_OK) == 0)
+ 		curl_easy_setopt(curl, CURLOPT_CAINFO, "/etc/ssl/certs/ca-certificates.crt");
++	// Pandory: while net.sh is still bringing the network up (address, name servers, clock) wait for it, at most 3 minutes
++	for(int i = 0; i < 360 && access("/tmp/es-net.running", F_OK) == 0; i++)
++		std::this_thread::sleep_for(std::chrono::milliseconds(500));
+ 	CURLcode rc = curl_easy_perform(curl);
+ 	long code = 0;
+ 	curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &code);

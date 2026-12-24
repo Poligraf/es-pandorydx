@@ -10,3 +10,4 @@ v64: then apply pandory-es-v64.patch (default emulator in the Select menu, favor
 v65: then pandory-es-v65.patch (regressions fixed after v64, larger help text on CRT).
 v66: then pandory-es-v66.patch (game options on the hold-Start screen; no Select button needed).
 v67: then pandory-es-v67.patch (search and list options in the Start menu).
+v68: then pandory-es-v68.patch (downloads wait while the network is starting).
