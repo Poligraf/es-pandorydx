@@ -1,18 +1,506 @@
 PANDORY ES - READ ME FIRST
 ==========================
-A lighter EmulationStation (RetroPie's 2.12) for the Pandory DX, with video
-previews. It runs from the stock menu and re-uses the stock emulators.
-Start it:  stock menu > Scripts > EmulationStation.   Start > Quit = back.
+A lighter EmulationStation (RetroPie's 2.12) for the Pandory DX, with video previews.
 
-Everything lives on the card in <card>/pandory/es/ (this folder).
-Your ROMs and movies stay where they always were:
-   ROMs    roms/  roms_fba2012/  roms_mame2003/  roms_sfc/  roms_pandory/<system>/ ...
-   Movies  <card>/movies/<romname>.mp4  (or .mpg .avi .mkv; a picture .png/.jpg also works)
-After ANY change below: quit ES and start it again. Nothing needs compiling.
+Start it:   stock menu > Scripts > EmulationStation
+Leave it:   Start > Quit
+
+CONTENTS
+  1. Add your games
+  2. Change the emulator (core) for a game or a system
+  3. BIOS files
+  4. Controls, TATE, USB audio
+  5. If something is wrong
+  6. LIST OF ALL SYSTEMS: folder and default emulator
+  7. For tinkerers
 
 
-1. WHERE EVERYTHING COMES FROM
-------------------------------
+1. ADD YOUR GAMES
+-----------------
+  a. Find your system in section 6. It tells you the folder name.
+  b. Create that folder on the card. ES does not create ROM folders for you.
+  c. Copy your games into it.
+  d. Quit ES and start it again. The system now shows in the list.
+
+  Example: Atari Lynx games go in   roms_pandory/atarilynx/
+
+  A system only shows when its folder holds at least one game with a matching file type.
+
+
+2. CHANGE THE EMULATOR (CORE) FOR A GAME OR A SYSTEM
+----------------------------------------------------
+  Yes, you are allowed to change it. Every system has a DEFAULT (section 6). You can pick another
+  one where section 6 shows an "or:" line.
+
+  It is NOT in the Start menu. You change it at the moment you start a game:
+
+  a. Choose a game and HOLD button 1 (A). Do not let go.
+     (The game's picture shows for 1.5 seconds. Holding any button opens the options.)
+  b. The LAUNCH OPTIONS menu opens:
+       EMULATOR               AUTO, STANDALONE or RETROARCH
+                              (only when the system has both kinds)
+       CORE                   AUTO or one of the cores for this system
+                              (only when there are two or more)
+       FOR THE WHOLE SYSTEM   off = only this game.   on = every game of this system.
+  c. Choose START to save your choice and play. CANCEL or button 2 (B) goes back without saving.
+
+  To go back to the default: open the same menu and set AUTO.
+  (If you chose it for one game AND for the system, the game's own choice wins.)
+
+  If the screen says "NO OTHER EMULATOR OR CORE FOR THIS GAME", there is only one.
+
+  Your choices are saved in choices.txt, next to this file.
+
+  By computer instead: add a line to choose.txt (same folder as this file).
+       atarilynx core = mednafen_lynx      every Atari Lynx game
+       arcade core = fbalpha2012           the Arcade lists
+       kof97.zip core = fbalpha2012        one game only
+       c64 = retroarch                     RetroArch instead of the own program
+  If the chosen core crashes, ES tries the others.
+
+  "(own program)" in section 6 means a separate emulator, not a RetroArch core. If it is not
+  installed, the first RetroArch core of the "or:" line is used.
+
+
+3. BIOS FILES
+-------------
+  Put BIOS files in   roms_pandory/bios/   (ES creates this folder).
+  Examples: tos.img (Atari ST), lynxboot.img (Atari Lynx), Amiga Kickstarts.
+
+  ONE EXCEPTION: the FBA 2012 and MAME 2003 arcade cores only find neogeo.zip and pgm.zip in the
+  same folder as the games. Keep a copy there too.
+
+  Doom: an add-on WAD also needs its base game WAD (doom.wad, doom2.wad ...) in roms_pandory/doom/.
+
+
+4. CONTROLS, TATE, USB AUDIO
+----------------------------
+Controls in the menu
+  Arrows move, button 1 (A) chooses, button 2 (B) goes back, Start (1) opens the menu, Select
+  (I) is Select. Player 2's keys work too. A joystick or gamepad works without setting it up:
+  first stick or d-pad, A/B, Start, Select. CONFIGURE INPUT changes that.
+
+TATE mode (turned screen), per game
+  On an Arcade or MAME 2010 game press Select > TATE (THIS GAME): OFF, 90 RIGHT or 90 LEFT. The
+  game is turned and the stick turns with it (left/right become up/down). Remembered for that
+  game. If it is upside down, choose the other one. MAME 2010 needs nothing extra. Arcade TATE
+  needs your own RetroArch (section 7g); with the stock one the game runs unrotated.
+
+USB audio
+  Plug in a USB audio adapter, then Start > USB AUDIO. The cabinet is muted and sound plays on
+  the adapter until you choose it again or restart. The kernel drivers are GPL-2.0
+  (pandory/drivers: licence and source notes).
+
+
+5. IF SOMETHING IS WRONG
+------------------------
+ - A system is missing:  is its folder spelled as in section 6, and does it
+   hold files with the right extension? (es.log: "systems: N from systems.txt")
+ - A game does not start: launch.log shows the rule, the command and the
+   exit code of the last start.
+ - ES crashes: es.log ends with a "*** CRASH" block. Send es.log, launch.log.
+ - Names/pictures wrong: names.txt (names), movies/ (pictures, videos).
+ - Reset ES settings: delete home/.emulationstation/es_settings.cfg.
+ - No network at start (net.log "no lease") is normal without a USB-Ethernet
+   adapter; it only matters for the scraper.
+
+Picture and sound problems
+  ES uses the screen's own resolution (checked on a PC at 640x480, 1280x720 and 320x240). If
+  something is wrong: create an empty file pandory/es/debug on the card, start the console, wait
+  2 minutes while moving the joystick, then send es.log, launch.log, es-debug.log,
+  es-audio-debug.log and es-input-*.bin from pandory/es. Delete the file "debug" afterwards.
+
+
+6. LIST OF ALL SYSTEMS: FOLDER AND DEFAULT EMULATOR
+---------------------------------------------------
+"or:" = what else you can choose (section 2). Without an "or:" line there is only the default.
+Ports are not listed here: they are in the Ports list in ES.
+
+A) Folders in the top level of the card
+
+SYSTEM                      FOLDER             DEFAULT emulator
+-------------------------   ----------------   ------------------------
+
+Arcade (roms)               roms               mame2003
+    or:    fbalpha2012, mame2003_plus, fbneo, mame2000, mame2003_midway, fbalpha2012_cps1,
+           fbalpha2012_cps2, fbalpha2012_cps3, fbalpha2012_neogeo
+    files: .zip
+
+NES                         roms               fceumm
+    or:    nestopia, quicknes
+    files: .zip
+
+Super Nintendo (roms)       roms               snes9x (own program)
+    or:    RetroArch: snes9x2002, snes9x2005, snes9x2010, snes9x, snes9x2005_plus, chimerasnes
+    files: .zip
+
+Mega Drive (roms)           roms               genesisplusgx
+    or:    picodrive, genesis_plus_gx_wide, clownmdemu
+    files: .zip
+
+Other consoles              roms               picked by file type
+    files: .zip
+
+Arcade (FBA 2012)           roms_fba2012       fbalpha2012
+    or:    mame2003, mame2003_plus, fbneo, mame2000, mame2003_midway, fbalpha2012_cps1,
+           fbalpha2012_cps2, fbalpha2012_cps3, fbalpha2012_neogeo
+    files: .zip
+
+Arcade (MAME 2003)          roms_mame2003      mame2003
+    or:    fbalpha2012, mame2003_plus, fbneo, mame2000, mame2003_midway, fbalpha2012_cps1,
+           fbalpha2012_cps2, fbalpha2012_cps3, fbalpha2012_neogeo
+    files: .zip
+
+NES / Famicom               roms_fc            fceumm
+    or:    nestopia, quicknes
+    files: .nes .fds .unf .unif .zip
+
+Super Nintendo              roms_sfc           snes9x (own program)
+    or:    RetroArch: snes9x2002, snes9x2005, snes9x2010, snes9x, snes9x2005_plus, chimerasnes
+    files: .sfc .smc .swc .fig .zip
+
+Mega Drive                  roms_md            genesisplusgx
+    or:    picodrive, genesis_plus_gx_wide, clownmdemu
+    files: .md .gen .smd .bin .sms .gg .zip
+
+Arcade (MAME 2010)          roms/mame2010      MAME 2010 (own program)
+    files: .zip
+
+B) Folders inside roms_pandory/   (for example roms_pandory/atarilynx), sorted by system name
+
+SYSTEM                      FOLDER             DEFAULT emulator
+-------------------------   ----------------   ------------------------
+
+Amiga                       amiga              puae
+    files: .adf .adz .dms .ipf .lha .uae .zip
+
+Amiga 1200                  amiga1200          puae
+    files: .adf .adz .dms .ipf .lha .uae .hdf .zip
+
+Amstrad CPC                 amstradcpc         cap32
+    or:    crocods
+    files: .dsk .sna .tap .cdt .cpr .kcr .m3u .zip
+
+Arcade                      arcade             mame2003
+    or:    fbalpha2012, mame2003_plus, fbneo, mame2000, mame2003_midway, fbalpha2012_cps1,
+           fbalpha2012_cps2, fbalpha2012_cps3, fbalpha2012_neogeo
+    files: .zip .7z
+
+Arcade (discrete logic)     dice               dice
+    files: .zip .dmy
+
+Arcadia 2001                arcadia            amiarcadia
+    files: .bin .tvc .zip
+
+Arduboy                     arduboy            ardens
+    or:    arduous
+    files: .hex .arduboy .zip
+
+Atari 2600                  atari2600          stella2014
+    files: .a26 .bin .zip
+
+Atari 5200                  atari5200          a5200
+    files: .a52 .bin .zip
+
+Atari 7800                  atari7800          prosystem
+    files: .a78 .bin .zip
+
+Atari 800                   atari800           atari800
+    files: .atr .xex .bin .car .rom .zip
+
+Atari Jaguar                atarijaguar        virtualjaguar
+    files: .j64 .jag .rom .abs .cof .zip
+
+Atari Lynx                  atarilynx          handy
+    or:    mednafen_lynx, gearlynx
+    files: .lnx .lyx .o .zip
+
+Atari ST                    atarist            hatari
+    files: .st .stx .msa .dim .ipf .zip
+
+Capcom Play System          cps1               fbalpha2012_cps1
+    or:    fbalpha2012, fbneo, mame2003
+    files: .zip
+
+Capcom Play System II       cps2               fbalpha2012_cps2
+    or:    fbalpha2012, fbneo, mame2003
+    files: .zip
+
+Capcom Play System III      cps3               fbalpha2012_cps3
+    or:    fbalpha2012, fbneo
+    files: .zip
+
+Cave Story                  cavestory          nxengine
+    files: .exe
+
+ChaiLove                    chailove           chailove
+    files: .chai .chailove .zip
+
+Channel F                   channelf           freechaf
+    files: .chf .bin .zip
+
+CHIP-8                      chip8              jaxe
+    files: .ch8 .sc8 .xo8 .zip
+
+ColecoVision                coleco             gearcoleco
+    or:    jollycv, bluemsx
+    files: .col .cv .rom .bin .zip
+
+Commodore 128               c128               vice_x128
+    files: .d64 .d71 .d81 .t64 .prg .crt .tap .zip
+
+Commodore 64                c64                vice (own program)
+    or:    RetroArch: frodo
+    files: .d64 .t64 .prg .crt .tap .x64 .zip
+
+CreatiVision / My Vision    creativision       jollycv
+    files: .myv .rom .bin .zip
+
+Dinothawr                   dinothawr          dinothawr
+    files: .game
+
+DirkSimple (laserdisc)      dirksimple         dirksimple
+    files: .dirksimple .ogv .zip
+
+Doom                        doom               prboom
+    files: .wad .iwad .pwad .zip
+
+DOS                         dos                dosbox_svn
+    files: .exe .com .bat .conf .cue .iso .zip
+
+Dreamcast VMU               vmu                vemulator
+    files: .vms .dci .bin .zip
+
+Elektronika BK              bk                 bk
+    files: .bin .zip
+
+Enterprise / TVC            ep128              ep128emu_core
+    files: .img .dsk .tap .trn .128 .bas .cas .cdt .tzx .zip
+
+Flashback                   flashback          reminiscence
+    files: .map .zip
+
+Game & Watch                gameandwatch       gw
+    files: .mgw .zip
+
+Game Boy                    gb                 gambatte
+    or:    gearboy, sameboy, mgba
+    files: .gb .zip
+
+Game Boy (2 players)        gblink             tgbdual
+    files: .gb .gbc .zip
+
+Game Boy Advance            gba                mgba
+    or:    gpsp, vba_next
+    files: .gba .zip
+
+Game Boy Color              gbc                gambatte
+    or:    gearboy, sameboy, mgba
+    files: .gbc .gb .zip
+
+Game Gear                   gamegear           genesisplusgx
+    or:    gearsystem, smsplus, picodrive
+    files: .gg .zip
+
+Game Music                  gme                gme
+    files: .ay .gbs .gym .hes .kss .nsf .nsfe .sap .spc .vgm .vgz .zip
+
+Genesis (PicoDrive)         genesis            picodrive
+    or:    genesisplusgx, genesis_plus_gx_wide, clownmdemu
+    files: .md .gen .smd .bin .zip
+
+Intellivision               intellivision      freeintv
+    files: .int .bin .rom .zip
+
+Jump 'n Bump                jumpnbump          jumpnbump
+    files: .dat .zip
+
+Karaoke (CD+G)              cdg                pocketcdg
+    files: .cdg
+
+LowRes NX                   lowresnx           lowresnx
+    files: .nx .zip
+
+Lutro                       lutro              lutro
+    files: .lutro .love .zip
+
+Macintosh                   macintosh          minivmac
+    files: .dsk .img .hvf .cmd .zip
+
+Master System               mastersystem       genesisplusgx
+    or:    gearsystem, smsplus, picodrive
+    files: .sms .zip
+
+Mega Drive                  megadrive          genesisplusgx
+    or:    picodrive, genesis_plus_gx_wide, clownmdemu
+    files: .md .gen .smd .bin .zip
+
+Mega Duck                   megaduck           sameduck
+    files: .bin .zip
+
+MicroW8                     microw8            uw8
+    files: .uw8 .wasm .zip
+
+MSX                         msx                bluemsx
+    or:    fmsx
+    files: .rom .mx1 .mx2 .dsk .cas .m3u .zip
+
+Neo Geo                     neogeo             fbalpha2012_neogeo
+    or:    fbneo, fbalpha2012, mame2003
+    files: .zip
+
+Neo Geo (.neo)              neogeo_neo         geolith
+    files: .neo .zip
+
+Neo Geo CD                  neogeocd           neocd
+    files: .cue .chd
+
+Neo Geo Pocket              ngp                mednafen_ngp
+    or:    race
+    files: .ngp .ngc .ngpc .npc .zip
+
+NES                         nes                fceumm
+    or:    nestopia, quicknes
+    files: .nes .fds .unf .unif .zip
+
+Nintendo DS                 nds                desmume2015
+    files: .nds .zip
+
+Oberon                      oberon             oberon
+    files: .dsk .zip
+
+Odyssey 2 / Videopac        odyssey2           o2em
+    files: .bin .zip
+
+OutRun (Cannonball)         outrun             cannonball
+    files: .game
+
+Palm OS                     palm               mu
+    files: .prc .pqa .img .pdb .zip
+
+PC 386                      pc386              my386
+    files: .img .iso .m3u .zip
+
+PC Engine                   pce                mednafen_pce_fast
+    or:    mednafen_supergrafx, geargrafx
+    files: .pce .sgx .cue .zip
+
+PC-88                       pc88               quasi88
+    files: .d88 .m3u .zip
+
+PC-98                       pc98               nekop2
+    files: .d98 .fdi .fdd .hdi .hdm .d88 .xdf .zip
+
+Philips P2000T              p2000t             m2000
+    files: .cas .zip
+
+PICO-8                      pico8              retro8
+    files: .p8 .png .zip
+
+PlayStation                 psx                pcsx_rearmed
+    files: .cue .chd .pbp .m3u .iso .img
+
+Pokemon Mini                pokemini           pokemini
+    files: .min .zip
+
+PuzzleScript                puzzlescript       puzzlescript
+    files: .pz .pzp .zip
+
+Quake                       quake              tyrquake
+    files: .pak
+
+Rick Dangerous              rickdangerous      xrick
+    files: .zip
+
+SAM Coupe                   samcoupe           simcp
+    files: .dsk .mgt .sad .zip
+
+ScummVM                     scummvm            scummvm
+    files: .scummvm
+
+Sega 32X                    32x                picodrive
+    files: .32x .bin .zip
+
+Sega CD                     segacd             genesisplusgx
+    or:    picodrive, genesis_plus_gx_wide, clownmdemu
+    files: .cue .chd .iso .m3u
+
+Sega SG-1000                sg1000             genesisplusgx
+    or:    gearsystem, bluemsx, picodrive
+    files: .sg .zip
+
+Sharp X1                    x1                 x1
+    files: .dx1 .2d .2hd .d88 .zip
+
+Sharp X68000                x68000             px68k
+    files: .dim .xdf .hdm .d88 .hdf .m3u .zip
+
+Sinclair ZX81               zx81               81
+    files: .p .tzx .t81 .zip
+
+Super Cassette Vision       scv                emuscv
+    files: .cart .bin .rom .zip
+
+Super Nintendo              snes               snes9x2002
+    or:    snes9x2005, snes9x2010, snes9x, snes9x2005_plus, chimerasnes
+    files: .sfc .smc .swc .fig .zip
+
+SuperGrafx                  supergrafx         mednafen_supergrafx
+    or:    geargrafx
+    files: .pce .sgx .cue .chd .zip
+
+Tamagotchi                  tamagotchi         tamalibretro
+    files: .bin .b .zip
+
+Thomson MO/TO               thomson            theodore
+    files: .fd .sap .k7 .m7 .m5 .rom .zip
+
+TI-83                       ti83               numero
+    files: .8xp .8xk .8xg .zip
+
+TIC-80                      tic80              tic80
+    files: .tic .zip
+
+Tomb Raider                 tombraider         openlara
+    files: .phd .psx .tr2 .sat
+
+Uzebox                      uzebox             uzem
+    files: .uze .zip
+
+VaporSpec                   vaporspec          vaporspec
+    files: .vaporbin .zip
+
+Vectrex                     vectrex            vecx
+    files: .vec .bin .zip
+
+Virtual Boy                 vb                 mednafen_vb
+    files: .vb .vboy .zip
+
+WASM-4                      wasm4              wasm4
+    files: .wasm .zip
+
+Watara Supervision          supervision        potator
+    files: .sv .bin .zip
+
+Wolfenstein 3D              wolf3d             ecwolf
+    files: .wl6 .wl1 .sod .sdm .n3d .pk3 .zip
+
+WonderSwan                  wonderswan         mednafen_wswan
+    files: .ws .wsc .pc2 .zip
+
+Z-Machine                   zmachine           mojozork
+    files: .z1 .z3 .dat .zip
+
+ZX Spectrum                 zxspectrum         fuse
+    files: .tzx .tap .z80 .rzx .scl .trd .dsk .sna .szx .zip
+
+
+7. FOR TINKERERS
+----------------
+You do not need this to play. After any change: quit ES and start it again.
+
+7a. Where everything comes from
+-------------------------------
 What you see              Comes from                               You edit?
 ------------------------  ---------------------------------------  ---------
 The list of systems       systems.txt (+ #ES-SYSTEM: script lines)  yes
@@ -34,24 +522,24 @@ Pictures / videos         <card>/movies/<name>.png|.jpg|.mp4 ...    copy in
 Files made for you at each start (never edit, they are overwritten):
    systems.merged, home/.emulationstation/names_auto.txt, es_systems.cfg,
    choices.txt (written by the in-game option menu).
-Start-up speed: es.log has 'es timing' lines (window, systems, ready, slow systems, zips classified).
-The zip class cache (home/.emulationstation/zipclass3.txt) is saved right after the first start, so later
+Start-up speed: es.log has 'es timing' lines (window, systems, ready, slow systems, zips
+classified).
+The zip class cache (home/.emulationstation/zipclass3.txt) is saved right after the first start, so
+later
 starts only look at NEW zips (on up to 4 cores).
 Logs (look here when something is wrong): es.log, launch.log, net.log, and
    the emulator's own log (snes9x.log, vice.log, mame.log ...).
 
-
-2. ADD A PORT  (a game that is one program: OutRun, Simpsons, TMNT ...)
------------------------------------------------------------------------
+7b. Add a port (a game that is one program)
+-------------------------------------------
 Copy its launcher script into roms_pandory/scripts/. It shows in the Ports
 list at the next start. Optional first lines in the script:
    #ES-NAME: Nice Title      title in the list
    #ES-HIDE                  keep a helper script out of the list
 Picture/video: movies/<scriptname without .sh>.png or .mp4
 
-
-3. ADD A SYSTEM  (an emulator that plays many games: DOSBox, a new console)
-----------------------------------------------------------------------------
+7c. Add a system
+----------------
 Add ONE line to systems.txt (six columns separated by " ; "):
 
    name ; Full name ; folder on the card ; extensions ; how to start ; options
@@ -69,15 +557,15 @@ Add ONE line to systems.txt (six columns separated by " ; "):
      platform=arcade  use the real arcade names
      skip=a,b       hide files/folders      videos=yes|no   look for previews
 
-   Example:  dos ; DOS ; roms_pandory/dos ; .zip .conf ; cmd sh "$CARD/roms_pandory/scripts/dosbox.sh" %ROM% ; theme=default
+   Example:  dos ; DOS ; roms_pandory/dos ; .zip .conf ; cmd sh
+   "$CARD/roms_pandory/scripts/dosbox.sh" %ROM% ; theme=default
 
 Alternative: put the same line (starting #ES-SYSTEM:) at the top of the
 launcher script itself. systems.txt wins if both define the same name.
 An empty list is hidden: the system appears once its folder holds games.
 
-
-4. WHICH EMULATOR RUNS A GAME
------------------------------
+7d. Which emulator runs a game
+------------------------------
 In this order, the first match wins:
  1. a rule for that game in emulators.txt   rom:NAME.zip = ...
  2. the rule of the system in systems.txt
@@ -86,20 +574,13 @@ Then, if the rule offers BOTH standalone and RetroArch:
  a. a line in choose.txt (yours:  snes = retroarch,  c64 = standalone ...)
  b. the choice made in the menu (choices.txt)
  c. otherwise standalone, if installed
-Launch menu: when you start a game ES shows its picture and name for 1.5 s.
-Just wait = default. HOLD any button = menu: EMULATOR (auto / standalone /
-retroarch, only if both are installed) and CORE (auto or one of the cores in
-the system's retroarch line, e.g. arcade: mame2003 fbalpha2012 mame2003_plus),
-for this game or the whole system. B cancels.
-By hand (choose.txt):   arcade core = fbalpha2012     or     kof97.zip core = fbalpha2012
-The chosen core is tried first; the others follow if it crashes.
 
-
-5. SETTINGS
------------
+7e. Settings file
+-----------------
 home/.emulationstation/es_settings.cfg  (delete it to reset):
    ThemeSet            crt | pandory
-   PreloadUI           true = build every system's list at start (slower start); default false: built when opened
+   PreloadUI           true = build every system's list at start (slower start); default false:
+   built when opened
    LaunchMenu          false = no splash/menu
    LaunchDelay         ms the splash is shown (default 1500; 0 = off)
    LaunchHold          ms you must hold for the menu (default 500)
@@ -109,73 +590,27 @@ es.sh switches (environment variables):
    ES_VIDEO_THREADS=2       decoder threads 1-4
    ES_EXIT_ON_LAUNCH=1      ES closes while a game runs
 
-
-6. RETROARCH GAMES AND pandory.xml
-----------------------------------
-ES does not read pandory.xml itself. For RetroArch games ES starts the stock
-launcher, which reads it - so cores, keymaps, rotation, speed and scanlines
-work exactly as in the stock menu. Standalone emulators and ports ignore it.
-
-
-7. HOOKS
---------
+7f. Hooks
+---------
 hooks/onstart.sh <system> <rom>             runs before a game
 hooks/onend.sh   <system> <rom> <exit code>  runs after a game
 Plain shell scripts; output goes to es.log. No file = nothing happens.
 
+7g. RetroArch
+-------------
+  When your RetroArch package is on the card (pandory/retroarch and
+  roms_pandory/scripts/zzzredirect.sh),
+  games run in it. Without it they run in the stock RetroArch, which reads <card>/pandory.xml as the
+  stock menu does. pandory/es/launch.log says which one was used.
+  A core named for a game in pandory.xml is tried first; a choice from the launch menu goes before
+  it.
+  At start ES copies this box's RetroArch settings into pandory/retroarch when they are missing.
 
-8. IF SOMETHING IS WRONG
-------------------------
- - A system is missing:  is its folder spelled as in systems.txt, and does it
-   hold files with the right extension? (es.log: "systems: N from systems.txt")
- - A game does not start: launch.log shows the rule, the command and the
-   exit code of the last start.
- - ES crashes: es.log ends with a "*** CRASH" block. Send es.log, launch.log.
- - Names/pictures wrong: names.txt (names), movies/ (pictures, videos).
- - Reset ES settings: delete home/.emulationstation/es_settings.cfg.
- - No network at start (net.log "no lease") is normal without a USB-Ethernet
-   adapter; it only matters for the scraper.
+mpv (video previews)
+  This zip includes mpv 0.35.1 in pandory/mpv and "mpv-launch" in the menu, so nothing has to be
+  installed first. If you already have mpv on the card, its files are
+  replaced (including pandory/mpv/conf).
 
 More detail: HOW-IT-WORKS.txt.  History: CHANGELOG.txt.
 Credits and licences: licenses/ (EmulationStation MIT; CRT theme CC-BY-NC-SA
 by Anthony Caccese, after Carbon by Eric Hettervik).
-
-Picture and sound problems
-  ES uses the screen's own resolution (checked on a PC at 640x480, 1280x720 and 320x240).
-  If something is wrong: create an empty file pandory/es/debug on the card, start the console, wait 2 minutes
-  while moving the joystick, then send es.log, launch.log, es-debug.log, es-audio-debug.log and es-input-*.bin
-  from pandory/es. Delete the file "debug" afterwards.
-
-TATE mode (turned screen), per game
-  On an Arcade or MAME 2010 game press Select > TATE (THIS GAME): OFF, 90 RIGHT or 90 LEFT. The game is turned and the
-  stick turns with it (left/right become up/down). Remembered for that game. If it is upside down, choose the other one.
-  MAME 2010 needs nothing extra. Arcade TATE needs your own RetroArch (below); with the stock one the game runs unrotated.
-
-RetroArch
-  When the RetroArch package is on the card (pandory/retroarch and roms_pandory/scripts/zzzredirect.sh), games run in it.
-  Without it they run in the stock RetroArch, as before. pandory/es/launch.log says which one was used.
-
-RetroArch settings
-  At start ES copies this box's RetroArch settings into pandory/retroarch when they are missing.
-
-Rom folders
-  ES does not create rom folders. ROM-FOLDERS.txt (next to this file) lists the folder and default core for every system: make the ones you
-  want, for example roms_pandory/nes or roms_pandory/atarilynx, and copy the games in. A list appears once its folder has a
-  game.
-  BIOS files (Atari ST: tos.img, Kickstarts ...) go in roms_pandory/bios/, as on Pandory (ES makes that folder).
-  Exception: the FBA 2012 and MAME 2003 arcade cores only read neogeo.zip / pgm.zip from the games' own folder, so keep a
-  copy there too (FBNeo and Geolith find them in roms_pandory/bios/). Ports are in the Ports list.
-  On a game, the launch menu lets you pick another core where a system has several.
-
-USB audio
-  Plug in a USB audio adapter, then Start > USB AUDIO. The cabinet is muted and sound plays on the adapter until you choose it
-  again or restart. The kernel drivers are GPL-2.0 (pandory/drivers: licence and source notes).
-
-Controls in the menu
-  Arrows move, button 1 (A) chooses, button 2 (B) goes back, Start (1) opens the menu, Select (I) is Select.
-  Player 2's keys work too. A joystick or gamepad works without setting it up: first stick or d-pad, A/B, Start,
-  Select. CONFIGURE INPUT changes that.
-
-mpv (video previews)
-  This zip includes mpv 0.35.1 in pandory/mpv and "mpv-launch" in the menu, so nothing has to be installed first.
-  If you already have mpv on the card, its files are replaced (including pandory/mpv/conf).
