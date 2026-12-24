@@ -34,6 +34,7 @@ say "memory before: $(grep MemAvailable /proc/meminfo)"
 # which programs hold the sound card right now (a busy card means no sound in the game)
 sndusers() { for P in /proc/[0-9]*; do ls -l "$P/fd" 2>/dev/null | grep -q '/dev/snd/pcm' && echo "$(cat "$P/comm" 2>/dev/null)($(basename "$P"))"; done | tr '\n' ' '; }
 say "sound card used by: $(sndusers)"
+FREED="$(sh "$ES_DIR/sound-free.sh" "$ES_DIR" 2>&1)"; [ -n "$FREED" ] && say "$FREED"
 # sound set-up of the stock menu: before EVERY game (cheap, and the stock menu may have changed it since), then what the mixer says
 if [ ! -f /tmp/es-sound.done ]; then sh "$ES_DIR/sound.sh" >> "$LOG" 2>&1 && touch /tmp/es-sound.done; fi   # once per boot, again only if it failed
 say "sound: Playback Path value $(amixer cget name='Playback Path' 2>/dev/null | grep ': values=' | tr -d ' ') (3 = HP), $(amixer sget Master 2>/dev/null | tail -n 1 | tr -s ' ')"

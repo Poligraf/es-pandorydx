@@ -6,7 +6,17 @@ LOG="$ES_DIR/net.log"
 RESOLV="${NET_RESOLV:-/etc/resolv.conf}"
 NAME=api.thegamesdb.net
 [ -e "$ES_DIR/nonet" ] && exit 0
-echo "net: $(date)" > "$LOG"
+[ -f "$LOG" ] && [ "$(wc -c < "$LOG")" -lt 40000 ] || : > "$LOG"   # earlier attempts of this and former starts are kept
+echo "=== net: $(date)" >> "$LOG"
+PROBLEM=/tmp/es-net.problem; rm -f "$PROBLEM"   # the scraper shows this line when a download fails
+usb_list() {
+    echo "USB devices:"
+    for U in /sys/bus/usb/devices/*; do
+        [ -f "$U/idVendor" ] && echo "  $(basename "$U") $(cat "$U/idVendor"):$(cat "$U/idProduct") $(cat "$U/product" 2>/dev/null)"
+    done
+    echo "interfaces: $(ls /sys/class/net | tr '\n' ' ')"
+    dmesg 2>/dev/null | grep -i -E 'usb|eth|asix|r8152|cdc|rndis' | tail -n 15
+}
 stamp() { echo "[$(cut -d' ' -f1 /proc/uptime) s] $1" >> "$LOG"; }
 stamp "start"
 alive() { [ -f "$ES_DIR/es.pid" ]; }   # false once a game has been started: then nothing here may run
@@ -30,14 +40,21 @@ if ! has_ip; then
         lsmod | grep -q "^$m " && continue
         insmod "$MODS/$m.ko" >> "$LOG" 2>&1 || echo "insmod $m failed" >> "$LOG"
     done
-    sleep 2
+    for N in 1 2 3 4 5 6 7 8 9 10; do   # the adapter can take a while to appear
+        sleep 1
+        ls /sys/class/net | grep -q -E '^(eth|usb|enx)' && break
+    done
     alive || exit 0
     for I in $(ls /sys/class/net | grep -E '^(eth|usb|enx)'); do
         dhcp "$I"
         has_ip && break
     done
 fi
-if ! has_ip; then echo "no address: cable or adapter missing?" >> "$LOG"; exit 1; fi
+if ! has_ip; then
+    if ls /sys/class/net | grep -q -E '^(eth|usb|enx)'; then WHY="the adapter got no address: check the cable and the router"
+    else WHY="no network adapter found: plug the USB Ethernet adapter in again"; fi
+    echo "no address: $WHY" >> "$LOG"; echo "$WHY" > "$PROBLEM"; usb_list >> "$LOG"; exit 1
+fi
 alive || exit 0
 stamp "address"
 if ! resolves; then
@@ -65,6 +82,7 @@ else
     elif ! ping -c 1 -W 3 1.1.1.1 > /dev/null 2>&1; then WHY="the router answers but the internet (1.1.1.1) does not"
     else WHY="the internet answers but no name server does"; fi
     echo "network: NOT usable for scraping: $WHY" >> "$LOG"
+    echo "$WHY" > "$PROBLEM"
 fi
 stamp "name lookup checked"
 # the clock starts at 1970 without a battery: certificates need the date (NTP; failing that the front end skips the date check)

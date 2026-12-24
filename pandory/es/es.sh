@@ -95,6 +95,7 @@ rm -f /tmp/es-restart /tmp/es-sysrestart /tmp/es-shutdown /tmp/es-net.started /t
 # diagnostics: while the file pandory/es/debug exists, screen and controller details go to pandory/es/es-debug.log
 [ -e "$ES_DIR/debug" ] && sh "$ES_DIR/debug.sh" "$ES_DIR" > /dev/null 2>&1 &
 while :; do
+    sh "$ES_DIR/sound-free.sh" "$ES_DIR" >> "$LOG" 2>&1   # before ES opens the sound card
     echo "starting es at uptime $(cut -d' ' -f1 /proc/uptime) s" >> "$LOG"
     ./es --no-splash $RESARG >> "$LOG" 2>&1 &
     ESPID=$!

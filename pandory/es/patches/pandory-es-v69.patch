@@ -1,0 +1,30 @@
+diff -ruN es-tate/es-core/src/HttpReq.cpp es-tate/es-core/src/HttpReq.cpp
+--- es-tate/es-core/src/HttpReq.cpp	2026-12-24 22:52:47.572803315 +1300
++++ es-tate/es-core/src/HttpReq.cpp	2026-12-24 23:03:09.334574099 +1300
+@@ -42,6 +42,7 @@
+ #include <mutex>
+ #include <thread>
+ #include <cstdlib>
++#include <cstring>
+ 
+ struct HttpReq::State
+ {
+@@ -96,7 +97,17 @@
+ 	if(rc != CURLE_OK)
+ 	{
+ 		st->error = std::string("network error: ") + (err[0] ? err : curl_easy_strerror(rc));
+-		if(time(NULL) < 1704067200)
++		// Pandory: say what is wrong with the network, when net.sh found out
++		std::string why;
++		if(FILE* f = fopen("/tmp/es-net.problem", "r"))
++		{
++			char line[160];
++			if(fgets(line, sizeof(line), f)) why.assign(line, strcspn(line, "\n"));
++			fclose(f);
++		}
++		if(!why.empty())
++			st->error = "no network: " + why + " (see net.log)";
++		else if(time(NULL) < 1704067200)
+ 			st->error += " (the clock says before 2024, so certificates cannot be checked: the date must be set, see net.log)";
+ 		st->status = HttpReq::REQ_IO_ERROR;
+ 	}

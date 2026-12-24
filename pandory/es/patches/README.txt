@@ -11,3 +11,4 @@ v65: then pandory-es-v65.patch (regressions fixed after v64, larger help text on
 v66: then pandory-es-v66.patch (game options on the hold-Start screen; no Select button needed).
 v67: then pandory-es-v67.patch (search and list options in the Start menu).
 v68: then pandory-es-v68.patch (downloads wait while the network is starting).
+v69: then pandory-es-v69.patch (network problem shown by the scraper).
