@@ -7,43 +7,57 @@
 ESD="$1"; CARD="$2"
 SCR="$CARD/roms_pandory/scripts"
 MERGED="$ESD/systems.merged"
+# This part starts as few programs as possible: each costs the box several thousandths of a second.
+NL="
+"; TAB="$(printf '\t')"
+trim() { T="$1"; while :; do case "$T" in " "*|"$TAB"*) T="${T#?}" ;; *" "|*"$TAB"|*"$CR") T="${T%?}" ;; *) return ;; esac; done; }
+CR="$(printf '\r')"
+HDR="$(grep -H '^#ES-' "$SCR"/*.sh 2>/dev/null)"          # every header line of every script: "path:#ES-..."
+NAMES="$NL"                                                # the names systems.txt has
+while IFS= read -r L; do case "$L" in *";"*) trim "${L%%;*}"; NAMES="$NAMES$T$NL" ;; esac; done < "$ESD/systems.txt"
 { cat "$ESD/systems.txt"
-  for F in "$SCR"/*.sh; do
-      [ -f "$F" ] || continue
-      sed -n 's/^#ES-SYSTEM:[ \t]*//p' "$F" | while IFS= read -r L; do
-          N="$(echo "${L%%;*}" | sed 's/^ *//; s/ *$//')"
-          grep -q "^[ ]*$N[ ]*;" "$ESD/systems.txt" || echo "$L"
-      done
-  done; } > "$MERGED"
+  while IFS= read -r L; do
+      case "$L" in *":#ES-SYSTEM:"*) ;; *) continue ;; esac
+      L="${L#*:#ES-SYSTEM:}"; while :; do case "$L" in " "*|"$TAB"*) L="${L#?}" ;; *) break ;; esac; done
+      trim "${L%%;*}"
+      case "$NAMES" in *"$NL$T$NL"*) ;; *) printf '%s\n' "$L" ;; esac
+  done <<EOF
+$HDR
+EOF
+} > "$MERGED.new" && mv "$MERGED.new" "$MERGED"
 # Hypseus: one entry per game folder that has a framefile <folder>/<NAME>.txt  (pandory/hypseus/singe/*, pandory/hypseus/vldp/*,
-# and RetroPie-style roms_pandory/daphne/*.daphne).  The entry is a small file NAME.daphne holding the folder; rebuilt at every start.
+# and RetroPie-style roms_pandory/daphne/*.daphne).  The entry is a small file NAME.daphne holding the folder.
 HY="$CARD/pandory/hypseus"; GD="$ESD/games/hypseus"
-mkdir -p "$GD"
-for F in "$GD"/*.hyp "$GD"/*.daphne; do [ -f "$F" ] && rm -f "$F"; done
+[ -d "$GD" ] || mkdir -p "$GD"
+rm -f "$GD"/*.hyp "$GD"/*.daphne
+GAMES=""
 for D in "$HY"/singe/*/ "$HY"/vldp/*/ "$CARD"/roms_pandory/daphne/*.daphne/; do
-    [ -d "$D" ] || continue; D="${D%/}"; N="$(basename "$D")"; N="${N%.daphne}"
-    [ -f "$D/$N.txt" ] && printf '%s\n' "$D" > "$GD/$N.daphne"
+    [ -d "$D" ] || continue; D="${D%/}"; N="${D##*/}"; N="${N%.daphne}"
+    [ -f "$D/$N.txt" ] && printf '%s\n' "$D" > "$GD/$N.daphne" && GAMES="$GAMES$N$NL"
 done
 HIDE=""
 # a Scripts launcher with the name of a Hypseus game would list that game twice (Ports and Laserdisc)
-if grep -q '^ *hypseus *;' "$MERGED"; then
-    for F in "$SCR"/*.sh; do
-        [ -f "$F" ] || continue; B="$(basename "$F")"; LB="$(echo "${B%.sh}" | tr 'A-Z' 'a-z')"
-        for G in "$GD"/*.daphne; do
-            [ -f "$G" ] || continue; N="$(basename "$G" .daphne | tr 'A-Z' 'a-z')"
-            [ "$N" = "$LB" ] && HIDE="$HIDE,$B"
-        done
-    done
+if [ -n "$GAMES" ] && grep -q '^ *hypseus *;' "$MERGED"; then
+    HIDE="$({ printf '%s' "$GAMES"; echo "//"; for F in "$SCR"/*.sh; do [ -f "$F" ] && echo "${F##*/}"; done; } | awk '
+        $0 == "//" { list = 1; next }
+        !list { game[tolower($0)] = 1; next }
+        { n = $0; sub(/[.]sh$/, "", n); if (tolower(n) in game) printf ",%s", $0 }')"
 fi
-mkdir -p "$ESD/home/.emulationstation" 2>/dev/null
-: > "$ESD/home/.emulationstation/names_auto.txt"
-for F in "$SCR"/*.sh; do
-    [ -f "$F" ] || continue
-    B="$(basename "$F")"
-    grep -q '^#ES-HIDE\|^#ES-SYSTEM:' "$F" && HIDE="$HIDE,$B"   # a script that defines a system is a launcher, not a game
-    T="$(sed -n 's/^#ES-NAME:[ \t]*//p' "$F" | head -n 1 | sed 's/[ \t\r]*$//')"
-    [ -n "$T" ] && printf '%s\t%s\n' "${B%.sh}" "$T" >> "$ESD/home/.emulationstation/names_auto.txt"
-done
+[ -d "$ESD/home/.emulationstation" ] || mkdir -p "$ESD/home/.emulationstation" 2>/dev/null
+LASTN=""; LASTH=""
+while IFS= read -r L; do
+    case "$L" in *":#ES-"*) ;; *) continue ;; esac
+    F="${L%%:#ES-*}"; B="${F##*/}"; L="${L#"$F":}"
+    case "$L" in
+        "#ES-HIDE"*|"#ES-SYSTEM:"*)   # a script that defines a system is a launcher, not a game
+            [ "$B" = "$LASTH" ] || HIDE="$HIDE,$B"; LASTH="$B" ;;
+        "#ES-NAME:"*)
+            [ "$B" = "$LASTN" ] && continue; LASTN="$B"
+            trim "${L#"#ES-NAME:"}"; [ -n "$T" ] && printf '%s\t%s\n' "${B%.sh}" "$T" ;;
+    esac
+done > "$ESD/home/.emulationstation/names_auto.txt" <<EOF
+$HDR
+EOF
 # Written for old BusyBox awk too: no \t inside regular expressions, no "&" in replacement strings, no ternary inside a concatenation.
 # Tabs and carriage returns in the list are turned into spaces first.
 tr '\t\r' '  ' < "$MERGED" | awk -F';' -v card="$CARD" -v esd="$ESD" -v hide="$HIDE" '

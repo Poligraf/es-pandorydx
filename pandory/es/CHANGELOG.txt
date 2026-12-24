@@ -1,5 +1,16 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
+v73
+  - Faster start. ES opens at once with the list of the last start; whether the card changed is checked behind it (by names
+    and contents, not dates: the console's clock starts at 1970). When something changed (a new script, a Laserdisc game),
+    ES opens again once by itself a few seconds later. The start script runs far fewer programs, and ES looks at a third
+    of the files it used to. The first start on a new card is still slow: every game file is read once.
+  - One log file for bug reports: pandory/es/pandory-report.txt (screen, buttons, sound, USB, network, settings, last logs).
+    Written by itself after each start, or with Start > SAVE LOG FOR SUPPORT.
+  - es.log shows every button pressed and what the menu takes it for, the screen mode and the sound card's state.
+  - Scraper: without a network it stops at the first game and says why (it used to run through every game). The adapter is
+    looked for again each time SCRAPER is opened. A game ScreenScraper does not know is no longer an error.
+
 v72
   - No sound when ES starts at boot: cause found. The console's sound program (snd_test) holds the card until the stock
     menu asks it to let go, and ES at boot runs before that menu. ES now sends the same request (sound-release.sh).

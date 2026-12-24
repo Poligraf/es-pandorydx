@@ -133,7 +133,7 @@ USB audio
    hold files with the right extension? (es.log: "systems: N from systems.txt")
  - A game does not start: launch.log shows the rule, the command and the
    exit code of the last start.
- - ES crashes: es.log ends with a "*** CRASH" block. Send es.log, launch.log.
+ - ES crashes: es.log ends with a "*** CRASH" block. Send pandory-report.txt.
  - Names/pictures wrong: names.txt (names), movies/ (pictures, videos).
  - Reset ES settings: delete home/.emulationstation/es_settings.cfg.
  - No network at start (net.log "no lease") is normal without a USB-Ethernet
@@ -141,9 +141,17 @@ USB audio
 
 Picture and sound problems
   ES uses the screen's own resolution (checked on a PC at 640x480, 1280x720 and 320x240). If
-  something is wrong: create an empty file pandory/es/debug on the card, start the console, wait
-  2 minutes while moving the joystick, then send es.log, launch.log, es-debug.log,
-  es-audio-debug.log and es-input-*.bin from pandory/es. Delete the file "debug" afterwards.
+  something is wrong, or buttons or sound do not work on your console:
+    1. Start ES, move the joystick in every direction and press every button once.
+    2. Wait 1 minute (or choose Start > SAVE LOG FOR SUPPORT and wait 10 seconds). If a game is
+       the problem, start that game first and come back to ES.
+    3. Switch off, put the card in a PC and send pandory/es/pandory-report.txt with a line on
+       what went wrong and which console you have.
+  The file holds the screen, buttons, sound, USB, network, settings and the last logs, and the
+  names of the last games played. No passwords; serial and network card numbers are hidden.
+  If we ask for more: create an empty file pandory/es/debug, start the console, wait 2 minutes
+  while moving the joystick, then send es-debug.log, es-audio-debug.log and es-input-*.bin too,
+  and delete the file "debug" afterwards.
 
 
 6. LIST OF ALL SYSTEMS: FOLDER AND DEFAULT EMULATOR
