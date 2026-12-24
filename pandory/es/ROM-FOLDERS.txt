@@ -1,7 +1,10 @@
 ROM folders
 ===========
 ES does not create these: make the ones you want on the card, and copy the games in. A list appears once its folder has a
-game. BIOS files go in the same folder as the games. Several lists can share one folder (roms).
+game. Several lists can share one folder (roms).
+
+BIOS files (Atari ST: tos.img, Amiga Kickstarts, PlayStation ...) go in roms_pandory/bios/, where RetroArch looks for them.
+ES makes that folder. Arcade BIOS zips (neogeo.zip, pgm.zip) go beside the games.
 
 Folder                      List                      Files
 roms                        Arcade (roms)             .zip
