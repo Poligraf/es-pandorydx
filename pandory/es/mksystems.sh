@@ -64,7 +64,7 @@ BEGIN { print "<?xml version=\"1.0\"?>"; print "<systemList>" }
         if (i > 1) exts = exts " "
         exts = exts e[i] " " toupper(e[i])
     }
-    plat = ""; zc = ""; skip = ""; th = "default"; vid = ""
+    plat = ""; zc = ""; skip = ""; th = "default"; vid = ""; into = ""
     m = split(opts, o, " ")
     for (i = 1; i <= m; i++) {
         if (substr(o[i], 1, 9) == "platform=") plat = substr(o[i], 10)
@@ -72,21 +72,31 @@ BEGIN { print "<?xml version=\"1.0\"?>"; print "<systemList>" }
         else if (substr(o[i], 1, 5) == "skip=") skip = substr(o[i], 6)
         else if (substr(o[i], 1, 6) == "theme=") th = substr(o[i], 7)
         else if (substr(o[i], 1, 7) == "videos=") vid = substr(o[i], 8)
+        else if (substr(o[i], 1, 5) == "into=") into = substr(o[i], 6)
     }
     if (dir == "roms_pandory/scripts" && hide != "") skip = skip hide
     if (substr(dir, 1, 3) == "es/") p = esd "/" substr(dir, 4)
     else p = card "/" dir
-    print "\t<system>"
-    print "\t\t<name>" esc(name) "</name>"
-    print "\t\t<fullname>" esc(full) "</fullname>"
-    print "\t\t<path>" esc(p) "</path>"
-    print "\t\t<extension>" esc(exts) "</extension>"
-    print "\t\t<command>sh \"$ES_DIR/launch.sh\" %ROM% %SYSTEM%</command>"
-    if (plat != "") print "\t\t<platform>" esc(plat) "</platform>"
-    if (zc != "") print "\t\t<zipclass>" esc(zc) "</zipclass>"
-    if (skip != "") print "\t\t<skip>" esc(skip) "</skip>"
-    if (vid != "") print "\t\t<videos>" esc(vid) "</videos>"
-    print "\t\t<theme>" esc(th) "</theme>"
-    print "\t</system>"
+    body = "\t\t<path>" esc(p) "</path>\n\t\t<extension>" esc(exts) "</extension>\n"
+    if (zc != "") body = body "\t\t<zipclass>" esc(zc) "</zipclass>\n"
+    if (skip != "") body = body "\t\t<skip>" esc(skip) "</skip>\n"
+    if (vid != "") body = body "\t\t<videos>" esc(vid) "</videos>\n"
+    k++
+    nm[k] = name; to[k] = into; dirs[k] = body
+    head[k] = "\t\t<name>" esc(name) "</name>\n\t\t<fullname>" esc(full) "</fullname>\n"
+    tail[k] = "\t\t<command>sh \"$ES_DIR/launch.sh\" %ROM% %SYSTEM%</command>\n"
+    if (plat != "") tail[k] = tail[k] "\t\t<platform>" esc(plat) "</platform>\n"
+    tail[k] = tail[k] "\t\t<theme>" esc(th) "</theme>\n"
+    if (into == "") own[name] = 1
 }
-END { print "</systemList>" }'
+END {
+    for (i = 1; i <= k; i++) {
+        if (to[i] != "" && own[to[i]]) continue
+        printf "\t<system>\n%s%s%s", head[i], dirs[i], tail[i]
+        for (j = 1; j <= k; j++)
+            if (to[j] == nm[i] && to[j] != "")
+                printf "\t\t<also name=\"%s\">\n%s\t\t</also>\n", nm[j], dirs[j]
+        print "\t</system>"
+    }
+    print "</systemList>"
+}'

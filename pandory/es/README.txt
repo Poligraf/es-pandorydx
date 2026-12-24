@@ -4,6 +4,7 @@ A lighter EmulationStation (RetroPie's 2.12) for the Pandory DX, with video prev
 
 Start it:   stock menu > Scripts > EmulationStation
 Leave it:   Start > Quit
+Help:       Start > HELP (a short version of this file, inside ES)
 
 CONTENTS
   1. Add your games
@@ -26,28 +27,37 @@ CONTENTS
 
   A system only shows when its folder holds at least one game with a matching file type.
 
+  ONE LIST PER CONSOLE. NES, Super Nintendo, Mega Drive and Arcade can have their games in more
+  than one folder (section 6 A). ES shows them together. If the same file name is in two of the
+  folders, only one of them is listed.
+
+  FAVORITES and LAST PLAYED are lists of their own, next to the consoles. Add a favorite with
+  Select on a game > ADD TO FAVORITES. Both lists show even while they are empty.
+
 
 2. CHANGE THE EMULATOR (CORE) FOR A GAME OR A SYSTEM
 ----------------------------------------------------
   Yes, you are allowed to change it. Every system has a DEFAULT (section 6). You can pick another
   one where section 6 shows an "or:" line.
 
-  It is NOT in the Start menu. You change it at the moment you start a game:
-
-  a. Choose a game and HOLD button 1 (A). Do not let go.
-     (The game's picture shows for 1.5 seconds. Holding any button opens the options.)
-  b. The LAUNCH OPTIONS menu opens:
+  THE EASY WAY
+  a. Choose a game and press Select (I).
+  b. Choose DEFAULT EMULATOR:
        EMULATOR               AUTO, STANDALONE or RETROARCH
                               (only when the system has both kinds)
        CORE                   AUTO or one of the cores for this system
                               (only when there are two or more)
-       FOR THE WHOLE SYSTEM   off = only this game.   on = every game of this system.
-  c. Choose START to save your choice and play. CANCEL or button 2 (B) goes back without saving.
+       FOR THE WHOLE SYSTEM   off = only this game.   on = every game of this list.
+  c. Choose SAVE. CANCEL or button 2 (B) goes back without saving.
+
+  WHILE A GAME STARTS
+  Hold button 1 (A) on a game and do not let go: after 1.5 seconds the same menu opens, with
+  START instead of SAVE.
 
   To go back to the default: open the same menu and set AUTO.
   (If you chose it for one game AND for the system, the game's own choice wins.)
 
-  If the screen says "NO OTHER EMULATOR OR CORE FOR THIS GAME", there is only one.
+  If the screen says there is only one emulator, there is nothing to change.
 
   Your choices are saved in choices.txt, next to this file.
 
@@ -77,7 +87,7 @@ CONTENTS
 ----------------------------
 Controls in the menu
   Arrows move, button 1 (A) chooses, button 2 (B) goes back, Start (1) opens the menu, Select
-  (I) is Select. Player 2's keys work too. A joystick or gamepad works without setting it up:
+  (I) opens the options of the chosen game. Player 2's keys work too. A joystick or gamepad works without setting it up:
   first stick or d-pad, A/B, Start, Select. CONFIGURE INPUT changes that.
 
 TATE mode (turned screen), per game
@@ -94,6 +104,8 @@ USB audio
 
 5. IF SOMETHING IS WRONG
 ------------------------
+ - "Last played: yes": the console has no clock, so ES cannot say how long ago. The Last
+   Played list still has the right order.
  - A system is missing:  is its folder spelled as in section 6, and does it
    hold files with the right extension? (es.log: "systems: N from systems.txt")
  - A game does not start: launch.log shows the rule, the command and the
@@ -116,27 +128,34 @@ Picture and sound problems
 "or:" = what else you can choose (section 2). Without an "or:" line there is only the default.
 Ports are not listed here: they are in the Ports list in ES.
 
-A) Folders in the top level of the card
+A) Consoles with one list and several folders (use whichever folder you like)
+
+ARCADE                      default mame2003
+    folders: roms (.zip)    roms_pandory/arcade (.zip .7z)
+    or:    fbalpha2012, mame2003_plus, fbneo, mame2000, mame2003_midway, fbalpha2012_cps1,
+           fbalpha2012_cps2, fbalpha2012_cps3, fbalpha2012_neogeo
+
+NES / FAMICOM               default fceumm
+    folders: roms (.zip)    roms_fc, roms_pandory/nes (.nes .fds .unf .unif .zip)
+    or:    nestopia, quicknes
+
+SUPER NINTENDO
+    folders: roms (.zip)                             default snes9x (own program)
+             roms_sfc (.sfc .smc .swc .fig .zip)          default snes9x (own program)
+             roms_pandory/snes (.sfc .smc .swc .fig .zip) default snes9x2002
+    or:    snes9x2002, snes9x2005, snes9x2010, snes9x, snes9x2005_plus, chimerasnes
+
+MEGA DRIVE / GENESIS
+    folders: roms (.zip)                                      default genesisplusgx
+             roms_md (.md .gen .smd .bin .sms .gg .zip)       default genesisplusgx
+             roms_pandory/megadrive (.md .gen .smd .bin .zip) default genesisplusgx
+             roms_pandory/genesis (.md .gen .smd .bin .zip)   default picodrive
+    or:    genesisplusgx, picodrive, genesis_plus_gx_wide, clownmdemu
+
+B) Other folders in the top level of the card
 
 SYSTEM                      FOLDER             DEFAULT emulator
 -------------------------   ----------------   ------------------------
-
-Arcade (roms)               roms               mame2003
-    or:    fbalpha2012, mame2003_plus, fbneo, mame2000, mame2003_midway, fbalpha2012_cps1,
-           fbalpha2012_cps2, fbalpha2012_cps3, fbalpha2012_neogeo
-    files: .zip
-
-NES                         roms               fceumm
-    or:    nestopia, quicknes
-    files: .zip
-
-Super Nintendo (roms)       roms               snes9x (own program)
-    or:    RetroArch: snes9x2002, snes9x2005, snes9x2010, snes9x, snes9x2005_plus, chimerasnes
-    files: .zip
-
-Mega Drive (roms)           roms               genesisplusgx
-    or:    picodrive, genesis_plus_gx_wide, clownmdemu
-    files: .zip
 
 Other consoles              roms               picked by file type
     files: .zip
@@ -151,22 +170,10 @@ Arcade (MAME 2003)          roms_mame2003      mame2003
            fbalpha2012_cps2, fbalpha2012_cps3, fbalpha2012_neogeo
     files: .zip
 
-NES / Famicom               roms_fc            fceumm
-    or:    nestopia, quicknes
-    files: .nes .fds .unf .unif .zip
-
-Super Nintendo              roms_sfc           snes9x (own program)
-    or:    RetroArch: snes9x2002, snes9x2005, snes9x2010, snes9x, snes9x2005_plus, chimerasnes
-    files: .sfc .smc .swc .fig .zip
-
-Mega Drive                  roms_md            genesisplusgx
-    or:    picodrive, genesis_plus_gx_wide, clownmdemu
-    files: .md .gen .smd .bin .sms .gg .zip
-
 Arcade (MAME 2010)          roms/mame2010      MAME 2010 (own program)
     files: .zip
 
-B) Folders inside roms_pandory/   (for example roms_pandory/atarilynx), sorted by system name
+C) Folders inside roms_pandory/   (for example roms_pandory/atarilynx), sorted by system name
 
 SYSTEM                      FOLDER             DEFAULT emulator
 -------------------------   ----------------   ------------------------
@@ -180,11 +187,6 @@ Amiga 1200                  amiga1200          puae
 Amstrad CPC                 amstradcpc         cap32
     or:    crocods
     files: .dsk .sna .tap .cdt .cpr .kcr .m3u .zip
-
-Arcade                      arcade             mame2003
-    or:    fbalpha2012, mame2003_plus, fbneo, mame2000, mame2003_midway, fbalpha2012_cps1,
-           fbalpha2012_cps2, fbalpha2012_cps3, fbalpha2012_neogeo
-    files: .zip .7z
 
 Arcade (discrete logic)     dice               dice
     files: .zip .dmy
@@ -305,10 +307,6 @@ Game Gear                   gamegear           genesisplusgx
 Game Music                  gme                gme
     files: .ay .gbs .gym .hes .kss .nsf .nsfe .sap .spc .vgm .vgz .zip
 
-Genesis (PicoDrive)         genesis            picodrive
-    or:    genesisplusgx, genesis_plus_gx_wide, clownmdemu
-    files: .md .gen .smd .bin .zip
-
 Intellivision               intellivision      freeintv
     files: .int .bin .rom .zip
 
@@ -330,10 +328,6 @@ Macintosh                   macintosh          minivmac
 Master System               mastersystem       genesisplusgx
     or:    gearsystem, smsplus, picodrive
     files: .sms .zip
-
-Mega Drive                  megadrive          genesisplusgx
-    or:    picodrive, genesis_plus_gx_wide, clownmdemu
-    files: .md .gen .smd .bin .zip
 
 Mega Duck                   megaduck           sameduck
     files: .bin .zip
@@ -358,10 +352,6 @@ Neo Geo CD                  neogeocd           neocd
 Neo Geo Pocket              ngp                mednafen_ngp
     or:    race
     files: .ngp .ngc .ngpc .npc .zip
-
-NES                         nes                fceumm
-    or:    nestopia, quicknes
-    files: .nes .fds .unf .unif .zip
 
 Nintendo DS                 nds                desmume2015
     files: .nds .zip
@@ -441,10 +431,6 @@ Sinclair ZX81               zx81               81
 Super Cassette Vision       scv                emuscv
     files: .cart .bin .rom .zip
 
-Super Nintendo              snes               snes9x2002
-    or:    snes9x2005, snes9x2010, snes9x, snes9x2005_plus, chimerasnes
-    files: .sfc .smc .swc .fig .zip
-
 SuperGrafx                  supergrafx         mednafen_supergrafx
     or:    geargrafx
     files: .pce .sgx .cue .chd .zip
@@ -503,6 +489,7 @@ You do not need this to play. After any change: quit ES and start it again.
 -------------------------------
 What you see              Comes from                               You edit?
 ------------------------  ---------------------------------------  ---------
+The HELP screens         help.txt                                   yes
 The list of systems       systems.txt (+ #ES-SYSTEM: script lines)  yes
 The games in a list       the files in that system's folder,        no (copy
                           scanned at every start                    ROMs in)
@@ -555,6 +542,7 @@ Add ONE line to systems.txt (six columns separated by " ; "):
    options (space separated):
      theme=FOLDER   look of the list (default: default)
      platform=arcade  use the real arcade names
+     into=NAME      show this folder's games in the list NAME instead of a list of its own
      skip=a,b       hide files/folders      videos=yes|no   look for previews
 
    Example:  dos ; DOS ; roms_pandory/dos ; .zip .conf ; cmd sh

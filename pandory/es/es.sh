@@ -87,7 +87,7 @@ echo "display: ${ES_RES:-the screen's own mode}; hdmi $(cat /sys/class/drm/card*
 
 # Loop: the front end runs; when a game is chosen launch.sh stops it and leaves a request in "pending". The game runs
 # here with the front end closed (memory and display are free), then the front end starts again on the same system.
-rm -f "$ES_DIR/pending" "$ES_DIR/pending.sys" "$ES_DIR/es.pid"
+rm -f "$ES_DIR/pending" "$ES_DIR/pending.sys" "$ES_DIR/pending.ret" "$ES_DIR/es.pid"
 # network for the scraper: nothing is loaded at boot (faster start). The USB-Ethernet drivers (pandory/es/drivers) are loaded only when
 # you choose START NETWORK in the main menu or open SCRAPER (net.sh; it stops by itself once a game is started).
 ( [ -e "$ES_DIR/debug" ] && sh "$ES_DIR/audio-debug.sh" "$ES_DIR" "ES start, before sound setup (boot hook: $(tr '\000' ' ' < /proc/$PPID/cmdline 2>/dev/null))"; sh "$ES_DIR/sound.sh" >> "$LOG" 2>&1 && touch /tmp/es-sound.done; echo "sound.sh finished at uptime $(cut -d' ' -f1 /proc/uptime) s" >> "$LOG"; [ -e "$ES_DIR/debug" ] && sh "$ES_DIR/audio-debug.sh" "$ES_DIR" "ES start, after sound setup" ) &
@@ -119,10 +119,12 @@ while :; do
     # the front end told us which of its systems the game came from (the roms folder holds several kinds)
     if [ -s "$ES_DIR/pending.sys" ]; then SYS="$(cat "$ES_DIR/pending.sys")"; fi
     rm -f "$ES_DIR/pending.sys"
+    # come back to the list it was started from (Favorites, Last Played or the console's own)
+    BACK="$(cat "$ES_DIR/pending.ret" 2>/dev/null)"; rm -f "$ES_DIR/pending.ret"; [ -n "$BACK" ] || BACK="$SYS"
     if [ -n "$SYS" ]; then
         SET=home/.emulationstation/es_settings.cfg
         grep -v 'name="StartupSystem"' "$SET" > "$SET.new" 2>/dev/null
-        echo "<string name=\"StartupSystem\" value=\"$SYS\" />" >> "$SET.new"; cat "$SET.new" > "$SET"; rm -f "$SET.new"
+        echo "<string name=\"StartupSystem\" value=\"$BACK\" />" >> "$SET.new"; cat "$SET.new" > "$SET"; rm -f "$SET.new"
     fi
     echo "game: $GAME" >> "$LOG"
     # hooks: your own scripts in hooks/ (onstart.sh before the game, onend.sh after it); args: system, rom, (onend: exit code)

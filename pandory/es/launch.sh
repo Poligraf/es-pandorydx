@@ -14,6 +14,7 @@ say() { [ -n "$OPTIONS" ] || echo "$*" >> "$LOG"; }
 if [ -z "$LAUNCH_NOW" ] && [ "${ES_EXIT_ON_LAUNCH:-1}" = 1 ] && [ -f "$ES_DIR/es.pid" ]; then
     printf '%s' "$ROM" > "$ES_DIR/pending"
     printf '%s' "$2" > "$ES_DIR/pending.sys"
+    printf '%s' "$ES_RETURN_SYSTEM" > "$ES_DIR/pending.ret"
     kill "$(cat "$ES_DIR/es.pid")" 2>/dev/null
     exit 0
 fi
@@ -26,6 +27,8 @@ if [ -n "${ES_ORIG_HOME+x}" ]; then
     unset ES_VIDEO_MAX_WIDTH ES_VIDEO_THREADS AUDIODEV
 fi
 [ -n "$OPTIONS" ] || echo "== $(date 2>/dev/null) $ROM" >> "$LOG"
+# --options only asks a question: nothing of the sound setup or the process scan below runs for it
+if [ -z "$OPTIONS" ]; then
 say "env: LD=$LD_LIBRARY_PATH HOME=$HOME SDLV=$SDL_VIDEODRIVER SDLA=$SDL_AUDIODRIVER"
 say "memory before: $(grep MemAvailable /proc/meminfo)"
 # which programs hold the sound card right now (a busy card means no sound in the game)
@@ -35,6 +38,7 @@ say "sound card used by: $(sndusers)"
 if [ ! -f /tmp/es-sound.done ]; then sh "$ES_DIR/sound.sh" >> "$LOG" 2>&1 && touch /tmp/es-sound.done; fi   # once per boot, again only if it failed
 say "sound: Playback Path value $(amixer cget name='Playback Path' 2>/dev/null | grep ': values=' | tr -d ' ') (3 = HP), $(amixer sget Master 2>/dev/null | tail -n 1 | tr -s ' ')"
 say "sound: pcm names in /etc/asound.conf: $(grep -o '^pcm\.[!A-Za-z0-9_]*' /etc/asound.conf 2>/dev/null | tr '\n' ' ')"
+fi
 ROMNAME="$(basename "$ROM")"
 REL_FULL="${ROM#$CARD/}"                 # roms_mame2003/mame2003/x.zip
 RELDIR="$(dirname "$REL_FULL")"          # roms_mame2003/mame2003
@@ -42,9 +46,22 @@ FOLDER="${REL_FULL%%/*}"                 # roms_mame2003
 case "$REL_FULL" in roms_pandory/*/*) FOLDER="roms_pandory/$(echo "$REL_FULL" | cut -d/ -f2)" ;; esac   # roms_pandory/gba
 case "$REL_FULL" in roms/mame2010/*) FOLDER="roms/mame2010" ;; esac
 
+# A merged list (into= in systems.txt): the game follows the line of the folder it is in, and that line's name keeps
+# working in choose.txt / choices.txt / emulators.txt. ESSYS = the list ES showed it in.
+ESSYS="$SYSN"
+SYSF="$ES_DIR/systems.merged"; [ -f "$SYSF" ] || SYSF="$ES_DIR/systems.txt"
+if [ -n "$SYSN" ] && [ -f "$SYSF" ]; then
+    LINE_OF="$(awk -F';' -v n="$SYSN" -v f="$FOLDER" '
+        function t(s) { sub(/^[ \t]+/, "", s); sub(/[ \t\r]+$/, "", s); return s }
+        /^[ \t]*#/ { next }
+        t($3) == f { m = split(t($6), o, " "); into = ""; for (i = 1; i <= m; i++) if (o[i] == "into=" n) into = n
+                     if (t($1) == n || into != "") { print t($1); exit } }' "$SYSF")"
+    [ -n "$LINE_OF" ] && SYSN="$LINE_OF"
+fi
+[ "$ESSYS" = "$SYSN" ] && ESSYS=""   # not merged
+
 # --- find the rule: the game first, then the system / folder from systems.txt, then emulators.txt
 RULE=""; RULEBY=""
-SYSF="$ES_DIR/systems.merged"; [ -f "$SYSF" ] || SYSF="$ES_DIR/systems.txt"
 if [ -f "$SYSF" ]; then
     # the system the game was chosen in (by name); without it the first system with this folder
     SYSRULE="$(awk -F';' -v n="$SYSN" -v f="$FOLDER" '
@@ -64,7 +81,7 @@ while IFS= read -r LINE || [ -n "$LINE" ]; do
     [ "$KEY" = "$FOLDER" ] && [ -z "$RULE" ] && { RULE="$VAL"; RULEBY=folder; }
 done < "$ES_DIR/emulators.txt"
 # the front end already sorted this zip (arcade set / console game); only "other consoles" still needs a closer look
-case "$SYSN" in arcade) [ "$RULEBY" = folder ] && RULEBY=sys ;; esac
+case "$SYSN" in arcade*) [ "$RULEBY" = folder ] && RULEBY=sys ;; esac
 # --- what is inside the zip? one NES / Mega Drive / SNES ... file means that system, not an arcade set
 if [ "$FOLDER" = roms ] && [ "$RULEBY" != rom ] && [ "$RULEBY" != sys ] && { [ -z "$RULE" ] || [ "${RULE%% *}" != "cmd" ]; }; then
   case "$ROMNAME" in *.zip|*.ZIP)
@@ -137,7 +154,7 @@ corepref() {
             case "$CK" in *" core") ;; *) continue ;; esac
             CK="$(echo "${CK% core}" | sed 's/ *$//')"
             if [ "$CK" = "$ROMNAME" ]; then CPG="$CV"; continue; fi
-            for CM in $SYSN $FOLDER ${FOLDER#roms_} ${FOLDER##*/}; do [ "$CK" = "$CM" ] && CP="$CV"; done
+            for CM in $SYSN $ESSYS $FOLDER ${FOLDER#roms_} ${FOLDER##*/}; do [ "$CK" = "$CM" ] && CP="$CV"; done
         done < "$CHF"
     done
     [ -n "$CPG" ] && CP="$CPG"
@@ -163,7 +180,7 @@ case "$RULE" in standalone\ *)
             case "$CL" in \#*|"") continue ;; esac
             CK="$(echo "${CL%%=*}" | sed 's/^ *//; s/ *$//')"; CV="$(echo "${CL#*=}" | sed 's/^ *//; s/ *$//')"
             if [ "$CK" = "$ROMNAME" ]; then GSET=1; if [ "$CV" = retroarch ]; then GFORCE=1; else GFORCE=""; fi; continue; fi
-            if [ "$CHF" = "$ES_DIR/choices.txt" ]; then KEYS="$SYSN"; else KEYS="$SYSN $ALIAS $FOLDER ${FOLDER#roms_} ${FOLDER##*/} ${SASCRIPT%.sh}"; fi
+            if [ "$CHF" = "$ES_DIR/choices.txt" ]; then KEYS="$SYSN $ESSYS"; else KEYS="$SYSN $ESSYS $ALIAS $FOLDER ${FOLDER#roms_} ${FOLDER##*/} ${SASCRIPT%.sh}"; fi
             for CM in $KEYS; do
                 [ "$CK" = "$CM" ] && { if [ "$CV" = retroarch ]; then FORCE=1; else FORCE=""; fi; }
             done
@@ -184,8 +201,12 @@ KIND="${RULE%% *}"; REST="${RULE#* }"
 TATE=""
 ARC=""; [ -n "$SYSN" ] && ARC="$(awk -F';' -v n="$SYSN" '{ s=$1; gsub(/[ \t]/,"",s) } s == n && $6 ~ /platform=arcade/ { print 1; exit }' "$SYSF" 2>/dev/null)"
 case "$ARC" in 1)
-    K="$(printf '%s' "Tate.$SYSN.$ROMNAME" | sed 's/&/\&amp;/g')"
-    TATE="$(grep -F "name=\"$K\" value=" "$ES_DIR/home/.emulationstation/es_settings.cfg" 2>/dev/null | head -n 1 | sed 's/.* value="\([a-z]*\)".*/\1/')" ;;
+    # ES saves it under the list it showed; an older setting is under the folder's own name
+    for TS in $ESSYS $SYSN; do
+        K="$(printf '%s' "Tate.$TS.$ROMNAME" | sed 's/&/\&amp;/g')"
+        TATE="$(grep -F "name=\"$K\" value=" "$ES_DIR/home/.emulationstation/es_settings.cfg" 2>/dev/null | head -n 1 | sed 's/.* value="\([a-z]*\)".*/\1/')"
+        [ -n "$TATE" ] && break
+    done ;;
 esac
 case "$TATE" in cw|ccw) ;; *) TATE="" ;; esac
 case "$KIND" in

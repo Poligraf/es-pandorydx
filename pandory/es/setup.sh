@@ -11,6 +11,17 @@ for F in es_settings.cfg es_input.cfg; do
     mkdir -p "$ESD/home/.emulationstation" && cat "$D/$F" > "$ESD/home/.emulationstation/$F" && say "$F created"
 done
 
+# Favorites and Last Played: switched on once in settings kept from an older version (switching them off later sticks)
+SET="$ESD/home/.emulationstation/es_settings.cfg"; MARK="$ESD/home/.emulationstation/collections.done"
+if [ -s "$SET" ] && [ ! -f "$MARK" ]; then
+    if ! grep -q 'name="CollectionSystemsAuto" value="[^"]' "$SET"; then
+        grep -v 'name="CollectionSystemsAuto"' "$SET" > "$SET.new"
+        echo '<string name="CollectionSystemsAuto" value="favorites,recent" />' >> "$SET.new"
+        cat "$SET.new" > "$SET"; rm -f "$SET.new"; say "Favorites and Last Played switched on"
+    fi
+    : > "$MARK"
+fi
+
 # Pandory's BIOS folder, where ES points RetroArch (ra.sh)
 [ -d "$CARD/roms_pandory/bios" ] || { mkdir -p "$CARD/roms_pandory/bios" && say "roms_pandory/bios created"; }
 

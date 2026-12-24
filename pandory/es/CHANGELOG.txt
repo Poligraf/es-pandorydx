@@ -1,5 +1,16 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
+v64
+  - Select on a game > DEFAULT EMULATOR: change the emulator or core without starting the game.
+  - Favorites and Last Played lists switched on (once, also for existing settings); Select > ADD TO FAVORITES.
+    The console has no clock, so "Last played" says "yes"; the list keeps the order of play.
+  - Start > HELP: controls, ROM folders, BIOS files (text in help.txt).
+  - A card without games says where to put them.
+  - One list each for Arcade, NES / Famicom, Super Nintendo and Mega Drive / Genesis, whatever folder the games
+    are in. Favorites and play counts of the old separate lists are read. MAME 2010, FBA 2012 and MAME 2003 keep
+    their own lists (different ROM sets).
+  - Choosing an emulator no longer runs the sound setup first.
+
 libraries removed. Video previews only (no artwork, no sound). Upstream: https://github.com/RetroPie/EmulationStation
 
 Install

@@ -1,0 +1,793 @@
+diff -ruN es-tate/es-app/CMakeLists.txt es-tate/es-app/CMakeLists.txt
+--- es-tate/es-app/CMakeLists.txt	2026-12-22 18:37:21.874272977 +1300
++++ es-tate/es-app/CMakeLists.txt	2026-12-24 20:03:06.067945127 +1300
+@@ -37,6 +37,7 @@
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGamelistFilter.h
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiCollectionSystemsOptions.h
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiRandomCollectionOptions.h
++    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiHelp.h
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiInfoPopup.h
+ 
+     # Scrapers
+@@ -97,6 +98,7 @@
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGamelistFilter.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiCollectionSystemsOptions.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiRandomCollectionOptions.cpp
++    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiHelp.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiInfoPopup.cpp
+ 
+     # Scrapers
+diff -ruN es-tate/es-app/src/CollectionSystemManager.h es-tate/es-app/src/CollectionSystemManager.h
+--- es-tate/es-app/src/CollectionSystemManager.h	2026-11-29 05:11:39.000000000 +1300
++++ es-tate/es-app/src/CollectionSystemManager.h	2026-12-24 19:52:30.704117103 +1300
+@@ -103,6 +103,8 @@
+ 	inline bool isEditing() { return mIsEditingCustom; };
+ 	inline std::string getEditingCollection() { return mEditingCollection; };
+ 	bool toggleGameInCollection(FileData* file);
++	// Pandory: a menu entry removes a favourite on the first press (the Y key needs two)
++	inline void confirmNextPress() { mFirstPressMs = SDL_GetTicks(); }
+ 
+ 	SystemData* getSystemToView(SystemData* sys);
+ 	void updateCollectionFolderMetadata(SystemData* sys);
+diff -ruN es-tate/es-app/src/FileData.cpp es-tate/es-app/src/FileData.cpp
+--- es-tate/es-app/src/FileData.cpp	2026-12-22 18:37:21.874448573 +1300
++++ es-tate/es-app/src/FileData.cpp	2026-12-24 19:53:01.166421114 +1300
+@@ -647,22 +647,9 @@
+ 	// launch splash + options: picture of the game, "press any button for options", then the game starts
+ 	if (Settings::getInstance()->getBool("LaunchMenu") && getenv("ES_DIR") && Settings::getInstance()->getInt("LaunchDelay") > 0)
+ 	{
+-		// can the game use two emulators?  launch.sh --options prints "both" when it can
+ 		bool both = false;
+-		std::vector<std::string> cores;   // second line "cores a b c" when a RetroArch rule lists several cores
+-		FILE* p = popen(("sh \"$ES_DIR/launch.sh\" --options " + Utils::FileSystem::getEscapedPath(getPath()) + " " +
+-			getSourceFileData()->getSystem()->getName() + " 2>/dev/null").c_str(), "r");
+-		if (p)
+-		{
+-			char b[512] = {0};
+-			if (fgets(b, sizeof b, p)) both = strncmp(b, "both", 4) == 0;
+-			if (fgets(b, sizeof b, p) && strncmp(b, "cores ", 6) == 0)
+-			{
+-				std::istringstream ss(b + 6); std::string w;
+-				while (ss >> w) cores.push_back(w);
+-			}
+-			pclose(p);
+-		}
++		std::vector<std::string> cores;
++		GuiLaunchMenu::queryChoices(this, both, cores);
+ 		GuiLaunchMenu* menu = new GuiLaunchMenu(window, this, getImagePath(), both, cores);
+ 		window->pushGui(menu);
+ 		int last = SDL_GetTicks();
+@@ -697,6 +684,9 @@
+ 	const std::string rom_raw  = Utils::FileSystem::getPreferredPath(getPath());
+ 	const std::string name     = getName();
+ 
++	// Pandory: a game started from Favorites or Last Played comes back to that list (ES is restarted after a game)
++	setenv("ES_RETURN_SYSTEM", getSystem()->getName().c_str(), 1);
++
+ 	command = Utils::String::replace(command, "%ROM%", rom);
+ 	command = Utils::String::replace(command, "%BASENAME%", basename);
+ 	command = Utils::String::replace(command, "%SYSTEM%", getSourceFileData()->getSystem()->getName());
+@@ -727,7 +717,16 @@
+ 	gameToUpdate->metadata.set("playcount", std::to_string(static_cast<long long>(timesPlayed)));
+ 
+ 	//update last played time
+-	gameToUpdate->metadata.set("lastplayed", Utils::Time::DateTime(Utils::Time::now()));
++	{
++		// Pandory: the clock starts at 1970 on every boot, so "recently played" keeps its own count that only goes up
++		time_t stamp = Utils::Time::now();
++		const time_t last = (time_t)Settings::getInstance()->getInt("LastPlayedStamp");
++		if(stamp < last + 60) stamp = last + 60;
++		if(stamp < 946771200) stamp = 946771200;   // 2000-01-02
++		Settings::getInstance()->setInt("LastPlayedStamp", (int)stamp);
++		Settings::getInstance()->saveFile();
++		gameToUpdate->metadata.set("lastplayed", Utils::Time::DateTime(stamp));
++	}
+ 	CollectionSystemManager::get()->refreshCollectionSystems(gameToUpdate);
+ 
+ 	gameToUpdate->mSystem->onMetaDataSavePoint();
+diff -ruN es-tate/es-app/src/Gamelist.cpp es-tate/es-app/src/Gamelist.cpp
+--- es-tate/es-app/src/Gamelist.cpp	2026-11-29 05:11:39.000000000 +1300
++++ es-tate/es-app/src/Gamelist.cpp	2026-12-24 20:00:43.906610355 +1300
+@@ -20,8 +20,27 @@
+ static std::mutex sGamelistWriteMutex;
+ static std::vector<std::future<void>> sGamelistPendingWrites;
+ 
++// Pandory: in a list made of several folders a saved entry only belongs to a file the scan found
++static FileData* findInMerged(SystemData* system, const std::string& path)
++{
++	static SystemData* of = NULL;
++	static std::unordered_map<std::string, FileData*> byPath;
++	if(system == NULL) { of = NULL; byPath.clear(); return NULL; }
++	if(of != system)
++	{
++		of = system; byPath.clear();
++		std::vector<FileData*> all = system->getRootFolder()->getFilesRecursive(GAME | FOLDER);
++		for(size_t i = 0; i < all.size(); i++) byPath[all[i]->getPath()] = all[i];
++	}
++	auto it = byPath.find(path);
++	return it == byPath.end() ? NULL : it->second;
++}
++
+ FileData* findOrCreateFile(SystemData* system, const std::string& path, FileType type)
+ {
++	if(!system->getSystemEnvData()->mAlso.empty())
++		return findInMerged(system, path);
++
+ 	FileData* root = system->getRootFolder();
+ 	bool contains = false;
+ 	const std::string systemPath = root->getPath();
+@@ -111,11 +130,15 @@
+ 	return NULL;
+ }
+ 
+-void parseGamelist(SystemData* system)
++static void parseGamelistFile(SystemData* system, const std::string& xmlpath, const std::string& relativeTo)
+ {
+ 	bool trustGamelist = Settings::getInstance()->getBool("ParseGamelistOnly");
+-	std::string xmlpath = system->getGamelistPath(false);
+-	const std::vector<std::string> allowedExtensions = system->getExtensions();
++	std::vector<std::string> allowedExtensions = system->getExtensions();
++	for(size_t i = 0; i < system->getSystemEnvData()->mAlso.size(); i++)
++	{
++		const std::vector<std::string>& more = system->getSystemEnvData()->mAlso[i]->mSearchExtensions;
++		allowedExtensions.insert(allowedExtensions.end(), more.begin(), more.end());
++	}
+ 
+ 	if(!Utils::FileSystem::exists(xmlpath))
+ 		return;
+@@ -138,8 +161,6 @@
+ 		return;
+ 	}
+ 
+-	std::string relativeTo = system->getStartPath();
+-
+ 	const char* tagList[2] = { "game", "folder" };
+ 	FileType typeList[2] = { GAME, FOLDER };
+ 	for(int i = 0; i < 2; i++)
+@@ -185,6 +206,30 @@
+ 	}
+ }
+ 
++void parseGamelist(SystemData* system)
++{
++	// Pandory: a merged list first reads what the separate lists had saved, then its own file (which wins)
++	const SystemEnvironmentData* env = system->getSystemEnvData();
++	const std::string own = system->getGamelistPath(false);
++	const std::string home = Utils::FileSystem::getHomePath() + "/.emulationstation/gamelists/";
++	if(!env->mAlso.empty())
++	{
++		for(size_t i = 0; i < env->mAlso.size(); i++)
++		{
++			const SystemEnvironmentData* a = env->mAlso[i];
++			std::string old = a->mStartPath + "/gamelist.xml";
++			if(!a->mZipClass.empty() || !Utils::FileSystem::exists(old))
++				old = home + a->mAlsoName + "/gamelist.xml";
++			if(old != own)
++				parseGamelistFile(system, old, a->mStartPath);
++		}
++		if(env->mZipClass.empty())
++			parseGamelistFile(system, env->mStartPath + "/gamelist.xml", env->mStartPath);
++	}
++	parseGamelistFile(system, own, system->getStartPath());
++	findInMerged(NULL, "");
++}
++
+ void addFileDataNode(pugi::xml_node& parent, const FileData* file, const char* tag, SystemData* system)
+ {
+ 	//create game and add to parent node
+@@ -193,7 +238,9 @@
+ 	//write metadata
+ 	file->metadata.appendToXML(newNode, true, system->getStartPath());
+ 
+-	if(newNode.children().begin() == newNode.child("name") //first element is name
++	// Pandory: in a merged list an empty entry still matters: it overrides what an older separate list had saved
++	if(system->getSystemEnvData()->mAlso.empty()
++		&& newNode.children().begin() == newNode.child("name") //first element is name
+ 		&& ++newNode.children().begin() == newNode.children().end() //theres only one element
+ 		&& newNode.child("name").text().get() == file->getDisplayName()) //the name is the default
+ 	{
+@@ -204,7 +251,9 @@
+ 		//there's something useful in there so we'll keep the node, add the path
+ 
+ 		// try and make the path relative if we can so things still work if we change the rom folder location in the future
+-		std::string relPath = Utils::FileSystem::createRelativePath(file->getPath(), system->getStartPath(), false, true);
++		// Pandory: a file from another folder of a merged list is written with its full path
++		std::string relPath = file->getSystemEnvData() != system->getSystemEnvData() ? file->getPath()
++			: Utils::FileSystem::createRelativePath(file->getPath(), system->getStartPath(), false, true);
+ 		newNode.prepend_child("path").text().set(relPath.c_str());
+ 	}
+ }
+diff -ruN es-tate/es-app/src/guis/GuiGamelistOptions.cpp es-tate/es-app/src/guis/GuiGamelistOptions.cpp
+--- es-tate/es-app/src/guis/GuiGamelistOptions.cpp	2026-12-22 23:25:07.235791834 +1300
++++ es-tate/es-app/src/guis/GuiGamelistOptions.cpp	2026-12-24 19:53:01.167604814 +1300
+@@ -1,6 +1,8 @@
+ #include "GuiGamelistOptions.h"
+ 
+ #include "guis/GuiGamelistFilter.h"
++#include "guis/GuiLaunchMenu.h"
++#include "guis/GuiMsgBox.h"
+ #include "guis/GuiSearch.h"
+ #include "scrapers/Scraper.h"
+ #include "views/gamelist/IGameListView.h"
+@@ -40,6 +42,23 @@
+ 		}
+ 	}
+ 
++	// Pandory: what people look for first
++	if (!mFromPlaceholder && file->getType() == GAME) {
++		FileData* source = file->getSourceFileData();
++		const std::string sys = source->getSystem()->getName();
++		row.elements.clear();
++		row.addElement(std::make_shared<TextComponent>(mWindow, source->metadata.get("favorite") == "true" ? "REMOVE FROM FAVORITES" : "ADD TO FAVORITES", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
++		row.makeAcceptInputHandler(std::bind(&GuiGamelistOptions::toggleFavorite, this));
++		mMenu.addRow(row);
++		if (getenv("ES_DIR") && sys != "ports" && sys != "ragames") {
++			row.elements.clear();
++			row.addElement(std::make_shared<TextComponent>(mWindow, "DEFAULT EMULATOR", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
++			row.addElement(makeArrow(mWindow), false);
++			row.makeAcceptInputHandler(std::bind(&GuiGamelistOptions::openEmulatorChoice, this));
++			mMenu.addRow(row);
++		}
++	}
++
+ 	if (!mFromPlaceholder) {
+ 		row.elements.clear();
+ 
+@@ -278,6 +297,30 @@
+ 	delete this;
+ }
+ 
++void GuiGamelistOptions::openEmulatorChoice()
++{
++	FileData* file = getGamelist()->getCursor()->getSourceFileData();
++	bool both = false;
++	std::vector<std::string> cores;
++	GuiLaunchMenu::queryChoices(file, both, cores);
++	Window* window = mWindow;
++	delete this;
++	if (!both && cores.size() < 2)
++		window->pushGui(new GuiMsgBox(window, "THIS GAME HAS ONLY ONE EMULATOR.", "OK", nullptr));
++	else
++		window->pushGui(new GuiLaunchMenu(window, file, "", both, cores, true));
++}
++
++void GuiGamelistOptions::toggleFavorite()
++{
++	FileData* file = getGamelist()->getCursor();
++	SystemData* system = file->getSourceFileData()->getSystem();
++	CollectionSystemManager::get()->confirmNextPress();
++	CollectionSystemManager::get()->toggleGameInCollection(file);
++	system->writeMetaData();   // at once: the console is often switched off at the power
++	delete this;
++}
++
+ void GuiGamelistOptions::openMetaDataEd()
+ {
+ 	// open metadata editor
+diff -ruN es-tate/es-app/src/guis/GuiGamelistOptions.h es-tate/es-app/src/guis/GuiGamelistOptions.h
+--- es-tate/es-app/src/guis/GuiGamelistOptions.h	2026-12-22 21:51:41.436612390 +1300
++++ es-tate/es-app/src/guis/GuiGamelistOptions.h	2026-12-24 19:53:01.166860937 +1300
+@@ -24,6 +24,8 @@
+ 	void openGamelistFilter();
+ 	bool launchSystemScreenSaver();
+ 	void openMetaDataEd();
++	void openEmulatorChoice();
++	void toggleFavorite();
+ 	void startEditMode();
+ 	void recreateCollection();
+ 	void exitEditMode();
+diff -ruN es-tate/es-app/src/guis/GuiHelp.cpp es-tate/es-app/src/guis/GuiHelp.cpp
+--- es-tate/es-app/src/guis/GuiHelp.cpp	1970-01-01 12:00:00.000000000 +1200
++++ es-tate/es-app/src/guis/GuiHelp.cpp	2026-12-24 19:53:01.133618635 +1300
+@@ -0,0 +1,81 @@
++#include "guis/GuiHelp.h"
++
++#include "renderers/Renderer.h"
++#include "resources/Font.h"
++#include "InputManager.h"
++#include "Window.h"
++#include <fstream>
++
++GuiHelp::GuiHelp(Window* window) : GuiComponent(window), mPage(0), mBox(window, ":/frame.png"), mTitle(window), mText(window), mFoot(window)
++{
++	const char* dir = getenv("ES_DIR");
++	std::ifstream f(std::string(dir ? dir : ".") + "/help.txt");
++	std::string line, page;
++	while (std::getline(f, line))
++	{
++		if (!line.empty() && line.back() == '\r') line.pop_back();
++		if (line == "---") { mPages.push_back(page); page.clear(); }
++		else page += line + "\n";
++	}
++	if (!page.empty()) mPages.push_back(page);
++	if (mPages.empty()) mPages.push_back("HELP\nSee pandory/es/README.txt on the card.\n");
++
++	const float w = (float)Renderer::getScreenWidth(), h = (float)Renderer::getScreenHeight();
++	setSize(w, h);
++	mBox.fitTo(Vector2f(w * 0.94f, h * 0.90f), Vector3f(w * 0.03f, h * 0.05f, 0));
++	mTitle.setFont(Font::get(FONT_SIZE_MEDIUM));
++	mTitle.setColor(0x222222FF);
++	mTitle.setHorizontalAlignment(ALIGN_CENTER);
++	mTitle.setSize(w * 0.90f, 0);
++	mTitle.setPosition(w * 0.05f, h * 0.08f);
++	mText.setFont(Font::get(FONT_SIZE_SMALL));
++	mText.setColor(0x333333FF);
++	mText.setVerticalAlignment(ALIGN_TOP);
++	mText.setSize(w * 0.88f, h * 0.68f);
++	mText.setPosition(w * 0.06f, h * 0.18f);
++	mFoot.setFont(Font::get(FONT_SIZE_SMALL));
++	mFoot.setColor(0x777777FF);
++	mFoot.setHorizontalAlignment(ALIGN_CENTER);
++	mFoot.setSize(w * 0.90f, 0);
++	mFoot.setPosition(w * 0.05f, h * 0.87f);
++	addChild(&mBox);
++	addChild(&mTitle);
++	addChild(&mText);
++	addChild(&mFoot);
++	show(0);
++}
++
++void GuiHelp::show(int page)
++{
++	const int n = (int)mPages.size();
++	mPage = (page + n) % n;
++	const std::string& p = mPages[mPage];
++	const size_t nl = p.find('\n');
++	mTitle.setText(p.substr(0, nl));
++	mText.setText(nl == std::string::npos ? "" : p.substr(nl + 1));
++	mFoot.setText("PAGE " + std::to_string(mPage + 1) + " OF " + std::to_string(n) + "    LEFT / RIGHT: PAGE    B: CLOSE");
++}
++
++void GuiHelp::render(const Transform4x4f& parentTrans)
++{
++	Renderer::setMatrix(parentTrans);
++	Renderer::drawRect(0.f, 0.f, mSize.x(), mSize.y(), 0x000000CC, 0x000000CC);
++	renderChildren(parentTrans);
++}
++
++bool GuiHelp::input(InputConfig* config, Input input)
++{
++	if (input.value == 0) return true;
++	if (config->isMappedTo("b", input) || config->isMappedTo("start", input) || config->isMappedTo("select", input)) { delete this; return true; }
++	if (config->isMappedLike("right", input) || config->isMappedLike("down", input) || config->isMappedTo("a", input)) show(mPage + 1);
++	else if (config->isMappedLike("left", input) || config->isMappedLike("up", input)) show(mPage - 1);
++	return true;
++}
++
++std::vector<HelpPrompt> GuiHelp::getHelpPrompts()
++{
++	std::vector<HelpPrompt> p;
++	p.push_back(HelpPrompt("left/right", "page"));
++	p.push_back(HelpPrompt("b", "close"));
++	return p;
++}
+diff -ruN es-tate/es-app/src/guis/GuiHelp.h es-tate/es-app/src/guis/GuiHelp.h
+--- es-tate/es-app/src/guis/GuiHelp.h	1970-01-01 12:00:00.000000000 +1200
++++ es-tate/es-app/src/guis/GuiHelp.h	2026-12-24 19:53:01.128177900 +1300
+@@ -0,0 +1,28 @@
++#pragma once
++#ifndef ES_APP_GUIS_GUI_HELP_H
++#define ES_APP_GUIS_GUI_HELP_H
++
++#include "components/NinePatchComponent.h"
++#include "components/TextComponent.h"
++#include "GuiComponent.h"
++
++// Pandory: help inside ES, read from <ES_DIR>/help.txt. A line "---" starts a new page, the first line of a page is its title.
++class GuiHelp : public GuiComponent
++{
++public:
++	GuiHelp(Window* window);
++	void render(const Transform4x4f& parentTrans) override;
++	bool input(InputConfig* config, Input input) override;
++	std::vector<HelpPrompt> getHelpPrompts() override;
++
++private:
++	void show(int page);
++	std::vector<std::string> mPages;
++	int mPage;
++	NinePatchComponent mBox;
++	TextComponent mTitle;
++	TextComponent mText;
++	TextComponent mFoot;
++};
++
++#endif
+diff -ruN es-tate/es-app/src/guis/GuiLaunchMenu.cpp es-tate/es-app/src/guis/GuiLaunchMenu.cpp
+--- es-tate/es-app/src/guis/GuiLaunchMenu.cpp	2026-12-22 18:37:21.875686096 +1300
++++ es-tate/es-app/src/guis/GuiLaunchMenu.cpp	2026-12-24 20:02:30.662883639 +1300
+@@ -9,6 +9,8 @@
+ #include "SystemData.h"
+ #include "Window.h"
+ #include <fstream>
++#include <sstream>
++#include <string.h>
+ #include <vector>
+ 
+ // choices.txt (in ES_DIR): lines "<rom file name or system name> = retroarch|standalone"; launch.sh reads it after choose.txt.
+@@ -54,9 +56,45 @@
+ 	for (size_t i = 0; i < lines.size(); i++) o << lines[i] << "\n";
+ }
+ 
+-GuiLaunchMenu::GuiLaunchMenu(Window* window, FileData* game, const std::string& imagePath, bool canChooseEngine, const std::vector<std::string>& cores) : GuiComponent(window),
++// Pandory: a merged list's folders had lists of their own before (roms_fc was "fc"): a "whole system" choice saved then
++// still applies to that folder, so the menu shows it, and a new choice for the whole list removes it
++static std::string readSystemChoice(FileData* game, const std::string& suffix)
++{
++	std::string v = readChoice(game->getSourceFileData()->getSystem()->getName() + suffix);
++	const std::string old = game->getSourceFileData()->getSystemEnvData()->mAlsoName;
++	if (v == "auto" && !old.empty()) v = readChoice(old + suffix);
++	return v;
++}
++
++static void writeSystemChoice(FileData* game, const std::string& suffix, const std::string& value)
++{
++	SystemData* system = game->getSourceFileData()->getSystem();
++	for (size_t i = 0; i < system->getSystemEnvData()->mAlso.size(); i++)
++		writeChoice(system->getSystemEnvData()->mAlso[i]->mAlsoName + suffix, "auto");
++	writeChoice(system->getName() + suffix, value);
++}
++
++void GuiLaunchMenu::queryChoices(FileData* game, bool& both, std::vector<std::string>& cores)
++{
++	// line 1: "both" when the game can use two emulators; line 2 "cores a b c" when a RetroArch rule lists several cores
++	both = false;
++	cores.clear();
++	FILE* p = popen(("sh \"$ES_DIR/launch.sh\" --options " + Utils::FileSystem::getEscapedPath(game->getPath()) + " " +
++		game->getSourceFileData()->getSystem()->getName() + " 2>/dev/null").c_str(), "r");
++	if (!p) return;
++	char b[512] = {0};
++	if (fgets(b, sizeof b, p)) both = strncmp(b, "both", 4) == 0;
++	if (fgets(b, sizeof b, p) && strncmp(b, "cores ", 6) == 0)
++	{
++		std::istringstream ss(b + 6); std::string w;
++		while (ss >> w) cores.push_back(w);
++	}
++	pclose(p);
++}
++
++GuiLaunchMenu::GuiLaunchMenu(Window* window, FileData* game, const std::string& imagePath, bool canChooseEngine, const std::vector<std::string>& cores, bool settingsOnly) : GuiComponent(window),
+ 	mGame(game), mImage(window), mTitle(window), mHint(window), mMenu(nullptr), mCores(cores), mCanEngine(canChooseEngine), mCanChoose(canChooseEngine || cores.size() >= 2),
+-	mDone(false), mStart(false), mElapsed(0), mDelay(Settings::getInstance()->getInt("LaunchDelay")), mHold(Settings::getInstance()->getInt("LaunchHold")), mHoldTime(0), mHolding(false)
++	mDone(false), mStart(false), mSettingsOnly(settingsOnly), mElapsed(0), mDelay(Settings::getInstance()->getInt("LaunchDelay")), mHold(Settings::getInstance()->getInt("LaunchHold")), mHoldTime(0), mHolding(false)
+ {
+ 	mHolding = InputManager::getInstance()->anyButtonHeld();   // still holding the button that started the game = a hold
+ 	const float w = Renderer::getScreenWidth(), h = Renderer::getScreenHeight();
+@@ -80,6 +118,7 @@
+ 	mHint.setHorizontalAlignment(ALIGN_CENTER);
+ 	mHint.setSize(w, 0);
+ 	mHint.setPosition(0, h * 0.88f);
++	if (mSettingsOnly) openMenu();
+ }
+ 
+ GuiLaunchMenu::~GuiLaunchMenu() { delete mMenu; }
+@@ -101,7 +140,8 @@
+ void GuiLaunchMenu::render(const Transform4x4f& parentTrans)
+ {
+ 	Renderer::setMatrix(parentTrans);
+-	Renderer::drawRect(0.f, 0.f, (float)Renderer::getScreenWidth(), (float)Renderer::getScreenHeight(), 0x000000FF, 0x000000FF);
++	const unsigned int back = mSettingsOnly ? 0x000000CC : 0x000000FF;
++	Renderer::drawRect(0.f, 0.f, (float)Renderer::getScreenWidth(), (float)Renderer::getScreenHeight(), back, back);
+ 	if (!mMenu)
+ 	{
+ 		mImage.render(parentTrans);
+@@ -117,14 +157,13 @@
+ 	if (start && mMenu && mCanChoose)
+ 	{
+ 		const std::string gameKey = Utils::FileSystem::getFileName(mGame->getPath());
+-		const std::string sysKey = mGame->getSourceFileData()->getSystem()->getName();
+ 		const bool whole = mWholeSystem->getState();
+ 		if (mEngine && mCanEngine)
+ 		{
+ 			const std::string sel = mEngine->getSelected();
+ 			if (whole)
+ 			{
+-				writeChoice(sysKey, sel);        // the whole system ...
++				writeSystemChoice(mGame, "", sel); // the whole system ...
+ 				writeChoice(gameKey, "auto");    // ... and this game follows it
+ 			}
+ 			else if (sel != mInitial)
+@@ -135,7 +174,7 @@
+ 			const std::string sel = mCore->getSelected();   // "<name> core = <core>" lines, read by launch.sh
+ 			if (whole)
+ 			{
+-				writeChoice(sysKey + " core", sel);
++				writeSystemChoice(mGame, " core", sel);
+ 				writeChoice(gameKey + " core", "auto");
+ 			}
+ 			else if (sel != mInitialCore)
+@@ -144,16 +183,16 @@
+ 	}
+ 	mStart = start;
+ 	mDone = true;
++	if (mSettingsOnly) delete this;
+ }
+ 
+ void GuiLaunchMenu::openMenu()
+ {
+-	mMenu = new MenuComponent(mWindow, "LAUNCH OPTIONS");
++	mMenu = new MenuComponent(mWindow, mSettingsOnly ? "DEFAULT EMULATOR" : "LAUNCH OPTIONS");
+ 	mMenu->setPosition((Renderer::getScreenWidth() - mMenu->getSize().x()) / 2, Renderer::getScreenHeight() * 0.12f);
+ 	const std::string gameKey = Utils::FileSystem::getFileName(mGame->getPath());
+-	const std::string sysKey = mGame->getSourceFileData()->getSystem()->getName();
+ 	std::string cur = readChoice(gameKey);
+-	if (cur == "auto") cur = readChoice(sysKey);
++	if (cur == "auto") cur = readSystemChoice(mGame, "");
+ 	mInitial = cur;
+ 	mEngine = std::make_shared< OptionListComponent<std::string> >(mWindow, "EMULATOR", false);
+ 	mEngine->add("AUTO", "auto", cur == "auto");
+@@ -163,7 +202,7 @@
+ 	if (mCores.size() >= 2)
+ 	{
+ 		std::string curCore = readChoice(gameKey + " core");
+-		if (curCore == "auto") curCore = readChoice(sysKey + " core");
++		if (curCore == "auto") curCore = readSystemChoice(mGame, " core");
+ 		mInitialCore = curCore;
+ 		mCore = std::make_shared< OptionListComponent<std::string> >(mWindow, "CORE", false);
+ 		mCore->add("AUTO", "auto", curCore == "auto");
+@@ -176,7 +215,7 @@
+ 		if (mCore) mMenu->addWithLabel("CORE", mCore);
+ 		mMenu->addWithLabel("FOR THE WHOLE SYSTEM", mWholeSystem);
+ 	}
+-	mMenu->addButton("START", "start", [this] { finish(true); });
++	mMenu->addButton(mSettingsOnly ? "SAVE" : "START", mSettingsOnly ? "save" : "start", [this] { finish(true); });
+ 	mMenu->addButton("CANCEL", "cancel", [this] { finish(false); });
+ 	mMenu->setPosition((Renderer::getScreenWidth() - mMenu->getSize().x()) / 2, Renderer::getScreenHeight() * 0.12f);
+ }
+diff -ruN es-tate/es-app/src/guis/GuiLaunchMenu.h es-tate/es-app/src/guis/GuiLaunchMenu.h
+--- es-tate/es-app/src/guis/GuiLaunchMenu.h	2026-12-22 18:37:21.875812371 +1300
++++ es-tate/es-app/src/guis/GuiLaunchMenu.h	2026-12-24 19:53:01.163801892 +1300
+@@ -16,7 +16,9 @@
+ class GuiLaunchMenu : public GuiComponent
+ {
+ public:
+-	GuiLaunchMenu(Window* window, FileData* game, const std::string& imagePath, bool canChooseEngine, const std::vector<std::string>& cores);
++	GuiLaunchMenu(Window* window, FileData* game, const std::string& imagePath, bool canChooseEngine, const std::vector<std::string>& cores, bool settingsOnly = false);
++	// which emulators / cores the game can use (launch.sh --options)
++	static void queryChoices(FileData* game, bool& both, std::vector<std::string>& cores);
+ 	~GuiLaunchMenu();
+ 
+ 	void update(int deltaTime) override;
+@@ -46,6 +48,7 @@
+ 	bool mCanChoose;   // anything to choose: an emulator or a core
+ 	bool mDone;
+ 	bool mStart;
++	bool mSettingsOnly;   // opened from the Select menu: choose a default, do not start the game
+ 	int mElapsed;
+ 	int mDelay;
+ 	int mHold;      // ms a button must be held to open the menu
+diff -ruN es-tate/es-app/src/guis/GuiMenu.cpp es-tate/es-app/src/guis/GuiMenu.cpp
+--- es-tate/es-app/src/guis/GuiMenu.cpp	2026-12-23 07:26:45.843508796 +1300
++++ es-tate/es-app/src/guis/GuiMenu.cpp	2026-12-24 19:56:24.656183604 +1300
+@@ -9,6 +9,7 @@
+ #include "guis/GuiDetectDevice.h"
+ #include "guis/GuiGeneralScreensaverOptions.h"
+ #include "guis/GuiMsgBox.h"
++#include "guis/GuiHelp.h"
+ #include "guis/GuiScraperStart.h"
+ #include "guis/GuiSettings.h"
+ #include "views/UIModeController.h"
+@@ -87,6 +88,8 @@
+ {
+ 	bool isFullUI = UIModeController::getInstance()->isUIModeFull();
+ 
++	addEntry("HELP", 0xC8CDD2FF, true, [this] { Window* w = mWindow; delete this; w->pushGui(new GuiHelp(w)); });
++
+ 	if (isFullUI) {
+ 		addEntry("SCRAPER", 0xC8CDD2FF, true, [this] { openScraperSettings(); });
+ 		if(networkAvailable())
+diff -ruN es-tate/es-app/src/main.cpp es-tate/es-app/src/main.cpp
+--- es-tate/es-app/src/main.cpp	2026-12-22 18:37:21.876783855 +1300
++++ es-tate/es-app/src/main.cpp	2026-12-24 19:53:01.169233777 +1300
+@@ -62,6 +62,8 @@
+ }
+ #include "guis/GuiDetectDevice.h"
+ #include "guis/GuiMsgBox.h"
++#include "guis/GuiHelp.h"
++#include "FileData.h"
+ #include "utils/FileSystemUtil.h"
+ #include "utils/ProfilingUtil.h"
+ #include "views/ViewController.h"
+@@ -489,6 +491,24 @@
+ 		}
+ 	}
+ 
++	// Pandory: an empty card gets told where the games go (once per boot, while there is no game at all)
++	if(errorMsg == NULL && getenv("ES_DIR") && !Utils::FileSystem::exists("/tmp/es-welcome-shown"))
++	{
++		bool games = false;
++		for(auto it = SystemData::sSystemVector.cbegin(); it != SystemData::sSystemVector.cend(); it++)
++			if(!(*it)->isCollection() && (*it)->getName() != "ports" && (*it)->getName() != "ragames")
++				games = true;
++		if(!games)
++		{
++			FILE* mark = fopen("/tmp/es-welcome-shown", "w");
++			if(mark) fclose(mark);
++			Window* w = &window;
++			window.pushGui(new GuiMsgBox(w,
++				"NO GAMES ON THE CARD YET.\n\nMAKE A FOLDER FOR EACH CONSOLE IN ROMS_PANDORY (NES, SNES, MEGADRIVE, GBA ...), COPY YOUR GAMES THERE AND RESTART ES.\n\nBIOS FILES GO IN ROMS_PANDORY/BIOS.",
++				"OK", nullptr, "HELP", [w] { w->pushGui(new GuiHelp(w)); }));
++		}
++	}
++
+ 	int lastTime = SDL_GetTicks();
+ 	int ps_time = SDL_GetTicks();
+ 
+diff -ruN es-tate/es-app/src/SystemData.cpp es-tate/es-app/src/SystemData.cpp
+--- es-tate/es-app/src/SystemData.cpp	2026-12-22 18:37:21.874740633 +1300
++++ es-tate/es-app/src/SystemData.cpp	2026-12-24 20:01:11.394136930 +1300
+@@ -42,7 +42,11 @@
+ 
+ 		const Uint32 t0 = SDL_GetTicks();
+ 		if(!Settings::getInstance()->getBool("ParseGamelistOnly"))
++		{
+ 			populateFolder(mRootFolder);
++			for(size_t i = 0; i < mEnvData->mAlso.size(); i++)
++				populateFolder(mRootFolder, mEnvData->mAlso[i]->mStartPath, mEnvData->mAlso[i]);
++		}
+ 		const Uint32 t1 = SDL_GetTicks();
+ 
+ 		if(!Settings::getInstance()->getBool("IgnoreGamelist"))
+@@ -87,7 +91,11 @@
+ 
+ void SystemData::populateFolder(FileData* folder)
+ {
+-	const std::string& folderPath = folder->getPath();
++	populateFolder(folder, folder->getPath(), mEnvData);
++}
++
++void SystemData::populateFolder(FileData* folder, const std::string& folderPath, SystemEnvironmentData* env)
++{
+ 	if(!Utils::FileSystem::isDirectory(folderPath))
+ 	{
+ 		LOG(LogWarning) << "Error - folder with path \"" << folderPath << "\" is not a directory!";
+@@ -130,7 +138,7 @@
+ 	// another class straight away
+ 	static std::map<std::string, std::map<std::string, std::string> > classMemo;
+ 	std::map<std::string, std::string>* classes = NULL;
+-	if(!mEnvData->mZipClass.empty())
++	if(!env->mZipClass.empty())
+ 	{
+ 		std::map<std::string, std::map<std::string, std::string> >::iterator ci = classMemo.find(folderPath);
+ 		if(ci == classMemo.end())
+@@ -151,7 +159,7 @@
+ 		if(classes)
+ 		{
+ 			std::map<std::string, std::string>::const_iterator k = classes->find(filePath);
+-			if(k != classes->end() && k->second != mEnvData->mZipClass)
++			if(k != classes->end() && k->second != env->mZipClass)
+ 				continue;
+ 		}
+ 
+@@ -160,7 +168,7 @@
+ 			continue;
+ 
+ 		// Pandory: files or folders the system config asks to hide
+-		if(!mEnvData->mSkipNames.empty() && ("," + mEnvData->mSkipNames + ",").find("," + Utils::FileSystem::getFileName(filePath) + ",") != std::string::npos)
++		if(!env->mSkipNames.empty() && ("," + env->mSkipNames + ",").find("," + Utils::FileSystem::getFileName(filePath) + ",") != std::string::npos)
+ 			continue;
+ 
+ 		//this is a little complicated because we allow a list of extensions to be defined (delimited with a space)
+@@ -171,12 +179,25 @@
+ 		//see issue #75: https://github.com/Aloshi/EmulationStation/issues/75
+ 
+ 		isGame = false;
+-		if(std::find(mEnvData->mSearchExtensions.cbegin(), mEnvData->mSearchExtensions.cend(), extension) != mEnvData->mSearchExtensions.cend())
++		// Pandory: the same name in two folders of one list: the first folder wins (sub-folders are merged)
++		{
++			auto same = folder->getChildrenByFilename().find(Utils::FileSystem::getFileName(filePath));
++			if(same != folder->getChildrenByFilename().cend())
++			{
++				if(same->second->getType() == FOLDER && Utils::FileSystem::isDirectory(filePath))
++					populateFolder(same->second, filePath, env);
++				else if(!env->mAlsoName.empty() && same->second->getSystemEnvData() != env)
++					LOG(LogWarning) << "Same file name in two folders of one list, only the first is shown: " << filePath;
++				continue;
++			}
++		}
++
++		if(std::find(env->mSearchExtensions.cbegin(), env->mSearchExtensions.cend(), extension) != env->mSearchExtensions.cend())
+ 		{
+ 			// Pandory: the numbered stock zips mix arcade, NES, SNES, Mega Drive ... games in one folder; sort them by what is inside
+-			if(!mEnvData->mZipClass.empty() && (extension == ".zip" || extension == ".ZIP") && !classes && zipClassOf(filePath) != mEnvData->mZipClass)
++			if(!env->mZipClass.empty() && (extension == ".zip" || extension == ".ZIP") && !classes && zipClassOf(filePath) != env->mZipClass)
+ 				continue;
+-			FileData* newGame = new FileData(GAME, filePath, mEnvData, this);
++			FileData* newGame = new FileData(GAME, filePath, env, this);
+ 
+ 			// preventing new arcade assets to be added
+ 			if(!newGame->isArcadeAsset())
+@@ -189,8 +210,8 @@
+ 		//add directories that also do not match an extension as folders
+ 		if(!isGame && Utils::FileSystem::isDirectory(filePath))
+ 		{
+-			FileData* newFolder = new FileData(FOLDER, filePath, mEnvData, this);
+-			populateFolder(newFolder);
++			FileData* newFolder = new FileData(FOLDER, filePath, env, this);
++			populateFolder(newFolder, filePath, env);
+ 
+ 			//ignore folders that do not contain games
+ 			if(newFolder->getChildrenByFilename().size() == 0)
+@@ -313,6 +334,20 @@
+ 	envData->mVideos = system.child("videos").text().as_string("");
+ 	envData->mPlatformIds = platformIds;
+ 
++	for(pugi::xml_node also = system.child("also"); also; also = also.next_sibling("also"))
++	{
++		SystemEnvironmentData* e = new SystemEnvironmentData(*envData);
++		e->mAlso.clear();
++		e->mAlsoName = also.attribute("name").as_string("");
++		e->mStartPath = Utils::FileSystem::getGenericPath(also.child("path").text().get());
++		e->mSearchExtensions = readList(also.child("extension").text().get());
++		e->mZipClass = also.child("zipclass").text().as_string("");
++		e->mSkipNames = also.child("skip").text().as_string("");
++		e->mVideos = also.child("videos").text().as_string("");
++		if(!e->mStartPath.empty())
++			envData->mAlso.push_back(e);
++	}
++
+ 	SystemData* newSys = new SystemData(name, fullname, envData, themeFolder);
+ 	if (newSys->getRootFolder()->getChildren().size() == 0)
+ 	{
+@@ -561,7 +596,7 @@
+ 
+ 	// Pandory: several systems share the roms folder (sorted by zip content); each keeps its own gamelist/favorites
+ 	// in the home folder, otherwise they overwrite each other's roms/gamelist.xml and favorites vanish
+-	if(mEnvData == NULL || mEnvData->mZipClass.empty())
++	if(mEnvData == NULL || (mEnvData->mZipClass.empty() && mEnvData->mAlso.empty()))
+ 	{
+ 		filePath = mRootFolder->getPath() + "/gamelist.xml";
+ 		if(Utils::FileSystem::exists(filePath))
+diff -ruN es-tate/es-app/src/SystemData.h es-tate/es-app/src/SystemData.h
+--- es-tate/es-app/src/SystemData.h	2026-12-22 18:37:21.874854987 +1300
++++ es-tate/es-app/src/SystemData.h	2026-12-24 19:53:11.698256061 +1300
+@@ -25,6 +25,10 @@
+ 	std::string mZipClass; // Pandory: only show zips of this kind (arcade, nes, sfc, md, console); empty = all
+ 	std::string mVideos;   // Pandory: "yes"/"no" = look for previews in the movies folder; empty = no for roms_pandory/* emulator systems
+ 	std::vector<PlatformIds::PlatformId> mPlatformIds;
++	// Pandory: more folders shown in the same list (one "NES" list for roms, roms_fc and roms_pandory/nes). Each has its own
++	// data (folder, extensions, zip class ...), so pictures and previews of a game are still looked up by its own folder.
++	std::vector<SystemEnvironmentData*> mAlso;
++	std::string mAlsoName; // the name that folder's list had before (its saved favourites and play counts are read from there)
+ };
+ 
+ class SystemData
+@@ -93,9 +97,12 @@
+ 	std::shared_ptr<ThemeData> mTheme;
+ 
+ 	void populateFolder(FileData* folder);
++	void populateFolder(FileData* folder, const std::string& folderPath, SystemEnvironmentData* env);
+ 	void indexAllGameFilters(const FileData* folder);
+ 	void setIsGameSystemStatus();
++public:
+ 	void writeMetaData();
++private:
+ 
+ 	FileFilterIndex* mFilterIndex;
+ 
+diff -ruN es-tate/es-core/src/components/DateTimeComponent.cpp es-tate/es-core/src/components/DateTimeComponent.cpp
+--- es-tate/es-core/src/components/DateTimeComponent.cpp	2026-12-24 20:03:06.129497551 +1300
++++ es-tate/es-core/src/components/DateTimeComponent.cpp	2026-12-24 19:55:54.971962848 +1300
+@@ -61,6 +61,11 @@
+ 		Utils::Time::DateTime now(Utils::Time::now());
+ 		Utils::Time::Duration dur(now.getTime() - mTime.getTime());
+ 
++		// Pandory: a box without the right time (it restarts at 1970) cannot say how long ago; "Last Played" still has the order
++		const time_t SET = 1577836800; // 2020
++		if(now.getTime() < SET || mTime.getTime() < SET || now.getTime() < mTime.getTime())
++			return "yes";
++
+ 		char buf[64];
+ 
+ 		if(dur.getDays() > 0)
+diff -ruN es-tate/es-core/src/Settings.cpp es-tate/es-core/src/Settings.cpp
+--- es-tate/es-core/src/Settings.cpp	2026-12-24 20:03:06.129398460 +1300
++++ es-tate/es-core/src/Settings.cpp	2026-12-24 19:53:01.175781743 +1300
+@@ -92,6 +92,7 @@
+ 
+ 	mIntMap["LaunchDelay"] = 1500;
+ 	mIntMap["LaunchHold"] = 500;
++	mIntMap["LastPlayedStamp"] = 0;   // Pandory: see FileData::launchGame
+ 	mIntMap["ScreenSaverTime"] = 5 * Settings::ONE_MINUTE_IN_MS;
+ 	mIntMap["SystemSleepTime"] = 0 * Settings::ONE_MINUTE_IN_MS;
+ 	mBoolMap["SystemSleepTimeHintDisplayed"] = false;

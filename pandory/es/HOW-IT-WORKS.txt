@@ -21,6 +21,7 @@ PANDORY ES: HOW EVERYTHING IS DECIDED
 
 3. systems.txt (one line per list, columns separated by ;)
    name ; Full name ; folder on the card ; extensions ; how to start a game ; options
+   into=NAME (option)  one list for several folders: this folder is shown in NAME's list, games still start by this line.
    folder   everything below it is scanned.  Several systems may use the same folder (roms/ is shared, see zipclass).
    how      retroarch core1 core2 ...      the next core is tried if one crashes or quits at once
             standalone script.sh %ROM% || retroarch core    roms_pandory/scripts/script.sh when installed, else RetroArch
