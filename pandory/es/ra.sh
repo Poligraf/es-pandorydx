@@ -1,7 +1,8 @@
 #!/bin/sh
 # Used by launch.sh: run one game in pandory/retroarch, with the picture turned by 90 degrees for TATE.
 #   ra.sh <off|cw|ccw> <card> <rom> <work folder> <core> [core ...]
-# The game goes through the RetroArch package's own wrapper (free play, saves, core options); TATE adds one config for the run.
+# The game goes through the RetroArch package's own wrapper (free play, saves, core options); ES adds one config for the run:
+# the BIOS folder of Pandory (roms_pandory/bios) and, for TATE, the turned picture and stick.
 DIR="$1"; CARD="$2"; ROM="$3"; WORK="$4"; shift 4
 RA="$CARD/pandory/retroarch"
 say() { echo "retroarch: $*"; }
@@ -19,11 +20,12 @@ get() {
     done
     echo "$2"
 }
-CFG=""; ROT=0
+CFG="$WORK/es.cfg"; ROT=0; mkdir -p "$WORK"
+# the box's own retroarch.cfg says "default" = BIOS files beside each game; Pandory keeps them all in roms_pandory/bios
+printf 'system_directory = "%s"\nsystemfiles_in_content_dir = "false"\n' "$CARD/roms_pandory/bios" > "$CFG"
 if [ "$DIR" = cw ] || [ "$DIR" = ccw ]; then
 # video_rotation counts counter-clockwise: 1 = 90 left, 3 = 90 right
 if [ "$DIR" = cw ]; then ROT=3; else ROT=1; fi
-CFG="$WORK/tate.cfg"
 {
     echo 'video_allow_rotate = "true"'
     echo "video_rotation = \"$ROT\""
@@ -41,7 +43,7 @@ CFG="$WORK/tate.cfg"
         printf 'input_player%s_up = "%s"\ninput_player%s_down = "%s"\ninput_player%s_left = "%s"\ninput_player%s_right = "%s"\n' $P "$1" $P "$2" $P "$3" $P "$4"
         shift 4
     done
-} > "$CFG"
+} >> "$CFG"
 
 fi
 

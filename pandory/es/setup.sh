@@ -11,6 +11,9 @@ for F in es_settings.cfg es_input.cfg; do
     mkdir -p "$ESD/home/.emulationstation" && cat "$D/$F" > "$ESD/home/.emulationstation/$F" && say "$F created"
 done
 
+# Pandory's BIOS folder, where ES points RetroArch (ra.sh)
+[ -d "$CARD/roms_pandory/bios" ] || { mkdir -p "$CARD/roms_pandory/bios" && say "roms_pandory/bios created"; }
+
 # rom folders are not created (ROM-FOLDERS.txt lists them). Cores that take no game are listed from small entries inside ES (es/games/retroarch)
 mkdir -p "$ESD/games/retroarch"
 for G in 2048:2048 Anarch:anarch Gong:gong Mr.Boom:mrboom; do

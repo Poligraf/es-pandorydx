@@ -8,4 +8,6 @@ SO="$RA/userdata/retroarch/cores/${CORE}_libretro.so"
 [ -f "$RA/retroarch.cfg" ] || { echo "core: pandory/retroarch/retroarch.cfg is missing: start any other RetroArch game once"; exit 1; }
 cd "$RA" || exit 1
 PANDORY_ALSA_S16=1; export PANDORY_ALSA_S16
-HOME="$RA" ./retroarch -c "$RA/retroarch.cfg" --appendconfig "$RA/retroarch.overrides.cfg" -L "$SO"
+CFG=/tmp/es-core.cfg
+printf 'system_directory = "%s"\nsystemfiles_in_content_dir = "false"\n' "$CARD/roms_pandory/bios" > "$CFG"
+HOME="$RA" ./retroarch -c "$RA/retroarch.cfg" --appendconfig "$RA/retroarch.overrides.cfg|$CFG" -L "$SO"

@@ -161,8 +161,10 @@ RetroArch settings
 Rom folders
   ES does not create rom folders. ROM-FOLDERS.txt (next to this file) lists the folder for every system: make the ones you
   want, for example roms_pandory/nes or roms_pandory/atarilynx, and copy the games in. A list appears once its folder has a
-  game. BIOS files go in the same folder as the games.
-  Arcade BIOS zips (neogeo.zip, pgm.zip) belong there too and are not listed. Ports are in the Ports list.
+  game.
+  BIOS files (Atari ST: tos.img, Kickstarts ...) go in roms_pandory/bios/, as on Pandory (ES makes that folder).
+  Exception: the FBA 2012 and MAME 2003 arcade cores only read neogeo.zip / pgm.zip from the games' own folder, so keep a
+  copy there too (FBNeo and Geolith find them in roms_pandory/bios/). Ports are in the Ports list.
   On a game, the launch menu lets you pick another core where a system has several.
 
 USB audio
