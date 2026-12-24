@@ -17,17 +17,319 @@ DELETE EVERYTHING TO SEE ALL GAMES AGAIN.
 LIST OPTIONS IN THE SAME MENU: JUMP TO A LETTER,
 SORT, EDIT OR SCRAPE ONE GAME.
 ---
-ADDING GAMES
-MAKE A FOLDER ON THE CARD, COPY GAMES IN, RESTART ES.
-
-NES             ROMS_PANDORY/NES
-SUPER NINTENDO  ROMS_PANDORY/SNES
-MEGA DRIVE      ROMS_PANDORY/MEGADRIVE
-GAME BOY / GBA  ROMS_PANDORY/GB  GBC  GBA
-PLAYSTATION     ROMS_PANDORY/PSX
-ARCADE          ROMS_PANDORY/ARCADE
-
-EVERY SYSTEM'S FOLDER: PANDORY/ES/README.TXT, SECTION 6.
+WHERE TO PUT ROMS
+THE NEXT PAGES LIST THE FOLDER OF EVERY SYSTEM
+AND THE FILE TYPES IT SHOWS.
+FOLDERS ARE ON THE TOP LEVEL OF THE CARD. ES DOES
+NOT MAKE THEM: CREATE THE ONES YOU NEED, IN
+SMALL LETTERS EXACTLY AS SHOWN, COPY THE GAMES IN
+AND RESTART ES. A SYSTEM APPEARS ONCE IT HAS A GAME.
+ZIPS IN THE OLD roms FOLDER ARE SORTED BY WHAT IS
+INSIDE THEM (ARCADE, NES, SNES, MEGA DRIVE).
+---
+ROMS: ARCADE (1/3)
+ARCADE  -  MAME2003
+   roms_pandory/arcade   .zip .7z
+   ALSO: roms
+ARCADE (MAME 2010)  -  MAME 2010
+   roms/mame2010   .zip
+ARCADE (MAME 2003)  -  MAME2003
+   roms_mame2003   .zip
+ARCADE (FBA 2012)  -  FBALPHA2012
+   roms_fba2012   .zip
+---
+ROMS: ARCADE (2/3)
+CAPCOM PLAY SYSTEM  -  FBALPHA2012_CPS1
+   roms_pandory/cps1   .zip
+CAPCOM PLAY SYSTEM II  -  FBALPHA2012_CPS2
+   roms_pandory/cps2   .zip
+CAPCOM PLAY SYSTEM III  -  FBALPHA2012_CPS3
+   roms_pandory/cps3   .zip
+NEO GEO  -  FBALPHA2012_NEOGEO
+   roms_pandory/neogeo   .zip
+   ALSO: roms_pandory/neogeo_neo
+---
+ROMS: ARCADE (3/3)
+NEO GEO CD  -  NEOCD
+   roms_pandory/neogeocd   .cue .chd
+ARCADE (DISCRETE LOGIC)  -  DICE
+   roms_pandory/dice   .zip .dmy
+---
+ROMS: NINTENDO (1/3)
+NES / FAMICOM  -  FCEUMM
+   roms_pandory/nes
+     .nes .fds .unf .unif .zip
+   ALSO: roms_fc  roms
+SUPER NINTENDO  -  SNES9X STANDALONE, ELSE SNES9X2002
+   roms_pandory/snes
+     .sfc .smc .swc .fig .zip
+   ALSO: roms_sfc  roms
+GAME BOY  -  GAMBATTE
+   roms_pandory/gb   .gb .zip
+---
+ROMS: NINTENDO (2/3)
+GAME BOY COLOR  -  GAMBATTE
+   roms_pandory/gbc   .gbc .gb .zip
+GAME BOY ADVANCE  -  MGBA
+   roms_pandory/gba   .gba .zip
+GAME BOY (2 PLAYERS)  -  TGBDUAL
+   roms_pandory/gblink   .gb .gbc .zip
+NINTENDO DS  -  DESMUME2015
+   roms_pandory/nds   .nds .zip
+VIRTUAL BOY  -  MEDNAFEN_VB
+   roms_pandory/vb   .vb .vboy .zip
+---
+ROMS: NINTENDO (3/3)
+POKEMON MINI  -  POKEMINI
+   roms_pandory/pokemini   .min .zip
+GAME & WATCH  -  GW
+   roms_pandory/gameandwatch   .mgw .zip
+---
+ROMS: SEGA (1/2)
+MEGA DRIVE  -  GENESISPLUSGX
+   roms_pandory/megadrive
+     .md .gen .smd .bin .zip
+   ALSO: roms_pandory/genesis  roms_md  roms
+SEGA 32X  -  PICODRIVE
+   roms_pandory/32x   .32x .bin .zip
+SEGA CD  -  GENESISPLUSGX
+   roms_pandory/segacd   .cue .chd .iso .m3u
+MASTER SYSTEM  -  GENESISPLUSGX
+   roms_pandory/mastersystem   .sms .zip
+---
+ROMS: SEGA (2/2)
+GAME GEAR  -  GENESISPLUSGX
+   roms_pandory/gamegear   .gg .zip
+SEGA SG-1000  -  GENESISPLUSGX
+   roms_pandory/sg1000   .sg .zip
+DREAMCAST VMU  -  VEMULATOR
+   roms_pandory/vmu   .vms .dci .bin .zip
+---
+ROMS: OTHER CONSOLES (1/5)
+PLAYSTATION  -  PCSX_REARMED
+   roms_pandory/psx
+     .cue .chd .pbp .m3u .iso .img
+PC ENGINE  -  MEDNAFEN_PCE_FAST
+   roms_pandory/pce   .pce .sgx .cue .zip
+SUPERGRAFX  -  MEDNAFEN_SUPERGRAFX
+   roms_pandory/supergrafx
+     .pce .sgx .cue .chd .zip
+---
+ROMS: OTHER CONSOLES (2/5)
+NEO GEO POCKET  -  MEDNAFEN_NGP
+   roms_pandory/ngp
+     .ngp .ngc .ngpc .npc .zip
+WONDERSWAN  -  MEDNAFEN_WSWAN
+   roms_pandory/wonderswan
+     .ws .wsc .pc2 .zip
+COLECOVISION  -  GEARCOLECO
+   roms_pandory/coleco
+     .col .cv .rom .bin .zip
+---
+ROMS: OTHER CONSOLES (3/5)
+INTELLIVISION  -  FREEINTV
+   roms_pandory/intellivision
+     .int .bin .rom .zip
+VECTREX  -  VECX
+   roms_pandory/vectrex   .vec .bin .zip
+ODYSSEY 2 / VIDEOPAC  -  O2EM
+   roms_pandory/odyssey2   .bin .zip
+CHANNEL F  -  FREECHAF
+   roms_pandory/channelf   .chf .bin .zip
+---
+ROMS: OTHER CONSOLES (4/5)
+CREATIVISION / MY VISION  -  JOLLYCV
+   roms_pandory/creativision
+     .myv .rom .bin .zip
+ARCADIA 2001  -  AMIARCADIA
+   roms_pandory/arcadia   .bin .tvc .zip
+SUPER CASSETTE VISION  -  EMUSCV
+   roms_pandory/scv   .cart .bin .rom .zip
+WATARA SUPERVISION  -  POTATOR
+   roms_pandory/supervision   .sv .bin .zip
+---
+ROMS: OTHER CONSOLES (5/5)
+MEGA DUCK  -  SAMEDUCK
+   roms_pandory/megaduck   .bin .zip
+---
+ROMS: ATARI (1/2)
+ATARI 2600  -  STELLA2014
+   roms_pandory/atari2600   .a26 .bin .zip
+ATARI 5200  -  A5200
+   roms_pandory/atari5200   .a52 .bin .zip
+ATARI 7800  -  PROSYSTEM
+   roms_pandory/atari7800   .a78 .bin .zip
+ATARI 800  -  ATARI800
+   roms_pandory/atari800
+     .atr .xex .bin .car .rom .zip
+---
+ROMS: ATARI (2/2)
+ATARI ST  -  HATARI
+   roms_pandory/atarist
+     .st .stx .msa .dim .ipf .zip
+ATARI LYNX  -  HANDY
+   roms_pandory/atarilynx   .lnx .lyx .o .zip
+ATARI JAGUAR  -  VIRTUALJAGUAR
+   roms_pandory/atarijaguar
+     .j64 .jag .rom .abs .cof .zip
+---
+ROMS: COMPUTERS (1/7)
+AMIGA  -  PUAE
+   roms_pandory/amiga
+     .adf .adz .dms .ipf .lha .uae .zip
+AMIGA 1200  -  PUAE
+   roms_pandory/amiga1200
+     .adf .adz .dms .ipf .lha .uae .hdf .zip
+COMMODORE 64  -  VICE STANDALONE, ELSE FRODO
+   roms_pandory/c64
+     .d64 .t64 .prg .crt .tap .x64 .zip
+---
+ROMS: COMPUTERS (2/7)
+COMMODORE 128  -  VICE_X128
+   roms_pandory/c128
+     .d64 .d71 .d81 .t64 .prg .crt .tap .zip
+ZX SPECTRUM  -  FUSE
+   roms_pandory/zxspectrum
+     .tzx .tap .z80 .rzx .scl .trd .dsk .sna
+     .szx .zip
+SINCLAIR ZX81  -  81
+   roms_pandory/zx81   .p .tzx .t81 .zip
+---
+ROMS: COMPUTERS (3/7)
+AMSTRAD CPC  -  CAP32
+   roms_pandory/amstradcpc
+     .dsk .sna .tap .cdt .cpr .kcr .m3u .zip
+MSX  -  BLUEMSX
+   roms_pandory/msx
+     .rom .mx1 .mx2 .dsk .cas .m3u .zip
+DOS  -  DOSBOX_SVN
+   roms_pandory/dos
+     .exe .com .bat .conf .cue .iso .zip
+---
+ROMS: COMPUTERS (4/7)
+PC 386  -  MY386
+   roms_pandory/pc386   .img .iso .m3u .zip
+MACINTOSH  -  MINIVMAC
+   roms_pandory/macintosh
+     .dsk .img .hvf .cmd .zip
+PC-88  -  QUASI88
+   roms_pandory/pc88   .d88 .m3u .zip
+PC-98  -  NEKOP2
+   roms_pandory/pc98
+     .d98 .fdi .fdd .hdi .hdm .d88 .xdf .zip
+---
+ROMS: COMPUTERS (5/7)
+SHARP X68000  -  PX68K
+   roms_pandory/x68000
+     .dim .xdf .hdm .d88 .hdf .m3u .zip
+SHARP X1  -  X1
+   roms_pandory/x1   .dx1 .2d .2hd .d88 .zip
+ELEKTRONIKA BK  -  BK
+   roms_pandory/bk   .bin .zip
+SAM COUPE  -  SIMCP
+   roms_pandory/samcoupe   .dsk .mgt .sad .zip
+---
+ROMS: COMPUTERS (6/7)
+THOMSON MO/TO  -  THEODORE
+   roms_pandory/thomson
+     .fd .sap .k7 .m7 .m5 .rom .zip
+PALM OS  -  MU
+   roms_pandory/palm
+     .prc .pqa .img .pdb .zip
+PHILIPS P2000T  -  M2000
+   roms_pandory/p2000t   .cas .zip
+---
+ROMS: COMPUTERS (7/7)
+ENTERPRISE / TVC  -  EP128EMU_CORE
+   roms_pandory/ep128
+     .img .dsk .tap .trn .128 .bas .cas .cdt
+     .tzx .zip
+OBERON  -  OBERON
+   roms_pandory/oberon   .dsk .zip
+TI-83  -  NUMERO
+   roms_pandory/ti83   .8xp .8xk .8xg .zip
+---
+ROMS: GAMES AND ENGINES (1/4)
+DOOM  -  PRBOOM
+   roms_pandory/doom   .wad .iwad .pwad .zip
+QUAKE  -  TYRQUAKE
+   roms_pandory/quake   .pak
+WOLFENSTEIN 3D  -  ECWOLF
+   roms_pandory/wolf3d
+     .wl6 .wl1 .sod .sdm .n3d .pk3 .zip
+SCUMMVM  -  SCUMMVM
+   roms_pandory/scummvm   .scummvm
+---
+ROMS: GAMES AND ENGINES (2/4)
+CAVE STORY  -  NXENGINE
+   roms_pandory/cavestory   .exe
+FLASHBACK  -  REMINISCENCE
+   roms_pandory/flashback   .map .zip
+TOMB RAIDER  -  OPENLARA
+   roms_pandory/tombraider
+     .phd .psx .tr2 .sat
+RICK DANGEROUS  -  XRICK
+   roms_pandory/rickdangerous   .zip
+---
+ROMS: GAMES AND ENGINES (3/4)
+OUTRUN (CANNONBALL)  -  CANNONBALL
+   roms_pandory/outrun   .game
+DINOTHAWR  -  DINOTHAWR
+   roms_pandory/dinothawr   .game
+JUMP 'N BUMP  -  JUMPNBUMP
+   roms_pandory/jumpnbump   .dat .zip
+Z-MACHINE  -  MOJOZORK
+   roms_pandory/zmachine   .z1 .z3 .dat .zip
+---
+ROMS: GAMES AND ENGINES (4/4)
+DIRKSIMPLE (LASERDISC)  -  DIRKSIMPLE
+   roms_pandory/dirksimple
+     .dirksimple .ogv .zip
+HYPSEUS GAMES (LASERDISC)
+   pandory/hypseus/singe/NAME  OR  vldp/NAME
+PORTS  -  SHELL SCRIPTS
+   roms_pandory/scripts   .sh
+---
+ROMS: SMALL AND FANTASY SYSTEMS (1/3)
+PICO-8  -  RETRO8
+   roms_pandory/pico8   .p8 .png .zip
+TIC-80  -  TIC80
+   roms_pandory/tic80   .tic .zip
+WASM-4  -  WASM4
+   roms_pandory/wasm4   .wasm .zip
+MICROW8  -  UW8
+   roms_pandory/microw8   .uw8 .wasm .zip
+LOWRES NX  -  LOWRESNX
+   roms_pandory/lowresnx   .nx .zip
+---
+ROMS: SMALL AND FANTASY SYSTEMS (2/3)
+CHIP-8  -  JAXE
+   roms_pandory/chip8   .ch8 .sc8 .xo8 .zip
+ARDUBOY  -  ARDENS
+   roms_pandory/arduboy   .hex .arduboy .zip
+UZEBOX  -  UZEM
+   roms_pandory/uzebox   .uze .zip
+TAMAGOTCHI  -  TAMALIBRETRO
+   roms_pandory/tamagotchi   .bin .b .zip
+LUTRO  -  LUTRO
+   roms_pandory/lutro   .lutro .love .zip
+---
+ROMS: SMALL AND FANTASY SYSTEMS (3/3)
+CHAILOVE  -  CHAILOVE
+   roms_pandory/chailove
+     .chai .chailove .zip
+PUZZLESCRIPT  -  PUZZLESCRIPT
+   roms_pandory/puzzlescript   .pz .pzp .zip
+VAPORSPEC  -  VAPORSPEC
+   roms_pandory/vaporspec   .vaporbin .zip
+---
+ROMS: MUSIC AND KARAOKE
+GAME MUSIC  -  GME
+   roms_pandory/gme
+     .ay .gbs .gym .hes .kss .nsf .nsfe .sap
+     .spc .vgm .vgz .zip
+KARAOKE (CD+G)  -  POCKETCDG
+   roms_pandory/cdg   .cdg
 ---
 BIOS FILES
 BIOS FILES GO IN ROMS_PANDORY/BIOS.
