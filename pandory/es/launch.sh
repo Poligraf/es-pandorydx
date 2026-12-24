@@ -15,7 +15,10 @@ if [ -z "$LAUNCH_NOW" ] && [ "${ES_EXIT_ON_LAUNCH:-1}" = 1 ] && [ -f "$ES_DIR/es
     printf '%s' "$ROM" > "$ES_DIR/pending"
     printf '%s' "$2" > "$ES_DIR/pending.sys"
     printf '%s' "$ES_RETURN_SYSTEM" > "$ES_DIR/pending.ret"
-    kill "$(cat "$ES_DIR/es.pid")" 2>/dev/null
+    P="$(cat "$ES_DIR/es.pid")"
+    kill "$P" 2>/dev/null
+    # the game only starts once the front end is gone: if it is still there after 8 s, end it
+    ( N=0; while kill -0 "$P" 2>/dev/null; do N=$((N + 1)); [ "$N" -gt 8 ] && { echo "es did not close by itself: stopped it" >> "$ES_DIR/es.log"; kill -9 "$P" 2>/dev/null; break; }; sleep 1; done ) > /dev/null 2>&1 &
     exit 0
 fi
 # Games and emulators get the environment of the stock menu, not the front end's (its libraries and SDL settings broke RetroArch).

@@ -1,0 +1,67 @@
+diff -ruN es-tate/es-app/src/FileData.cpp es-tate/es-app/src/FileData.cpp
+--- es-tate/es-app/src/FileData.cpp	2026-12-24 22:04:43.025705723 +1300
++++ es-tate/es-app/src/FileData.cpp	2026-12-24 23:29:16.083062965 +1300
+@@ -674,7 +674,7 @@
+ 		if (!go) { window->normalizeNextUpdate(); return; }
+ 	}
+ 
+-	AudioManager::getInstance()->deinit();
++	AudioManager::release();   // Pandory: only when open; getInstance() would open the card just to close it
+ 	VolumeControl::getInstance()->deinit();
+ 	InputManager::getInstance()->deinit();
+ 	window->deinit();
+diff -ruN es-tate/es-app/src/main.cpp es-tate/es-app/src/main.cpp
+--- es-tate/es-app/src/main.cpp	2026-12-24 19:53:01.169233777 +1300
++++ es-tate/es-app/src/main.cpp	2026-12-24 23:28:01.720374938 +1300
+@@ -597,5 +597,11 @@
+ 
+ 	LOG(LogInfo) << "EmulationStation cleanly shutting down.";
+ 
++#ifdef __linux__
++	// Pandory: on the box the program could stay alive after this line while its libraries were being closed, and the
++	// chosen game then never started. Everything is saved by now, so leave at once.
++	Log::close();
++	_exit(0);
++#endif
+ 	return 0;
+ }
+diff -ruN es-tate/es-core/src/AudioManager.cpp es-tate/es-core/src/AudioManager.cpp
+--- es-tate/es-core/src/AudioManager.cpp	2026-11-29 05:11:39.000000000 +1300
++++ es-tate/es-core/src/AudioManager.cpp	2026-12-24 23:28:01.720176845 +1300
+@@ -72,6 +72,13 @@
+ 
+ void AudioManager::init()
+ {
++	// Pandory: es.sh sets this at boot (and with the file pandory/es/nosound): the sound card is left alone
++	if(getenv("ES_NOSOUND") != NULL)
++	{
++		LOG(LogInfo) << "AudioManager: menu sounds off, the sound card is not opened";
++		return;
++	}
++
+ 	if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
+ 	{
+ 		LOG(LogError) << "Error initializing SDL audio!\n" << SDL_GetError();
+diff -ruN es-tate/es-core/src/AudioManager.h es-tate/es-core/src/AudioManager.h
+--- es-tate/es-core/src/AudioManager.h	2026-11-29 05:11:39.000000000 +1300
++++ es-tate/es-core/src/AudioManager.h	2026-12-24 23:29:16.083592052 +1300
+@@ -20,6 +20,7 @@
+ 
+ public:
+ 	static std::shared_ptr<AudioManager> & getInstance();
++	static void release() { if(sInstance) sInstance->deinit(); }
+ 
+ 	void init();
+ 	void deinit();
+diff -ruN es-tate/es-core/src/HttpReq.cpp es-tate/es-core/src/HttpReq.cpp
+--- es-tate/es-core/src/HttpReq.cpp	2026-12-24 23:03:09.334574099 +1300
++++ es-tate/es-core/src/HttpReq.cpp	2026-12-24 23:28:01.721033026 +1300
+@@ -114,6 +114,8 @@
+ 	else if(code != 200)
+ 	{
+ 		st->error = "HTTP status " + std::to_string(code);
++		if(code == 429)
++			st->error += ": the scraper server takes no more requests for now; try later or choose SCRAPE FROM SCREENSCRAPER";
+ 		st->status = HttpReq::REQ_BAD_STATUS_CODE;
+ 	}
+ 	else

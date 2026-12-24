@@ -1,5 +1,13 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
+v71
+  - At boot ES now leaves sound alone (no mixer set-up, card not opened; menu silent until the first game has run).
+    File pandory/es/nosound: ES never uses the sound card.
+  - ES no longer opens the sound card for an instant before each game when the theme has no menu sounds.
+  - A game did not start when ES failed to close (Mad Dog typing): ES now leaves at once after saving, and launch.sh
+    ends it after 8 s if it is still there.
+  - Scraper: HTTP 429 is explained on screen.
+
 v70
   - Takes back the v69 sound change: ending snd_test left the console without sound (a pop, then silence), also in
     the stock menu. ES no longer stops any program and no longer plays a test sound; it only records who holds the card.
