@@ -116,8 +116,11 @@ Controls in the menu
 TATE mode (turned screen), per game
   On an Arcade or MAME 2010 game: start it, hold Start, set TATE (THIS GAME) to 90 RIGHT or 90 LEFT, then START. The
   game is turned and the stick turns with it (left/right become up/down). Remembered for that
-  game. If it is upside down, choose the other one. MAME 2010 needs nothing extra. Arcade TATE
-  needs your own RetroArch (section 7g); with the stock one the game runs unrotated.
+  game. If it is upside down, choose the other one. OFF is the normal upright picture. MAME 2010
+  needs nothing extra. Arcade TATE needs your own RetroArch (section 7g); with the stock one the
+  game runs unrotated. RetroArch's own menu (hold Start + 2) is not turned with the game: it
+  stays upright for a normal screen, and the stick works in it as usual. Button remaps saved
+  in that menu during a TATE game are not kept: save them with TATE off.
 
 USB audio
   Plug in a USB audio adapter, then Start > USB AUDIO. The cabinet is muted and sound plays on

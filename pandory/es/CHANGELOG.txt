@@ -1,5 +1,11 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
+v74
+  - TATE in your own RetroArch (pandory/retroarch):
+    OFF is upright again. Vertical games such as 1942 lay on their side with TATE off, because RetroArch was not allowed to
+    turn them; 90 RIGHT showed the same picture, so OFF seemed to do nothing. They now also keep their tall shape.
+    The RetroArch menu works during a TATE game: only the game's stick is turned, in the menu up stays up.
+
 v73
   - Faster start. ES opens at once with the list of the last start; whether the card changed is checked behind it (by names
     and contents, not dates: the console's clock starts at 1970). When something changed (a new script, a Laserdisc game),
