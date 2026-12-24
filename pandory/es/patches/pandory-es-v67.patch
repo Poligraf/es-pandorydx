@@ -1,0 +1,110 @@
+diff -ruN es-tate/es-app/src/guis/GuiMenu.cpp es-tate/es-app/src/guis/GuiMenu.cpp
+--- es-tate/es-app/src/guis/GuiMenu.cpp	2026-12-24 19:56:24.656183604 +1300
++++ es-tate/es-app/src/guis/GuiMenu.cpp	2026-12-24 22:39:17.448069313 +1300
+@@ -25,6 +25,10 @@
+ #include "platform.h"
+ #include "FileSorts.h"
+ #include "views/gamelist/IGameListView.h"
++#include "views/ViewController.h"
++#include "guis/GuiSearch.h"
++#include "FileData.h"
++#include "utils/StringUtil.h"
+ #include "guis/GuiInfoPopup.h"
+ #include <stdlib.h>
+ #include <string.h>
+@@ -88,6 +92,23 @@
+ {
+ 	bool isFullUI = UIModeController::getInstance()->isUIModeFull();
+ 
++	// Pandory: without a select button the search and the list options are reached from here
++	if (isFullUI && ViewController::get()->getState().viewing == ViewController::GAME_LIST) {
++		SystemData* system = ViewController::get()->getState().getSystem();
++		IGameListView* list = ViewController::get()->getGameListView(system).get();
++		if (list->getCursor() && !list->getCursor()->isPlaceHolder())
++			addEntry(("SEARCH " + Utils::String::toUpper(system->getFullName())).c_str(), 0xC8CDD2FF, true, [this, list] {
++				Window* w = mWindow; IGameListView* l = list;
++				delete this;
++				w->pushGui(new GuiSearch(w, l));
++			});
++		addEntry("LIST OPTIONS (LETTER, SORT, EDIT)", 0xC8CDD2FF, true, [this, list] {
++			IGameListView* l = list;
++			delete this;
++			l->openOptions();
++		});
++	}
++
+ 	addEntry("HELP", 0xC8CDD2FF, true, [this] { Window* w = mWindow; delete this; w->pushGui(new GuiHelp(w)); });
+ 
+ 	if (isFullUI) {
+diff -ruN es-tate/es-app/src/views/gamelist/BasicGameListView.cpp es-tate/es-app/src/views/gamelist/BasicGameListView.cpp
+--- es-tate/es-app/src/views/gamelist/BasicGameListView.cpp	2026-11-29 05:11:39.000000000 +1300
++++ es-tate/es-app/src/views/gamelist/BasicGameListView.cpp	2026-12-24 22:38:58.640169614 +1300
+@@ -218,8 +218,6 @@
+ 	prompts.push_back(HelpPrompt("up/down", "choose"));
+ 	prompts.push_back(HelpPrompt("a", "launch"));
+ 	prompts.push_back(HelpPrompt("b", "back"));
+-	if(!UIModeController::getInstance()->isUIModeKid())
+-		prompts.push_back(HelpPrompt("select", "options"));
+ 	if(mRoot->getSystem()->isGameSystem())
+ 		prompts.push_back(HelpPrompt("x", "random"));
+ 	if(mRoot->getSystem()->isGameSystem() && !UIModeController::getInstance()->isUIModeKid())
+diff -ruN es-tate/es-app/src/views/gamelist/GridGameListView.cpp es-tate/es-app/src/views/gamelist/GridGameListView.cpp
+--- es-tate/es-app/src/views/gamelist/GridGameListView.cpp	2026-12-22 18:37:21.877134207 +1300
++++ es-tate/es-app/src/views/gamelist/GridGameListView.cpp	2026-12-24 22:38:58.640603579 +1300
+@@ -479,8 +479,6 @@
+ 	prompts.push_back(HelpPrompt("up/down/left/right", "choose"));
+ 	prompts.push_back(HelpPrompt("a", "launch"));
+ 	prompts.push_back(HelpPrompt("b", "back"));
+-	if(!UIModeController::getInstance()->isUIModeKid())
+-		prompts.push_back(HelpPrompt("select", "options"));
+ 	if(mRoot->getSystem()->isGameSystem())
+ 		prompts.push_back(HelpPrompt("x", "random"));
+ 	if(mRoot->getSystem()->isGameSystem() && !UIModeController::getInstance()->isUIModeKid())
+diff -ruN es-tate/es-app/src/views/gamelist/IGameListView.cpp es-tate/es-app/src/views/gamelist/IGameListView.cpp
+--- es-tate/es-app/src/views/gamelist/IGameListView.cpp	2026-11-29 05:11:39.000000000 +1300
++++ es-tate/es-app/src/views/gamelist/IGameListView.cpp	2026-12-24 22:38:53.814326324 +1300
+@@ -12,7 +12,7 @@
+ 	if(!UIModeController::getInstance()->isUIModeKid() && config->isMappedTo("select", input) && input.value)
+ 	{
+ 		Sound::getFromTheme(mTheme, getName(), "menuOpen")->play();
+-		mWindow->pushGui(new GuiGamelistOptions(mWindow, this->mRoot->getSystem()));
++		openOptions();
+ 		return true;
+ 
+ 	// Ctrl-R to reload a view when debugging
+@@ -27,6 +27,11 @@
+ 	return GuiComponent::input(config, input);
+ }
+ 
++void IGameListView::openOptions()
++{
++	mWindow->pushGui(new GuiGamelistOptions(mWindow, this->mRoot->getSystem()));
++}
++
+ void IGameListView::setTheme(const std::shared_ptr<ThemeData>& theme)
+ {
+ 	mTheme = theme;
+diff -ruN es-tate/es-app/src/views/gamelist/IGameListView.h es-tate/es-app/src/views/gamelist/IGameListView.h
+--- es-tate/es-app/src/views/gamelist/IGameListView.h	2026-11-29 05:11:39.000000000 +1300
++++ es-tate/es-app/src/views/gamelist/IGameListView.h	2026-12-24 22:38:53.813995600 +1300
+@@ -38,6 +38,8 @@
+ 	virtual void setViewportTop(int index) = 0;
+ 
+ 	virtual bool input(InputConfig* config, Input input) override;
++	// Pandory: the list options (select; also in the main menu, for cabinets without a select button)
++	void openOptions();
+ 	virtual void remove(FileData* game, bool deleteFile, bool refreshView=true) = 0;
+ 
+ 	virtual const char* getName() const = 0;
+diff -ruN es-tate/es-app/src/views/ViewController.cpp es-tate/es-app/src/views/ViewController.cpp
+--- es-tate/es-app/src/views/ViewController.cpp	2026-12-24 22:04:13.676524650 +1300
++++ es-tate/es-app/src/views/ViewController.cpp	2026-12-24 22:38:53.818857620 +1300
+@@ -637,7 +637,7 @@
+ 
+ 	prompts = mCurrentView->getHelpPrompts();
+ 	if(!isStartMenuDisabled())
+-		prompts.push_back(HelpPrompt("start", "menu"));
++		prompts.push_back(HelpPrompt("start", mState.viewing == GAME_LIST ? "menu / search" : "menu"));
+ 
+ 	return prompts;
+ }

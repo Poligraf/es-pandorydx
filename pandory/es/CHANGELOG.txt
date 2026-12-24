@@ -1,5 +1,11 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
+v67
+  - Search (on-screen keyboard) and the list options are in the Start menu of a game list: they only opened with
+    Select, which many cabinets do not have.
+  - Network: when the address is there but names do not resolve, DHCP is asked again and public name servers are
+    tried; net.log says whether the router, the internet or the name servers are the problem.
+
 v66
   - No Select button needed: hold Start while a game is starting for GAME OPTIONS with TATE (arcade), add to or
     remove from Favorites, emulator and core. The screen now says "HOLD START FOR OPTIONS".

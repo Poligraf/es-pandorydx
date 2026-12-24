@@ -52,6 +52,14 @@ CONTENTS
        FOR THE WHOLE SYSTEM   off = only this game.   on = every game of this list.
   c. START plays the game with these settings. CANCEL or button 2 (B) goes back.
 
+  FINDING A GAME (no Select button needed)
+  In a game list press START. The first entry is SEARCH <system>: an on-screen keyboard.
+  Any part of a name matches ("cad" finds Cadillacs and Dinosaurs); the list shows only the
+  matches. Button 1 types, button 2 deletes, DONE or START closes. Delete the text to see
+  every game again. Each system keeps its own search.
+  LIST OPTIONS, below it: jump to a letter, sort, edit or scrape one game.
+  Buttons 4 and 5 move 10 games up and down.
+
   On a cabinet that has a Select key, Select on a game also offers DEFAULT EMULATOR, TATE and
   favorites without starting anything.
 
