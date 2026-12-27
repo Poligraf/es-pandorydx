@@ -12,7 +12,7 @@ if [ "$1" = ended ]; then
     # RetroArch and the emulators end with 0 after a normal quit. 130, 143: somebody stopped it. A crash (128 + signal) after some
     # seconds is a crash while playing or on the way out: the game HAD started. A small number = "could not load it".
     case "$2" in 0|130|143) exit 0 ;; esac
-    if [ "$2" -ge 128 ]; then [ "$3" -ge 8 ]; else [ "$3" -ge 20 ]; fi
+    if [ "$2" -gt 128 ] && [ "$2" -le 192 ]; then [ "$3" -ge 8 ]; else [ "$3" -ge 20 ]; fi   # 255 is an error, not a signal
     exit $?
 fi
 MODE="$1"; WHICH="$2"; GAME="$3"; shift 3
