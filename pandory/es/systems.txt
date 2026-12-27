@@ -3,7 +3,7 @@
 # Option into=NAME: this line's folder is shown in NAME's list instead of a list of its own (one "NES" list for several
 # folders); games in it still start the way THIS line says.
 # How (empty = look at emulators.txt and guess from the zip):
-#   retroarch core1 core2 ...        RetroArch, next core is tried if one crashes or quits at once
+#   retroarch core1 core2 ...        RetroArch; AUTO picks the best one, another only if the game does not start
 #   standalone script.sh %ROM% || retroarch core     the standalone emulator's launcher in roms_pandory/scripts if installed, else RetroArch
 #   cmd <command>                    any program; %ROM% = full path, %NAME% = name without extension
 # Options (space separated):  platform=arcade (arcade names)  zipclass=arcade|nes|sfc|md|console (for the shared roms folder: only the zips

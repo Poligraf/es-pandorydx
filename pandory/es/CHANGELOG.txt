@@ -1,5 +1,16 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
+v75
+  - AUTO stops when you quit a game. With the console's own RetroArch, ES took a crash on the way out (after you quit) for a
+    game that did not start, and opened the same game in one core after the other, also in cores the console does not have.
+  - AUTO chooses better. Arcade: ES checks the files in the zip and takes a core that has them all. Every system: the core
+    that ran a game is remembered and used again, one that failed is tried last (cores.txt). Three cores at most.
+  - The CORE list in GAME OPTIONS shows only cores that can know the game.
+  - No more black screen a few seconds after switching on. ES used to start itself again when a port had been added, also
+    while you were already using it. New ports are now in the list at once; other changes show after the next game.
+  - Menu sounds work from the first start on (they were off until ES had started a second time).
+  - GAME OPTIONS opens only by holding Start, not by holding the button that started the game.
+
 v74
   - TATE in your own RetroArch (pandory/retroarch):
     OFF is upright again. Vertical games such as 1942 lay on their side with TATE off, because RetroArch was not allowed to

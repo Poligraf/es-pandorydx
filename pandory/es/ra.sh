@@ -71,7 +71,6 @@ mkdir -p "$WORK/ra"; printf '%s\n' "$ROM" > "$WORK/ra/pandory_rom"
 [ -f /tmp/pandory-options.cfg ] && cat /tmp/pandory-options.cfg > "$WORK/ra/pandory-options.cfg"
 # a few cores have another name in the stock menu's lists
 N=$#; while [ "$N" -gt 0 ]; do C="$1"; shift; [ "$C" = genesisplusgx ] && C=genesis_plus_gx; set -- "$@" "$C"; N=$((N - 1)); done
-LAST=""; for C in "$@"; do LAST="$C"; done
 RC=1
 for CORE in "$@"; do
     [ -f "$RA/userdata/retroarch/cores/${CORE}_libretro.so" ] || { say "core $CORE is not in pandory/retroarch: skipped"; continue; }
@@ -83,8 +82,12 @@ for CORE in "$@"; do
     RC=$?
     T=$(( $(cut -d. -f1 /proc/uptime) - T0 ))
     say "core $CORE: exit $RC after $T s"
-    # only a start that failed goes on to the next core (a quick quit by the player does not)
-    [ "$RC" -ne 0 ] && [ "$T" -lt 5 ] && [ "$CORE" != "$LAST" ] && continue
-    break
+    # only a game that never started goes on to the next core (a quick quit by the player, or a crash on the way out, does not)
+    C="$CORE"; [ "$C" = genesis_plus_gx ] && C=genesisplusgx   # the name in systems.txt
+    if sh "$CARD/pandory/es/cores.sh" ended "$RC" "$T"; then
+        [ "$T" -ge 10 ] && sh "$CARD/pandory/es/cores.sh" note own "$ROM" "$C" ok
+        break
+    fi
+    sh "$CARD/pandory/es/cores.sh" note own "$ROM" "$C" bad
 done
 exit $RC

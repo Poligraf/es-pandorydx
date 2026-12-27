@@ -149,6 +149,19 @@ if [ -n "$SYSN" ]; then
         done
     done
 fi
+# The cores for AUTO, best first (cores.sh: what ran this game before, and which core has all the files an arcade zip needs). Only cores
+# that are really there count: the console has few of its own, and its RetroArch used to be started once for every missing one.
+STOCKCORES="${ES_STOCKCORES:-/usr/lib/libretro}"; WHICHRA=stock
+[ -x "$CARD/pandory/retroarch/retroarch" ] && [ -f "$CARD/roms_pandory/scripts/zzzredirect.sh" ] && [ -z "$ES_STOCKRA" ] && WHICHRA=own   # ES_STOCKRA=1: for tests
+autocores() {   # $@ = the rule's cores; prints the order, the reason goes to stderr
+    AH=""
+    for X in "$@"; do
+        if [ "$WHICHRA" = own ]; then F="$X"; [ "$X" = genesisplusgx ] && F=genesis_plus_gx; [ -f "$CARD/pandory/retroarch/userdata/retroarch/cores/${F}_libretro.so" ] && AH="$AH $X"
+        elif [ -f "$CARD/pandory/cores/${X}_libretro.so" ] || [ -f "$STOCKCORES/${X}_libretro.so" ]; then AH="$AH $X"; fi
+    done
+    [ -z "$AH" ] || set -- $AH
+    sh "$ES_DIR/cores.sh" order "$WHICHRA" "$ROM" "$@"
+}
 if [ -n "$OPTIONS" ]; then
     # line 1: "engines a b retroarch"; line 2 (only when a RetroArch rule lists two or more cores): "cores a b c"
     RA=""
@@ -158,7 +171,7 @@ if [ -n "$OPTIONS" ]; then
     esac
     ENG="$EMUS"; case "$RA" in retroarch\ *) ENG="${ENG:+$ENG }retroarch" ;; esac
     echo "engines $ENG"
-    case "$RA" in retroarch\ *) RC="${RA#retroarch }"; set -- $RC; [ $# -ge 2 ] && echo "cores $RC" ;; esac
+    case "$RA" in retroarch\ *) RC="${RA#retroarch }"; RC="$(autocores $RC 2>/dev/null)"; set -- $RC; [ $# -ge 2 ] && echo "cores $RC" ;; esac
     exit 0
 fi
 
@@ -175,6 +188,7 @@ corepref() {
             case "$CK" in *" core") ;; *) continue ;; esac
             CK="$(echo "${CK% core}" | sed 's/ *$//')"
             if [ "$CK" = "$ROMNAME" ]; then CPG="$CV"; continue; fi
+            [ "$1" = game ] && continue
             [ -n "$ESSYS" ] && [ "$CK" = "$ESSYS" ] && CPL="$CV"
             for CM in $SYSN $FOLDER ${FOLDER#roms_} ${FOLDER##*/}; do [ "$CK" = "$CM" ] && CPS="$CV"; done
         done < "$CHF"
@@ -279,24 +293,35 @@ cmd)
     say "exit code $RC"
     ;;
 retroarch)
-    CORES="$REST"
+    ALL="$REST"
+    CORES="$(autocores $ALL 2>> "$LOG")"; [ -n "$CORES" ] || CORES="$ALL"
+    first() { OTH=""; for X in $CORES; do [ "$X" = "$1" ] || OTH="$OTH $X"; done; CORES="$1$OTH"; }
     # a core named for this game in pandory.xml is tried first, as the stock menu did
     PX="$(grep -F "<rom " "$CARD/pandory/pandory.xml" 2>/dev/null | grep -F "name=\"$ROMNAME\"" | sed -n 's/.* core="\([^"]*\)".*/\1/p' | head -n 1)"
-    case "$PX" in ""|*[!A-Za-z0-9_]*) ;; *) OTH=""; for X in $CORES; do [ "$X" = "$PX" ] || OTH="$OTH $X"; done; CORES="$PX$OTH"; say "core $PX (pandory.xml)" ;; esac
+    case "$PX" in ""|*[!A-Za-z0-9_]*) ;; *) if sh "$ES_DIR/cores.sh" failed "$WHICHRA" "$ROM" "$PX"; then say "core $PX (pandory.xml) could not start this game before: AUTO"
+       else first "$PX"; say "core $PX (pandory.xml)"; fi ;; esac
+    # your choice: for this game it is always tried first, for a whole system only where the core knows the game
     CP="$(corepref)"
     if [ -n "$CP" ]; then
-        case " $CORES " in
-        *" $CP "*) OTH=""; for X in $CORES; do [ "$X" = "$CP" ] || OTH="$OTH $X"; done; CORES="$CP$OTH"; say "core $CP chosen (choose.txt / choices.txt), the others follow if it fails" ;;
-        *) say "core $CP (choose.txt / choices.txt) is not in this rule ($CORES): ignored" ;;
+        case " $ALL " in
+        *" $CP "*)
+            case " $CORES " in
+            *" $CP "*) first "$CP"; say "core $CP chosen (choose.txt / choices.txt), the others follow if it fails" ;;
+            *) if [ "$(corepref game)" = "$CP" ]; then first "$CP"; say "core $CP chosen for this game (choose.txt / choices.txt), the others follow if it fails"
+               else say "core $CP is chosen for this system but does not have this game: AUTO"; fi ;;
+            esac ;;
+        *) say "core $CP (choose.txt / choices.txt) is not in this rule ($ALL): ignored" ;;
         esac
     fi
+    set -- $CORES; [ $# -le 3 ] || { CORES="$1 $2 $3"; }   # a game that three cores cannot start is not a core problem
+    say "cores: $CORES"
     # your RetroArch (pandory/retroarch) when it is installed on the card, else the stock one
-    if [ -x "$CARD/pandory/retroarch/retroarch" ] && [ -f "$CARD/roms_pandory/scripts/zzzredirect.sh" ]; then
+    if [ "$WHICHRA" = own ]; then
         ( sleep 10; say "mixer 10 s into the RetroArch game: $(amixer sget Master 2>/dev/null | tail -n 1 | tr -s ' ')" ) &
         sh "$ES_DIR/ra.sh" "${TATE:-off}" "$CARD" "$ROM" "$WORK" $CORES >> "$LOG" 2>&1
         say "exit code $?"; say "memory after: $(grep MemAvailable /proc/meminfo)"; rm -rf "$WORK"; exit 0
     fi
-    say "pandory/retroarch or roms_pandory/scripts/zzzredirect.sh is not on the card: using the stock RetroArch"
+    say "using the console's own RetroArch (pandory/retroarch or roms_pandory/scripts/zzzredirect.sh is not on the card)"
     [ -z "$TATE" ] || say "tate: not possible with the stock RetroArch, the game runs unrotated"
     [ "$CARD" = /media/usb0 ] || [ -n "$ES_TEST" ] || { say "RetroArch games need the card in /media/usb0 (/udisk)"; exit 1; }
     [ -x /tmp/pandory ] || { say "/tmp/pandory is missing: start from the stock menu"; exit 1; }
@@ -346,16 +371,18 @@ retroarch)
         say "retroarch exit status: $RC"
         T1=$(cut -d. -f1 /proc/uptime)
         grep -v '^[0-9]*: ' "$WORK/run.out" | cut -c1-200 >> "$LOG"
-        if grep -q -E 'Segmentation fault|Aborted|double free|core dumped' "$WORK/run.out"; then
-            say "core $CORE crashed after $((T1 - T0)) s"
-            continue
+        # Did the game start? The console's RetroArch prints "Set video mode" once a game is loaded. It often crashes on the way out, after
+        # you quit: that used to count as "did not start" and the next core came up. Only a game that never started goes to the next core.
+        T=$((T1 - T0)); SHOWN=""; CRASH=""
+        grep -q 'Set video mode' "$WORK/run.out" && SHOWN=1
+        grep -q -E 'Segmentation fault|Aborted|double free|core dumped' "$WORK/run.out" && CRASH=1
+        if { [ -n "$SHOWN" ] && ! { [ -n "$CRASH" ] && [ "$T" -lt 5 ]; }; } || [ "$T" -ge 12 ]; then
+            say "core $CORE ran $T s${CRASH:+, crashed at the end}: done"
+            { [ -n "$SHOWN" ] || [ "$T" -ge 20 ]; } && sh "$ES_DIR/cores.sh" note stock "$ROM" "$CORE" ok
+            break
         fi
-        if [ $((T1 - T0)) -lt 3 ] && [ "$CORE" != "${CORES##* }" ]; then
-            say "core $CORE quit after $((T1 - T0)) s (could not load the game?), trying the next"
-            continue
-        fi
-        say "core $CORE ran $((T1 - T0)) s without a crash"
-        break
+        say "core $CORE did not start the game (${CRASH:+crash }after $T s)"
+        sh "$ES_DIR/cores.sh" note stock "$ROM" "$CORE" bad
     done
     if [ -f "$WORK/root.old" ]; then cat "$WORK/root.old" > /tmp/pandory_root; else rm -f /tmp/pandory_root; fi
     if [ -n "$MADEREC" ]; then

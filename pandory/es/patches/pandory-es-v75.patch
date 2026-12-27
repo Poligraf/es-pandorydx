@@ -1,0 +1,169 @@
+diff -ruN -x '*.o' -x '*.d' a/es-app/src/guis/GuiLaunchMenu.cpp b/es-app/src/guis/GuiLaunchMenu.cpp
+--- a/es-app/src/guis/GuiLaunchMenu.cpp	2026-12-28 09:17:15.107439244 +1300
++++ b/es-app/src/guis/GuiLaunchMenu.cpp	2026-12-26 21:08:31.214795382 +1300
+@@ -99,7 +99,6 @@
+ 	mGame(game), mImage(window), mTitle(window), mHint(window), mMenu(nullptr), mCores(cores), mEngines(engines), mToggleFavorite(false), mCanChoose(true),
+ 	mDone(false), mStart(false), mSettingsOnly(settingsOnly), mElapsed(0), mDelay(Settings::getInstance()->getInt("LaunchDelay")), mHold(Settings::getInstance()->getInt("LaunchHold")), mHoldTime(0), mHolding(false)
+ {
+-	mHolding = InputManager::getInstance()->anyButtonHeld();   // still holding the button that started the game = a hold
+ 	const float w = Renderer::getScreenWidth(), h = Renderer::getScreenHeight();
+ 	setSize(w, h);
+ 	if (!imagePath.empty())
+@@ -135,7 +134,7 @@
+ 		mHoldTime += deltaTime;
+ 		if (mCanChoose && mHoldTime >= mHold) { openMenu(); return; }
+ 	}
+-	// time is up: start the game, unless a button is being held (then wait for the hold to finish or the button to be released)
++	// time is up: start the game, unless Start is being held (then wait for the hold to finish or for Start to be released)
+ 	if (mElapsed >= mDelay && !(mHolding && mCanChoose)) finish(true);
+ }
+ 
+@@ -265,9 +264,12 @@
+ {
+ 	if (!mMenu)
+ 	{
+-		bool held = InputManager::getInstance()->anyButtonHeld();   // a quick tap does nothing; holding opens the menu
+-		if (held && !mHolding) mHoldTime = 0;
+-		mHolding = held || input.value != 0;
++		// only Start opens the menu: the button that started the game may still be down, and other devices can have a button that never comes up
++		if (config->isMappedTo("start", input))
++		{
++			if (input.value != 0 && !mHolding) mHoldTime = 0;
++			mHolding = input.value != 0;
++		}
+ 		return true;
+ 	}
+ 	if (config->isMappedTo("b", input) && input.value != 0) { finish(false); return true; }
+diff -ruN -x '*.o' -x '*.d' a/es-app/src/main.cpp b/es-app/src/main.cpp
+--- a/es-app/src/main.cpp	2026-12-24 23:45:38.904641785 +1300
++++ b/es-app/src/main.cpp	2026-12-28 09:09:05.634995173 +1300
+@@ -63,6 +63,7 @@
+ #include "guis/GuiDetectDevice.h"
+ #include "guis/GuiMsgBox.h"
+ #include "guis/GuiHelp.h"
++#include "guis/GuiInfoPopup.h"
+ #include "FileData.h"
+ #include "utils/FileSystemUtil.h"
+ #include "utils/ProfilingUtil.h"
+@@ -518,6 +519,7 @@
+ 
+ 	int lastTime = SDL_GetTicks();
+ 	int ps_time = SDL_GetTicks();
++	int newListCheck = lastTime;
+ 
+ 	bool running = true;
+ 	esInstallCrashHandler();
+@@ -566,6 +568,19 @@
+ 		int deltaTime = curTime - lastTime;
+ 		lastTime = curTime;
+ 
++		// Pandory: es.sh found out behind our back that the systems changed. The new list is ready for the next start of ES (which is
++		// after every game); ES never restarts by itself while somebody is using it.
++		if(curTime - newListCheck > 1000)
++		{
++			newListCheck = curTime;
++			if(access("/tmp/es-newlist", F_OK) == 0)
++			{
++				unlink("/tmp/es-newlist");
++				fprintf(stderr, "es: new system list waiting, told on screen\n");
++				window.setInfoPopup(new GuiInfoPopup(&window, "The list of systems has changed. The new list shows after the next game, or after Start > Quit > Restart.", 8000));
++			}
++		}
++
+ 		// cap deltaTime if it ever goes negative
+ 		if(deltaTime < 0)
+ 			deltaTime = 1000;
+diff -ruN -x '*.o' -x '*.d' a/es-core/src/AudioManager.cpp b/es-core/src/AudioManager.cpp
+--- a/es-core/src/AudioManager.cpp	2026-12-24 23:49:52.245143204 +1300
++++ b/es-core/src/AudioManager.cpp	2026-12-28 09:09:57.028356375 +1300
+@@ -5,6 +5,17 @@
+ #include "Sound.h"
+ #include <stdio.h>
+ #include <SDL.h>
++#include <unistd.h>
++
++// Pandory: while the file named in ES_SOUND_WAIT is missing, the console's own sound program still has the sound card (at switch-on).
++// The menu is silent until then and nothing waits; the first sound after that opens the card.
++static bool sWaiting = false;
++static unsigned sNextTry = 0, sTries = 0;   // a card that is still busy is tried again, 3 s later at the earliest
++static bool cardFree()
++{
++	const char* f = getenv("ES_SOUND_WAIT");
++	return f == NULL || access(f, F_OK) == 0;
++}
+ 
+ std::vector<std::shared_ptr<Sound>> AudioManager::sSoundVector;
+ SDL_AudioSpec AudioManager::sAudioFormat;
+@@ -68,6 +79,8 @@
+ 	if (sInstance == nullptr && Settings::getInstance()->getBool("EnableSounds")) {
+ 		sInstance = std::shared_ptr<AudioManager>(new AudioManager);
+ 	}
++	else if (sInstance != nullptr && sWaiting && cardFree() && SDL_GetTicks() >= sNextTry)
++		sInstance->init();
+ 	return sInstance;
+ }
+ 
+@@ -81,6 +94,15 @@
+ 		return;
+ 	}
+ 
++	const bool waited = sWaiting;
++	sWaiting = !cardFree();
++	if(sWaiting)
++	{
++		fprintf(stderr, "es sound: the console still has the sound card, menu sounds start when it is free\n");
++		return;
++	}
++	if(waited) fprintf(stderr, "es sound: the sound card is free now\n");
++
+ 	if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
+ 	{
+ 		LOG(LogError) << "Error initializing SDL audio!\n" << SDL_GetError();
+@@ -108,6 +130,9 @@
+ 	if (SDL_OpenAudio(&sAudioFormat, NULL) < 0) {
+ 		LOG(LogError) << "AudioManager Error - Unable to open SDL audio: " << SDL_GetError() << std::endl;
+ 		fprintf(stderr, "es sound: could not open the sound card: %s\n", SDL_GetError());
++		SDL_QuitSubSystem(SDL_INIT_AUDIO);
++		sNextTry = SDL_GetTicks() + 3000;
++		sWaiting = ++sTries < 10;
+ 	}
+ 	else
+ 		fprintf(stderr, "es sound: open, %d Hz, %d channels, %d samples, driver %s, AUDIODEV %s\n", sAudioFormat.freq, sAudioFormat.channels, sAudioFormat.samples,
+diff -ruN -x '*.o' -x '*.d' a/es-core/src/InputManager.cpp b/es-core/src/InputManager.cpp
+--- a/es-core/src/InputManager.cpp	2026-12-28 09:17:15.108497385 +1300
++++ b/es-core/src/InputManager.cpp	2026-12-26 21:08:54.752836176 +1300
+@@ -726,23 +726,3 @@
+ 	SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(it->second), guid, 65);
+ 	return std::string(guid);
+ }
+-
+-
+-// Pandory: used by the launch splash, so that holding the same button that started the game counts as a hold
+-bool InputManager::anyButtonHeld()
+-{
+-	for(auto it = mJoysticks.cbegin(); it != mJoysticks.cend(); it++)
+-	{
+-		SDL_Joystick* js = it->second;
+-		if(!js) continue;
+-		for(int i = 0; i < SDL_JoystickNumButtons(js); i++)
+-			if(SDL_JoystickGetButton(js, i)) return true;
+-		for(int i = 0; i < SDL_JoystickNumHats(js); i++)
+-			if(SDL_JoystickGetHat(js, i) != SDL_HAT_CENTERED) return true;
+-	}
+-	int n = 0;
+-	const Uint8* keys = SDL_GetKeyboardState(&n);
+-	for(int i = 0; keys && i < n; i++)
+-		if(keys[i]) return true;
+-	return false;
+-}
+diff -ruN -x '*.o' -x '*.d' a/es-core/src/InputManager.h b/es-core/src/InputManager.h
+--- a/es-core/src/InputManager.h	2026-12-28 09:17:15.109602326 +1300
++++ b/es-core/src/InputManager.h	2026-12-26 21:08:31.215579253 +1300
+@@ -64,7 +64,6 @@
+ 	void deinit();
+ 
+ 	int getNumJoysticks();
+-	bool anyButtonHeld();   // Pandory: is any pad button / hat direction / key down right now?
+ 	int getAxisCountByDevice(int deviceId);
+ 	int getButtonCountByDevice(int deviceId);
+ 	int getNumConfiguredDevices();

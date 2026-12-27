@@ -23,7 +23,7 @@ PANDORY ES: HOW EVERYTHING IS DECIDED
    name ; Full name ; folder on the card ; extensions ; how to start a game ; options
    into=NAME (option)  one list for several folders: this folder is shown in NAME's list, games still start by this line.
    folder   everything below it is scanned.  Several systems may use the same folder (roms/ is shared, see zipclass).
-   how      retroarch core1 core2 ...      the next core is tried if one crashes or quits at once
+   how      retroarch core1 core2 ...      another core is tried only when the game did not start (cores.sh)
             standalone script.sh %ROM% || retroarch core    roms_pandory/scripts/script.sh when installed, else RetroArch
             cmd <command>                  any program. %ROM% = full path, %NAME% = name without extension
             (empty)                        look at emulators.txt and guess from the zip contents ("Other consoles")
@@ -144,3 +144,10 @@ v40  Core choice: launch.sh --options prints a second line 'cores a b c' for ret
 v42  Start-up: es.log shows 'system list ready at uptime', 'starting es at uptime' and 'es timing:' lines (ms since SDL start). Zip classes and zip titles are cached by file name only in zipclass3.txt and zipnames4.txt (known zips are not opened or stat-ed; a zip replaced under the same name needs those two files deleted), written (atomically) as soon as the systems are loaded.
 v44  Start-up: the system list is only rebuilt when its inputs changed (systems.stamp). es.log: 'scan X: N ms (files, gamelist, sort)' and 'all scans together'.
 v46  Standard edition without kernel modules; ethernet edition = + pandory/es/drivers. net.sh stops when a game starts.
+
+v75  AUTO core: cores.sh. "order": cores.txt (what ran or failed before, per zip name and size) > corepick + arcade.idx (checksums in the zip, its
+parent and BIOS zip against each core's own ROM list: full, test, other, missing:N/M, unknown) > the order of the rule. Only cores that are on the
+card or console are used, three at most. "ended": did a game that stopped ever start? launch.log has a line "auto:" with the reasons.
+arcade.idx holds names and CRC-32s only; source of corepick and of the index builder: patches/corepick/.
+Start: es.sh compares the names of the ports before ES starts (systems.names) and builds the list first when they changed; other changes are found
+behind ES and shown at its next start. ES is never restarted while in use. Sound: ES opens the card once /tmp/es-sound.ready exists.

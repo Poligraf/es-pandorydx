@@ -40,6 +40,9 @@ hide() { sed 's/\([0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A
     show "$R/sys/class/graphics/fb0/virtual_size" "$R/sys/class/graphics/fb0/modes" "$R/tmp/drm_mode.cfg" "$R/tmp/pandory_display" "$R/sys/kernel/debug/dri/0/summary"
     grep -h -i -E 'video_(fullscreen|driver|rotation|aspect|scale)|custom_viewport|video_smooth' "$CARD/pandory/retroarch/retroarch.cfg" 2>/dev/null
 
+    sec "CORES (what ran a game, what could not start it)"
+    last 40 "$ES_DIR/cores.txt"
+
     sec "BUTTONS"
     echo "what was pressed (es input: lines; '->' is what the menu takes it for, '-> nothing' = not assigned):"
     grep -h '^es input:' "$ES_DIR/es.log" 2>/dev/null | tail -n 120

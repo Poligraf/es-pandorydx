@@ -42,7 +42,7 @@ CONTENTS
   one where section 6 shows an "or:" line.
 
   GAME OPTIONS (no Select button needed)
-  a. Choose a game and press button 1, then HOLD START (1) until the menu opens (any button works).
+  a. Choose a game and press button 1, then HOLD START (1) until the menu opens.
   b. The menu has:
        TATE (THIS GAME)       arcade games only (section 4)
        ADD TO FAVORITES       or REMOVE; goes back to the list without starting the game
@@ -76,7 +76,16 @@ CONTENTS
        kof97.zip core = fbalpha2012        one game only
        c64 = retroarch                     RetroArch instead of the own program
        nes = fceux                         a standalone emulator by name
-  If the chosen core crashes, ES tries the others.
+  If the chosen core cannot start the game, ES tries the others.
+
+  WHAT AUTO DOES
+  1. The core that ran this game before is used again.
+  2. Arcade zips: ES compares the files in the zip with what each core needs, and takes a core
+     that finds them all. The CORE list shows only the cores that know the game.
+  3. Other games: the first core named for the system in section 6.
+  Another core is only tried when a game did not start (three cores at most), never after you
+  played and quit. A core that failed is remembered and tried last from then on.
+  ES keeps this in cores.txt, next to this file. Delete cores.txt to make it forget.
 
   "(own program)" in section 6 means a separate emulator, not a RetroArch core. If it is not
   installed, the first RetroArch core of the "or:" line is used.
@@ -566,7 +575,7 @@ Add ONE line to systems.txt (six columns separated by " ; "):
    name ; Full name ; folder on the card ; extensions ; how to start ; options
 
    how to start:
-     retroarch core1 core2          RetroArch; the next core is tried if one crashes
+     retroarch core1 core2          RetroArch; another core only if the game does not start
      standalone x.sh %ROM% || retroarch core
                                     the standalone emulator if its script is
                                     installed, otherwise RetroArch

@@ -7,3 +7,6 @@ pandory/es/es
 pandory/es/debug
 *.orig
 *.rej
+# made by patches/corepick/mkindex.py, part of the release zip
+pandory/es/corepick
+pandory/es/arcade.idx

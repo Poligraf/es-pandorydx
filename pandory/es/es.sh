@@ -55,22 +55,27 @@ build_list() {   # $1 = the fingerprint. The new list replaces the old one in on
     fi
     rm -f "$CFG.new"; echo "WARNING: could not build the system list" >> "$LOG"; return 1
 }
+# The names alone (ports, laserdisc games) are looked at before ES starts: that starts no program, and a new port is in the list at once.
+names() { for D in roms_pandory/scripts pandory/hypseus/singe pandory/hypseus/vldp roms_pandory/daphne; do for N in "$CARD/$D"/*; do printf '%s;' "${N##*/}"; done; done; }
+NAMES="$(names)"; OLDNAMES=""; [ -f "$HE/systems.names" ] && IFS= read -r OLDNAMES < "$HE/systems.names"
 LISTNEW=""
-if [ ! -s "$CFG" ] || [ ! -s "$STAMP" ] || [ ! -s systems.merged ] || ! grep -q "<path>$CARD/" "$CFG" || ! grep -q '</systemList>' "$CFG"; then
+[ "$NAMES" = "$OLDNAMES" ] || { LISTNEW=1; echo "systems: ports were added or removed since the last start" >> "$LOG"; }
+if [ -n "$LISTNEW" ] || [ ! -s "$CFG" ] || [ ! -s "$STAMP" ] || [ ! -s systems.merged ] || ! grep -q "<path>$CARD/" "$CFG" || ! grep -q '</systemList>' "$CFG"; then
     LISTNEW=1   # the first start (or the card is in another slot, or a file was cut off): now
-    if ! build_list "$(fingerprint)" && [ -f es_systems.fallback.cfg ]; then
+    if build_list "$(fingerprint)"; then echo "$NAMES" > "$HE/systems.names"
+    elif [ -s "$CFG" ] && grep -q "<path>$CARD/" "$CFG" && grep -q '</systemList>' "$CFG"; then echo "systems: the old list stays" >> "$LOG"
+    elif [ -f es_systems.fallback.cfg ]; then
         echo "using es_systems.fallback.cfg" >> "$LOG"; sed "s|/media/usb0|$CARD|g" es_systems.fallback.cfg > "$CFG"
     fi
 fi
-check_list() {   # runs behind ES: a changed card gets a new list, and ES starts again to show it (not when a game was chosen)
+check_list() {   # runs behind ES: when a file's contents changed (systems.txt, a script's header) the new list is made ready for the next
+    # start of ES, which is after every game. ES is never restarted while it is in use: it only shows a message (/tmp/es-newlist).
     sleep 6
     NOW="$(fingerprint)"; OLD=""; read -r OLD < "$STAMP"
     [ "$NOW" = "$OLD" ] && { echo "systems: list unchanged" >> "$LOG"; return; }
     build_list "$NOW" || return
-    if [ -f "$ES_DIR/es.pid" ] && [ ! -f "$ES_DIR/pending" ]; then
-        echo "systems: the list changed, starting es again" >> "$LOG"
-        : > /tmp/es-restart; kill "$(cat "$ES_DIR/es.pid")" 2>/dev/null
-    fi
+    echo "systems: the list changed, it shows at the next start of es" >> "$LOG"
+    [ -f "$ES_DIR/pending" ] || : > /tmp/es-newlist
 }
 read -r UP REST < /proc/uptime
 echo "system list ready at uptime $UP s" >> "$LOG"
@@ -95,19 +100,26 @@ RESARG=""
 rm -f "$ES_DIR/pending" "$ES_DIR/pending.sys" "$ES_DIR/pending.ret" "$ES_DIR/es.pid"
 # network for the scraper: nothing is loaded at boot (faster start). The USB-Ethernet drivers (pandory/es/drivers) are loaded only when
 # you choose START NETWORK in the main menu or open SCRAPER (net.sh; it stops by itself once a game is started).
-# In the first 90 s after switching on, the front end leaves sound alone (no mixer set-up, card not opened): the menu is
-# silent and the card has time to start. Games set the sound up themselves. File "nosound" here: always like this.
-UP="${UP%%.*}"
-QUIET=""; { [ "${UP:-999}" -lt 90 ] || [ -e "$ES_DIR/nosound" ]; } && QUIET=1
-rm -f /tmp/es-sound.done
-if [ -n "$QUIET" ]; then ES_NOSOUND=1; export ES_NOSOUND; echo "sound: left alone at this start (uptime ${UP:-?} s), menu sounds off" >> "$LOG"; fi
-[ -n "$QUIET" ] || ( [ -e "$ES_DIR/debug" ] && sh "$ES_DIR/audio-debug.sh" "$ES_DIR" "ES start, before sound setup (boot hook: $(tr '\000' ' ' < /proc/$PPID/cmdline 2>/dev/null))"; sh "$ES_DIR/sound.sh" >> "$LOG" 2>&1 && touch /tmp/es-sound.done; echo "sound.sh finished at uptime $(cut -d' ' -f1 /proc/uptime) s" >> "$LOG"; sh "$ES_DIR/sound-check.sh" "$ES_DIR" "ES start" >> "$LOG" 2>&1; [ -e "$ES_DIR/debug" ] && sh "$ES_DIR/audio-debug.sh" "$ES_DIR" "ES start, after sound setup" ) &
+# Sound: at switch-on the console's own sound program (snd_test) has the sound card. It is asked to let go behind ES, then the stock sound
+# set-up runs, then /tmp/es-sound.ready appears: ES opens the card at the first menu sound after that. Nothing waits for it.
+# The file "nosound" here: no menu sounds, the card is left alone.
+rm -f /tmp/es-sound.done /tmp/es-sound.ready /tmp/es-sound.busy /tmp/es-sound.game /tmp/es-newlist
+if [ -e "$ES_DIR/nosound" ]; then ES_NOSOUND=1; export ES_NOSOUND; echo "sound: left alone (file nosound), menu sounds off" >> "$LOG"; fi
+ES_SOUND_WAIT=/tmp/es-sound.ready; export ES_SOUND_WAIT
+start_sound() {
+    [ -e "$ES_DIR/debug" ] && sh "$ES_DIR/audio-debug.sh" "$ES_DIR" "ES start, before sound setup (boot hook: $(tr '\000' ' ' < /proc/$PPID/cmdline 2>/dev/null))"
+    for T in 1 2 3; do sh "$ES_DIR/sound-release.sh" && break; [ "$T" = 3 ] && return; sleep 5; done
+    { [ -e "$ES_DIR/nosound" ] || [ -e /tmp/es-sound.game ]; } && return   # a game was chosen meanwhile: launch.sh does the set-up itself
+    : > /tmp/es-sound.busy; sh "$ES_DIR/sound.sh" && touch /tmp/es-sound.done; sh "$ES_DIR/sound-release.sh"; rm -f /tmp/es-sound.busy
+    : > /tmp/es-sound.ready
+    echo "sound: ready at uptime $(cut -d' ' -f1 /proc/uptime) s"
+    sh "$ES_DIR/sound-check.sh" "$ES_DIR" "ES start"
+    [ -e "$ES_DIR/debug" ] && sh "$ES_DIR/audio-debug.sh" "$ES_DIR" "ES start, after sound setup"
+}
 rm -f /tmp/es-restart /tmp/es-sysrestart /tmp/es-shutdown /tmp/es-net.started /tmp/es-net.running
 # diagnostics: while the file pandory/es/debug exists, screen and controller details go to pandory/es/es-debug.log
 [ -e "$ES_DIR/debug" ] && sh "$ES_DIR/debug.sh" "$ES_DIR" > /dev/null 2>&1 &
-# the console's sound program lets go of the card; nobody waits for it when the menu makes no sounds
-if [ -n "$QUIET" ]; then sh "$ES_DIR/sound-release.sh" >> "$LOG" 2>&1 &
-else sh "$ES_DIR/sound-release.sh" >> "$LOG" 2>&1; fi
+start_sound >> "$LOG" 2>&1 &
 [ -n "$LISTNEW" ] || check_list &
 # scraper: TheGamesDB's monthly allowance runs out (HTTP 429), so change to ScreenScraper, once; the menu can change it back
 SET=home/.emulationstation/es_settings.cfg
@@ -129,7 +141,6 @@ while :; do
     CODE=$?
     kill $SAMPLER 2>/dev/null; sleep 1
     rm -f "$ES_DIR/es.pid"
-    [ -e "$ES_DIR/nosound" ] || unset ES_NOSOUND   # after the first run the menu has its sounds again
     echo "es exit code: $CODE, $(grep MemAvailable /proc/meminfo)" >> "$LOG"
     # QUIT menu: restart the front end / reboot / switch off (ES leaves a file in /tmp; the box has no "sudo")
     if [ -f /tmp/es-restart ]; then rm -f /tmp/es-restart; [ -f "$ES_DIR/pending" ] || { echo "restart of the front end" >> "$LOG"; continue; }; fi
@@ -151,10 +162,13 @@ while :; do
         echo "<string name=\"StartupSystem\" value=\"$BACK\" />" >> "$SET.new"; cat "$SET.new" > "$SET"; rm -f "$SET.new"
     fi
     echo "game: $GAME" >> "$LOG"
+    rm -f /tmp/es-newlist; : > /tmp/es-sound.game
+    N=0; while [ -e /tmp/es-sound.busy ] && [ "$N" -lt 5 ]; do sleep 1; N=$((N + 1)); done   # chosen right after switching on: the set-up ends first
     # hooks: your own scripts in hooks/ (onstart.sh before the game, onend.sh after it); args: system, rom, (onend: exit code)
     [ -f "$ES_DIR/hooks/onstart.sh" ] && sh "$ES_DIR/hooks/onstart.sh" "$SYS" "$GAME" >> "$LOG" 2>&1
     LAUNCH_NOW=1 sh "$ES_DIR/launch.sh" "$GAME" "$SYS"
     GAMERC=$?
+    [ -e "$ES_DIR/nosound" ] || : > /tmp/es-sound.ready   # launch.sh freed the card and set the sound up
     [ -f "$ES_DIR/hooks/onend.sh" ] && sh "$ES_DIR/hooks/onend.sh" "$SYS" "$GAME" "$GAMERC" >> "$LOG" 2>&1
     echo "game finished, $(grep MemAvailable /proc/meminfo)" >> "$LOG"
 done

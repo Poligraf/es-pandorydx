@@ -15,3 +15,4 @@ v69: then pandory-es-v69.patch (network problem shown by the scraper).
 v71: then pandory-es-v71.patch (menu sounds off at boot, leave at once on exit, 429 message).
 v72: then pandory-es-v72.patch (ScreenScraper is the default scraper).
 v73: then pandory-es-v73.patch (faster loading, log lines for screen, buttons and sound, scraper stops on errors).
+v75: then pandory-es-v75.patch (sound from the first start, no restart while in use, options only on Start). corepick/: core chooser, see mkindex.py.
