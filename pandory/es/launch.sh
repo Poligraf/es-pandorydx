@@ -153,12 +153,12 @@ fi
 # that are really there count: the console has few of its own, and its RetroArch used to be started once for every missing one.
 STOCKCORES="${ES_STOCKCORES:-/usr/lib/libretro}"; WHICHRA=stock
 [ -x "$CARD/pandory/retroarch/retroarch" ] && [ -f "$CARD/roms_pandory/scripts/zzzredirect.sh" ] && [ -z "$ES_STOCKRA" ] && WHICHRA=own   # ES_STOCKRA=1: for tests
+havecore() {   # is this core there?
+    if [ "$WHICHRA" = own ]; then F="$1"; [ "$1" = genesisplusgx ] && F=genesis_plus_gx; [ -f "$CARD/pandory/retroarch/userdata/retroarch/cores/${F}_libretro.so" ]
+    else [ -f "$CARD/pandory/cores/$1_libretro.so" ] || [ -f "$STOCKCORES/$1_libretro.so" ]; fi
+}
 autocores() {   # $@ = the rule's cores; prints the order, the reason goes to stderr
-    AH=""
-    for X in "$@"; do
-        if [ "$WHICHRA" = own ]; then F="$X"; [ "$X" = genesisplusgx ] && F=genesis_plus_gx; [ -f "$CARD/pandory/retroarch/userdata/retroarch/cores/${F}_libretro.so" ] && AH="$AH $X"
-        elif [ -f "$CARD/pandory/cores/${X}_libretro.so" ] || [ -f "$STOCKCORES/${X}_libretro.so" ]; then AH="$AH $X"; fi
-    done
+    AH=""; for X in "$@"; do havecore "$X" && AH="$AH $X"; done
     [ -z "$AH" ] || set -- $AH
     sh "$ES_DIR/cores.sh" order "$WHICHRA" "$ROM" "$@"
 }
@@ -298,11 +298,12 @@ retroarch)
     first() { OTH=""; for X in $CORES; do [ "$X" = "$1" ] || OTH="$OTH $X"; done; CORES="$1$OTH"; }
     # a core named for this game in pandory.xml is tried first, as the stock menu did
     PX="$(grep -F "<rom " "$CARD/pandory/pandory.xml" 2>/dev/null | grep -F "name=\"$ROMNAME\"" | sed -n 's/.* core="\([^"]*\)".*/\1/p' | head -n 1)"
-    case "$PX" in ""|*[!A-Za-z0-9_]*) ;; *) if sh "$ES_DIR/cores.sh" failed "$WHICHRA" "$ROM" "$PX"; then say "core $PX (pandory.xml) could not start this game before: AUTO"
+    case "$PX" in ""|*[!A-Za-z0-9_]*) ;; *) if ! havecore "$PX"; then say "core $PX (pandory.xml) is not there: AUTO"; elif sh "$ES_DIR/cores.sh" failed "$WHICHRA" "$ROM" "$PX"; then say "core $PX (pandory.xml) could not start this game before: AUTO"
        else first "$PX"; say "core $PX (pandory.xml)"; fi ;; esac
     # your choice: for this game it is always tried first, for a whole system only where the core knows the game
     CP="$(corepref)"
-    if [ -n "$CP" ]; then
+    if [ -n "$CP" ] && ! havecore "$CP"; then say "core $CP (choose.txt / choices.txt) is not there: AUTO"
+    elif [ -n "$CP" ]; then
         case " $ALL " in
         *" $CP "*)
             case " $CORES " in

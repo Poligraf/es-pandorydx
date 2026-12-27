@@ -56,6 +56,7 @@ own_quickquit() { card $FUNCNAME own; how $FUNCNAME genesis_plus_gx "1 0 x"; how
 own_learns() { card $FUNCNAME own; how $FUNCNAME genesis_plus_gx "1 1 x"; how $FUNCNAME picodrive "11 0 x"; run $FUNCNAME roms_md/game.md md; run $FUNCNAME roms_md/game.md md; want $FUNCNAME "genesis_plus_gx picodrive picodrive"; }
 own_arcade() { card $FUNCNAME own; for C in mame2003 fbalpha2012 fbneo; do how $FUNCNAME $C "1 0 x"; done; run $FUNCNAME roms/1942.zip arcade; want $FUNCNAME fbalpha2012; }
 own_choice() { card $FUNCNAME own; for C in mame2003 fbalpha2012 fbneo; do how $FUNCNAME $C "1 0 x"; done; echo "1942.zip core = fbneo" > $W/$FUNCNAME/pandory/es/choices.txt; run $FUNCNAME roms/1942.zip arcade; want $FUNCNAME fbneo; }
+stock_nochoice() { card $FUNCNAME stock; for C in fbneo mame2003 fbalpha2012; do how $FUNCNAME $C "1 0 shown"; done; echo "1942.zip core = fbneo" > $W/$FUNCNAME/pandory/es/choices.txt; run $FUNCNAME roms/1942.zip arcade; want $FUNCNAME fbalpha2012; }
 own_menu() { card $FUNCNAME own; run $FUNCNAME roms/1942.zip arcade --options | grep cores | cut -d' ' -f2- | tr ' ' '\n' > $W/$FUNCNAME/started; want $FUNCNAME "fbalpha2012 fbneo mame2003"; }
-T="stock_quitcrash stock_longcrash stock_quickquit stock_startcrash stock_learns stock_onlyreal stock_arcade own_quitcrash own_quickquit own_learns own_arcade own_choice own_menu"
+T="stock_quitcrash stock_longcrash stock_quickquit stock_startcrash stock_learns stock_onlyreal stock_arcade stock_nochoice own_quitcrash own_quickquit own_learns own_arcade own_choice own_menu"
 for F in $T; do $F > $W/$F.res 2>&1 < /dev/null & done; wait; for F in $T; do cat $W/$F.res; done; ! grep -q FAIL $W/*.res
