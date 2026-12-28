@@ -77,7 +77,7 @@ hide() { sed 's/\([0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A
     sec "GAMES"
     for D in "$CARD/roms" "$CARD"/roms_*/ "$CARD"/roms_pandory/*/; do [ -d "$D" ] && echo "$(ls "$D" 2>/dev/null | wc -l) in ${D#"$CARD"/}"; done
     grep -h 'gb\|no games' "$HE/es_log.txt" 2>/dev/null | grep -c 'has no games' | sed 's/$/ consoles without games/'
-    show "$ES_DIR/choices.txt"
+    show "$ES_DIR/choices.txt" "$ES_DIR/bootgame.txt"
 
     sec "ES SETTINGS"
     grep -v -i -E 'pass|user|token' "$HE/es_settings.cfg" 2>/dev/null

@@ -1,0 +1,107 @@
+diff -ruN a/es-app/src/guis/GuiLaunchMenu.cpp b/es-app/src/guis/GuiLaunchMenu.cpp
+--- a/es-app/src/guis/GuiLaunchMenu.cpp	2026-12-26 21:08:31.214795382 +1300
++++ b/es-app/src/guis/GuiLaunchMenu.cpp	2026-12-28 14:38:06.785541998 +1300
+@@ -5,6 +5,7 @@
+ #include "utils/StringUtil.h"
+ #include "FileData.h"
+ #include "InputManager.h"
++#include "Log.h"
+ #include "Settings.h"
+ #include "SystemData.h"
+ #include "Window.h"
+@@ -12,6 +13,7 @@
+ #include "PlatformId.h"
+ #include <fstream>
+ #include <sstream>
++#include <stdio.h>
+ #include <string.h>
+ #include <vector>
+ 
+@@ -76,6 +78,44 @@
+ 	writeChoice(system->getName() + suffix, value);
+ }
+ 
++// bootgame.txt (in ES_DIR): the game es.sh starts at switch-on in place of ES. Line 1: its path below the card (the card can be in
++// another slot next time), line 2: its system, line 3: the list to come back to.
++static std::string bootPath()
++{
++	const char* d = getenv("ES_DIR");
++	return std::string(d ? d : ".") + "/bootgame.txt";
++}
++
++static std::string bootName(FileData* game)
++{
++	const std::string path = game->getPath();
++	const char* card = getenv("CARD");
++	const std::string root = std::string(card ? card : "") + "/";
++	return path.compare(0, root.size(), root) == 0 ? path.substr(root.size()) : path;
++}
++
++static bool isBootGame(FileData* game)
++{
++	std::ifstream f(bootPath());
++	std::string line;
++	return std::getline(f, line) && line == bootName(game);
++}
++
++static void setBootGame(FileData* game, bool on)
++{
++	if (!on) { remove(bootPath().c_str()); return; }
++	const std::string tmp = bootPath() + ".new";
++	bool ok;
++	{
++		std::ofstream o(tmp, std::ios::trunc);
++		o << bootName(game) << "\n" << game->getSourceFileData()->getSystem()->getName() << "\n"
++		  << CollectionSystemManager::get()->getSystemToView(game->getSystem())->getName() << "\n";
++		o.flush();
++		ok = o.good();
++	}
++	if (!ok || rename(tmp.c_str(), bootPath().c_str()) != 0) { LOG(LogError) << "could not write " << bootPath(); remove(tmp.c_str()); }
++}
++
+ void GuiLaunchMenu::queryChoices(FileData* game, std::vector<std::string>& engines, std::vector<std::string>& cores)
+ {
+ 	// line 1 "engines a b retroarch": the emulators installed for this game; line 2 "cores a b c" when a RetroArch rule lists several cores
+@@ -96,7 +136,7 @@
+ }
+ 
+ GuiLaunchMenu::GuiLaunchMenu(Window* window, FileData* game, const std::string& imagePath, const std::vector<std::string>& engines, const std::vector<std::string>& cores, bool settingsOnly) : GuiComponent(window),
+-	mGame(game), mImage(window), mTitle(window), mHint(window), mMenu(nullptr), mCores(cores), mEngines(engines), mToggleFavorite(false), mCanChoose(true),
++	mGame(game), mImage(window), mTitle(window), mHint(window), mMenu(nullptr), mCores(cores), mEngines(engines), mToggleFavorite(false), mInitialBoot(false), mCanChoose(true),
+ 	mDone(false), mStart(false), mSettingsOnly(settingsOnly), mElapsed(0), mDelay(Settings::getInstance()->getInt("LaunchDelay")), mHold(Settings::getInstance()->getInt("LaunchHold")), mHoldTime(0), mHolding(false)
+ {
+ 	const float w = Renderer::getScreenWidth(), h = Renderer::getScreenHeight();
+@@ -180,6 +220,7 @@
+ 		else if (sel != mInitialCore)
+ 			writeChoice(gameKey + " core", sel);
+ 	}
++	if (mBoot && mBoot->getState() != mInitialBoot) setBootGame(mGame, mBoot->getState());
+ 	if (mTate && Settings::getInstance()->getString(mTateKey) != mTate->getSelected())
+ 	{
+ 		Settings::getInstance()->setString(mTateKey, mTate->getSelected());
+@@ -221,6 +262,13 @@
+ 		mMenu->addRow(row);
+ 	}
+ 
++	if (!mSettingsOnly)
++	{
++		mInitialBoot = isBootGame(mGame);
++		mBoot = std::make_shared<SwitchComponent>(mWindow, mInitialBoot);
++		mMenu->addWithLabel("START AT BOOT", mBoot);
++	}
++
+ 	std::string cur = readChoice(gameKey);
+ 	if (cur == "auto") cur = readSystemChoice(mGame, "");
+ 	// "standalone" (an older choice, or choose.txt) = the first standalone emulator in the list
+diff -ruN a/es-app/src/guis/GuiLaunchMenu.h b/es-app/src/guis/GuiLaunchMenu.h
+--- a/es-app/src/guis/GuiLaunchMenu.h	2026-12-24 22:04:13.670479812 +1300
++++ b/es-app/src/guis/GuiLaunchMenu.h	2026-12-28 14:38:06.786190206 +1300
+@@ -50,6 +50,8 @@
+ 	std::string mTateKey;
+ 	std::vector<std::string> mEngines;   // emulators installed for this game: standalone script names and "retroarch"
+ 	bool mToggleFavorite;
++	std::shared_ptr<SwitchComponent> mBoot;   // this game starts at switch-on, before ES
++	bool mInitialBoot;
+ 	std::vector<std::string> mCores;
+ 	std::string mInitialCore;
+ 	std::string mInitial;   // emulator shown when the menu opened

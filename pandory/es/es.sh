@@ -119,7 +119,23 @@ start_sound() {
 rm -f /tmp/es-restart /tmp/es-sysrestart /tmp/es-shutdown /tmp/es-net.started /tmp/es-net.running
 # diagnostics: while the file pandory/es/debug exists, screen and controller details go to pandory/es/es-debug.log
 [ -e "$ES_DIR/debug" ] && sh "$ES_DIR/debug.sh" "$ES_DIR" > /dev/null 2>&1 &
-start_sound >> "$LOG" 2>&1 &
+# START AT BOOT (GAME OPTIONS of a game): bootgame.txt names a game that runs before ES does, once per switch-on. It takes the same way
+# as a game chosen in ES (launch.sh: emulator, core, TATE), so ES comes up when it ends. Holding Start while switching on goes to ES.
+BOOTGAME=""
+if [ ! -e /tmp/es-bootgame.done ]; then
+    : > /tmp/es-bootgame.done
+    if [ -s bootgame.txt ]; then
+        { IFS= read -r BG; IFS= read -r BGSYS; IFS= read -r BGRET; } < bootgame.txt
+        CR="$(printf '\r')"; BG="${BG%"$CR"}"; BGSYS="${BGSYS%"$CR"}"; BGRET="${BGRET%"$CR"}"
+        case "$BG" in /*) ;; *) BG="$CARD/$BG" ;; esac
+        if [ ! -e "$BG" ]; then echo "boot game: $BG is not on the card, ES starts" >> "$LOG"
+        elif ./startheld 2>/dev/null; then echo "boot game: Start is held, ES starts" >> "$LOG"
+        else
+            BOOTGAME=1; printf '%s' "$BG" > pending; printf '%s' "$BGSYS" > pending.sys; printf '%s' "$BGRET" > pending.ret
+        fi
+    fi
+fi
+[ -n "$BOOTGAME" ] || start_sound >> "$LOG" 2>&1 &      # before a game launch.sh does the set-up
 [ -n "$LISTNEW" ] || check_list &
 # scraper: TheGamesDB's monthly allowance runs out (HTTP 429), so change to ScreenScraper, once; the menu can change it back
 SET=home/.emulationstation/es_settings.cfg
@@ -128,25 +144,29 @@ if [ -f "$SET" ] && [ ! -e home/.emulationstation/scraper.changed ]; then
     rm -f "$SET.new"
 fi
 while :; do
-    read -r UP REST < /proc/uptime; echo "starting es at uptime $UP s" >> "$LOG"
-    ./es --no-splash $RESARG >> "$LOG" 2>&1 &
-    ESPID=$!
-    echo "$ESPID" > "$ES_DIR/es.pid"
-    # memory of the front end 12 s after start, for the log
-    ( sleep 12; echo "es memory: $(grep -E 'VmRSS|VmHWM' /proc/$ESPID/status 2>/dev/null | tr -s ' \n' ' ') $(grep MemAvailable /proc/meminfo)" >> "$LOG" ) &
-    SAMPLER=$!
-    # the report for bug reports (pandory-report.txt): a while after the start, and again when some buttons were pressed
-    ( for S in 15 45 120; do sleep $S; [ -f "$ES_DIR/pending" ] && exit; kill -0 $ESPID 2>/dev/null || exit; nice -n 19 sh "$ES_DIR/report.sh" "es running"; done ) > /dev/null 2>&1 &
-    wait $ESPID
-    CODE=$?
-    kill $SAMPLER 2>/dev/null; sleep 1
-    rm -f "$ES_DIR/es.pid"
-    echo "es exit code: $CODE, $(grep MemAvailable /proc/meminfo)" >> "$LOG"
-    # QUIT menu: restart the front end / reboot / switch off (ES leaves a file in /tmp; the box has no "sudo")
-    if [ -f /tmp/es-restart ]; then rm -f /tmp/es-restart; [ -f "$ES_DIR/pending" ] || { echo "restart of the front end" >> "$LOG"; continue; }; fi
-    if [ -f /tmp/es-sysrestart ]; then rm -f /tmp/es-sysrestart; echo "reboot chosen" >> "$LOG"; sync; reboot; exit 0; fi
-    if [ -f /tmp/es-shutdown ]; then rm -f /tmp/es-shutdown; echo "power off chosen" >> "$LOG"; sync; poweroff; exit 0; fi
-    [ -f "$ES_DIR/pending" ] || { sh "$ES_DIR/report.sh" "es ended, exit code $CODE" > /dev/null 2>&1 & break; }
+    if [ -n "$BOOTGAME" ]; then
+        BOOTGAME=""; read -r UP REST < /proc/uptime; echo "starting the boot game at uptime $UP s" >> "$LOG"
+    else
+        read -r UP REST < /proc/uptime; echo "starting es at uptime $UP s" >> "$LOG"
+        ./es --no-splash $RESARG >> "$LOG" 2>&1 &
+        ESPID=$!
+        echo "$ESPID" > "$ES_DIR/es.pid"
+        # memory of the front end 12 s after start, for the log
+        ( sleep 12; echo "es memory: $(grep -E 'VmRSS|VmHWM' /proc/$ESPID/status 2>/dev/null | tr -s ' \n' ' ') $(grep MemAvailable /proc/meminfo)" >> "$LOG" ) &
+        SAMPLER=$!
+        # the report for bug reports (pandory-report.txt): a while after the start, and again when some buttons were pressed
+        ( for S in 15 45 120; do sleep $S; [ -f "$ES_DIR/pending" ] && exit; kill -0 $ESPID 2>/dev/null || exit; nice -n 19 sh "$ES_DIR/report.sh" "es running"; done ) > /dev/null 2>&1 &
+        wait $ESPID
+        CODE=$?
+        kill $SAMPLER 2>/dev/null; sleep 1
+        rm -f "$ES_DIR/es.pid"
+        echo "es exit code: $CODE, $(grep MemAvailable /proc/meminfo)" >> "$LOG"
+        # QUIT menu: restart the front end / reboot / switch off (ES leaves a file in /tmp; the box has no "sudo")
+        if [ -f /tmp/es-restart ]; then rm -f /tmp/es-restart; [ -f "$ES_DIR/pending" ] || { echo "restart of the front end" >> "$LOG"; continue; }; fi
+        if [ -f /tmp/es-sysrestart ]; then rm -f /tmp/es-sysrestart; echo "reboot chosen" >> "$LOG"; sync; reboot; exit 0; fi
+        if [ -f /tmp/es-shutdown ]; then rm -f /tmp/es-shutdown; echo "power off chosen" >> "$LOG"; sync; poweroff; exit 0; fi
+        [ -f "$ES_DIR/pending" ] || { sh "$ES_DIR/report.sh" "es ended, exit code $CODE" > /dev/null 2>&1 & break; }
+    fi
     GAME="$(cat "$ES_DIR/pending")"; rm -f "$ES_DIR/pending"
     # start the front end on the system the game belongs to
     SYS=""; REL="${GAME#$CARD/}"
@@ -168,6 +188,7 @@ while :; do
     [ -f "$ES_DIR/hooks/onstart.sh" ] && sh "$ES_DIR/hooks/onstart.sh" "$SYS" "$GAME" >> "$LOG" 2>&1
     LAUNCH_NOW=1 sh "$ES_DIR/launch.sh" "$GAME" "$SYS"
     GAMERC=$?
+    rm -f /tmp/es-newlist   # a list made ready during the game is the one ES opens with now
     [ -e "$ES_DIR/nosound" ] || : > /tmp/es-sound.ready   # launch.sh freed the card and set the sound up
     [ -f "$ES_DIR/hooks/onend.sh" ] && sh "$ES_DIR/hooks/onend.sh" "$SYS" "$GAME" "$GAMERC" >> "$LOG" 2>&1
     echo "game finished, $(grep MemAvailable /proc/meminfo)" >> "$LOG"

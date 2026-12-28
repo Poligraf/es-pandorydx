@@ -10,3 +10,5 @@ pandory/es/debug
 # made by patches/corepick/mkindex.py, part of the release zip
 pandory/es/corepick
 pandory/es/arcade.idx
+# built from patches/startheld/startheld.c
+pandory/es/startheld

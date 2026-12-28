@@ -6,6 +6,8 @@ PANDORY ES: HOW EVERYTHING IS DECIDED
    stock menu -> Scripts -> EmulationStation.sh -> es.sh (supervisor) -> es (the front end)
    A game is chosen in es -> es runs  launch.sh <game> <system>  -> launch.sh stops es, runs the game, es.sh starts es again on the
    same system.  launch.sh decides WHICH emulator.  Every decision is written to launch.log, so that file answers "why did it use X".
+   START AT BOOT: es writes bootgame.txt (path below the card, system, list to come back to). At the first start after switching on,
+   es.sh hands that game to launch.sh before it opens es, unless startheld (patches/startheld) says that Start is held.
 
 2. WHERE EACH DECISION LIVES
    Question                                   File                         What it controls

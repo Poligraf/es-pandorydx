@@ -46,11 +46,24 @@ CONTENTS
   b. The menu has:
        TATE (THIS GAME)       arcade games only (section 4)
        ADD TO FAVORITES       or REMOVE; goes back to the list without starting the game
+       START AT BOOT          on = this game starts when you switch the console on (see below)
        EMULATOR               AUTO, or one of the emulators installed for this system
                               (only when there are two or more: FCEUX, NESTOPIA, RETROARCH ...)
        CORE                   AUTO or one of the RetroArch cores (only when there are two or more)
        FOR THE WHOLE SYSTEM   off = only this game.   on = every game of this list.
   c. START plays the game with these settings. CANCEL or button 2 (B) goes back.
+
+  START A GAME WHEN THE CONSOLE IS SWITCHED ON (START AT BOOT)
+  Open GAME OPTIONS of the game or port, set START AT BOOT to on, then choose START. From the next
+  time you switch on, that game starts in place of ES, with the emulator, core and TATE you chose
+  for it. When you quit the game, ES opens.
+  - One game at a time: switching it on for another game replaces the first one.
+  - Off again: the same menu of that game, START AT BOOT off, then START.
+  - HOLD START (1) while you switch on, until ES opens: ES starts without the game. Use this when
+    a game hangs or has no way to quit.
+  - ES itself must start at boot for this (the -boot package, BOOT.txt). Without it, the game
+    starts the first time you open EmulationStation after switching on.
+  - It is saved in bootgame.txt, next to this file. Deleting that file also turns it off.
 
   FINDING A GAME (no Select button needed)
   In a game list press START. The first entry is SEARCH <system>: an on-screen keyboard.
