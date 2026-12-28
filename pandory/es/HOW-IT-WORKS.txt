@@ -8,6 +8,7 @@ PANDORY ES: HOW EVERYTHING IS DECIDED
    same system.  launch.sh decides WHICH emulator.  Every decision is written to launch.log, so that file answers "why did it use X".
    START AT BOOT: es writes bootgame.txt (path below the card, system, list to come back to). At the first start after switching on,
    es.sh hands that game to launch.sh before it opens es, unless startheld (patches/startheld) says that Start is held.
+   Turned off (GAME OPTIONS or Start menu > TURN OFF START AT BOOT) = es deletes bootgame.txt.
 
 2. WHERE EACH DECISION LIVES
    Question                                   File                         What it controls

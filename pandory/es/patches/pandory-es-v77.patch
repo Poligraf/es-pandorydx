@@ -1,0 +1,98 @@
+diff -ruN a/es-app/src/guis/GuiLaunchMenu.cpp b/es-app/src/guis/GuiLaunchMenu.cpp
+--- a/es-app/src/guis/GuiLaunchMenu.cpp	2026-12-28 14:38:06.785541998 +1300
++++ b/es-app/src/guis/GuiLaunchMenu.cpp	2026-12-28 16:25:30.949485222 +1300
+@@ -116,6 +116,23 @@
+ 	if (!ok || rename(tmp.c_str(), bootPath().c_str()) != 0) { LOG(LogError) << "could not write " << bootPath(); remove(tmp.c_str()); }
+ }
+ 
++std::string GuiLaunchMenu::bootGame()
++{
++	std::ifstream f(bootPath());
++	std::string line;
++	if (!std::getline(f, line)) return "";
++	while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
++	return Utils::FileSystem::getStem(line);
++}
++
++bool GuiLaunchMenu::clearBootGame()
++{
++	remove(bootPath().c_str());
++	const bool gone = !std::ifstream(bootPath()).good();
++	if (gone) LOG(LogInfo) << "start at boot: turned off"; else LOG(LogError) << "could not remove " << bootPath();
++	return gone;
++}
++
+ void GuiLaunchMenu::queryChoices(FileData* game, std::vector<std::string>& engines, std::vector<std::string>& cores)
+ {
+ 	// line 1 "engines a b retroarch": the emulators installed for this game; line 2 "cores a b c" when a RetroArch rule lists several cores
+@@ -220,7 +237,6 @@
+ 		else if (sel != mInitialCore)
+ 			writeChoice(gameKey + " core", sel);
+ 	}
+-	if (mBoot && mBoot->getState() != mInitialBoot) setBootGame(mGame, mBoot->getState());
+ 	if (mTate && Settings::getInstance()->getString(mTateKey) != mTate->getSelected())
+ 	{
+ 		Settings::getInstance()->setString(mTateKey, mTate->getSelected());
+@@ -231,6 +247,8 @@
+ void GuiLaunchMenu::finish(bool start)
+ {
+ 	if (start) save();
++	// START AT BOOT counts however the menu is left: with CANCEL or B too (turning it off must not need the game to start again)
++	if (mBoot && mBoot->getState() != mInitialBoot) { setBootGame(mGame, mBoot->getState()); mInitialBoot = mBoot->getState(); }
+ 	mStart = start;
+ 	mDone = true;
+ 	if (mSettingsOnly) delete this;
+diff -ruN a/es-app/src/guis/GuiLaunchMenu.h b/es-app/src/guis/GuiLaunchMenu.h
+--- a/es-app/src/guis/GuiLaunchMenu.h	2026-12-28 14:38:06.786190206 +1300
++++ b/es-app/src/guis/GuiLaunchMenu.h	2026-12-28 16:25:30.947437876 +1300
+@@ -31,6 +31,9 @@
+ 
+ 	bool done() const { return mDone; }
+ 	bool start() const { return mStart; }
++
++	static std::string bootGame();   // the START AT BOOT game's file name without its extension, "" = none
++	static bool clearBootGame();     // turns START AT BOOT off; false = the file could not be removed
+ 	bool toggleFavorite() const { return mToggleFavorite; }   // asked for: done by the caller, after the screen is gone
+ 
+ private:
+diff -ruN a/es-app/src/guis/GuiMenu.cpp b/es-app/src/guis/GuiMenu.cpp
+--- a/es-app/src/guis/GuiMenu.cpp	2026-12-24 23:49:52.245634370 +1300
++++ b/es-app/src/guis/GuiMenu.cpp	2026-12-28 16:25:30.950049360 +1300
+@@ -10,6 +10,7 @@
+ #include "guis/GuiGeneralScreensaverOptions.h"
+ #include "guis/GuiMsgBox.h"
+ #include "guis/GuiHelp.h"
++#include "guis/GuiLaunchMenu.h"
+ #include "guis/GuiScraperStart.h"
+ #include "guis/GuiSettings.h"
+ #include "views/UIModeController.h"
+@@ -124,6 +125,17 @@
+ 		});
+ 	}
+ 
++	// Pandory: only there while a game is set to START AT BOOT (GAME OPTIONS); one press turns it off
++	if (!GuiLaunchMenu::bootGame().empty())
++		addEntry("TURN OFF START AT BOOT", 0xC8CDD2FF, false, [this] {
++			const std::string name = Utils::String::toUpper(GuiLaunchMenu::bootGame());
++			const bool off = GuiLaunchMenu::clearBootGame();
++			Window* w = mWindow;
++			delete this;
++			w->pushGui(new GuiMsgBox(w, off ? "START AT BOOT IS OFF. " + name + " NO LONGER STARTS WHEN YOU SWITCH ON."
++				: "COULD NOT TURN IT OFF: PANDORY/ES/BOOTGAME.TXT CAN NOT BE DELETED. IS THE CARD WRITE-PROTECTED?", "OK", nullptr));
++		});
++
+ 	addEntry("HELP", 0xC8CDD2FF, true, [this] { Window* w = mWindow; delete this; w->pushGui(new GuiHelp(w)); });
+ 	addEntry("SAVE LOG FOR SUPPORT", 0xC8CDD2FF, false, [this] {
+ 		system("sh \"$ES_DIR/report.sh\" \"saved from the menu\" >/dev/null 2>&1 &");
+diff -ruN a/es-core/src/components/SwitchComponent.cpp b/es-core/src/components/SwitchComponent.cpp
+--- a/es-core/src/components/SwitchComponent.cpp	2026-11-29 05:11:39.000000000 +1300
++++ b/es-core/src/components/SwitchComponent.cpp	2026-12-28 16:33:35.800319882 +1300
+@@ -4,7 +4,7 @@
+ 
+ SwitchComponent::SwitchComponent(Window* window, bool state) : GuiComponent(window), mImage(window), mState(state)
+ {
+-	mImage.setImage(":/off.svg");
++	mImage.setImage(mState ? ":/on.svg" : ":/off.svg");   // a switch that starts as on showed OFF
+ 	mImage.setResize(0, Font::get(FONT_SIZE_MEDIUM)->getLetterHeight());
+ 	mSize = mImage.getSize();
+ }

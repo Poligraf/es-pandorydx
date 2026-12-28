@@ -17,3 +17,4 @@ v72: then pandory-es-v72.patch (ScreenScraper is the default scraper).
 v73: then pandory-es-v73.patch (faster loading, log lines for screen, buttons and sound, scraper stops on errors).
 v75: then pandory-es-v75.patch (sound from the first start, no restart while in use, options only on Start). corepick/: core chooser, see mkindex.py.
 v76: then pandory-es-v76.patch (START AT BOOT in GAME OPTIONS). startheld/: is a Start button held (es.sh, before the boot game).
+v77: then pandory-es-v77.patch (START AT BOOT: turned off from the Start menu, saved however GAME OPTIONS is left).

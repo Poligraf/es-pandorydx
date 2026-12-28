@@ -54,11 +54,13 @@ CONTENTS
   c. START plays the game with these settings. CANCEL or button 2 (B) goes back.
 
   START A GAME WHEN THE CONSOLE IS SWITCHED ON (START AT BOOT)
-  Open GAME OPTIONS of the game or port, set START AT BOOT to on, then choose START. From the next
+  Open GAME OPTIONS of the game or port, set START AT BOOT to on, then leave the menu. From the next
   time you switch on, that game starts in place of ES, with the emulator, core and TATE you chose
   for it. When you quit the game, ES opens.
   - One game at a time: switching it on for another game replaces the first one.
-  - Off again: the same menu of that game, START AT BOOT off, then START.
+  - OFF AGAIN: quit the game, press START in ES and choose TURN OFF START AT BOOT. (That line is only
+    there while a game is set.) Or switch it off in GAME OPTIONS of that game.
+  - The switch counts as soon as you leave GAME OPTIONS: with START, CANCEL or button 2.
   - HOLD START (1) while you switch on, until ES opens: ES starts without the game. Use this when
     a game hangs or has no way to quit.
   - ES itself must start at boot for this (the -boot package, BOOT.txt). Without it, the game

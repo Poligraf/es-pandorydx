@@ -1,5 +1,10 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
+v77
+  - START AT BOOT is easy to turn off: the Start menu has TURN OFF START AT BOOT while a game is set. In GAME OPTIONS the switch
+    now also counts when you leave with CANCEL or button 2; before, only START saved it, which started the game again.
+  - GAME OPTIONS showed START AT BOOT as OFF when it was on, so switching it off changed nothing you could see. Fixed.
+
 v76
   - START AT BOOT: a game or port can start by itself when the console is switched on, in place of ES. GAME OPTIONS (hold
     Start while a game is starting) > START AT BOOT. It uses the game's emulator, core and TATE choices. When it ends, ES
