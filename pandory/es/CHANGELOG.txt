@@ -6,6 +6,8 @@ v79
   - PICTURE SHAPE works for ports too, for those that can do it (list: shapes.txt).
   - 2048, Anarch, Gong and Mr.Boom are only listed in Ports when your RetroArch has their cores. Before, they were always listed and could
     not start without them.
+  - The launchers of Commander Genius and MAME 2010 in this package are the ones of their own releases again. The old ones replaced them when
+    ES was installed later: Commander Genius (pandory/cgenius) then could not start at all.
 v78
   - GAME OPTIONS (hold Start while a game is starting) has three more lines, for one game or FOR THE WHOLE SYSTEM. All are off (AUTO)
     until you choose them, and need your own RetroArch (pandory/retroarch); MAME 2010 has the first one:
