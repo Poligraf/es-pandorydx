@@ -45,6 +45,9 @@ CONTENTS
   a. Choose a game and press button 1, then HOLD START (1) until the menu opens.
   b. The menu has:
        TATE (THIS GAME)       arcade games only (section 4)
+       PICTURE SHAPE          AUTO, KEEP or STRETCH (section 4)
+       PICTURE EFFECT         OFF, SMOOTH or SCANLINES (section 4)
+       CONTINUE LAST GAME     on = the game goes on where you quit it (section 4)
        ADD TO FAVORITES       or REMOVE; goes back to the list without starting the game
        START AT BOOT          on = this game starts when you switch the console on (see below)
        EMULATOR               AUTO, or one of the emulators installed for this system
@@ -52,6 +55,7 @@ CONTENTS
        CORE                   AUTO or one of the RetroArch cores (only when there are two or more)
        FOR THE WHOLE SYSTEM   off = only this game.   on = every game of this list.
   c. START plays the game with these settings. CANCEL or button 2 (B) goes back.
+  A name behind a line, as in PICTURE SHAPE (RETROARCH), means: only that emulator can do it.
 
   START A GAME WHEN THE CONSOLE IS SWITCHED ON (START AT BOOT)
   Open GAME OPTIONS of the game or port, set START AT BOOT to on, then leave the menu. From the next
@@ -145,6 +149,38 @@ TATE mode (turned screen), per game
   game runs unrotated. RetroArch's own menu (hold Start + 2) is not turned with the game: it
   stays upright for a normal screen, and the stick works in it as usual. Button remaps saved
   in that menu during a TATE game are not kept: save them with TATE off.
+
+PICTURE SHAPE, per game or for a whole system
+  GAME OPTIONS > PICTURE SHAPE:
+    AUTO      as before: console and handheld games fill a 4:3 screen, vertical arcade games stay tall.
+    KEEP      the game's own shape. A Game Boy or GBA game is not pulled wide any more.
+    STRETCH   the picture fills the whole screen, also a vertical arcade game and also on a wide screen.
+  Set it back to AUTO to turn it off. With FOR THE WHOLE SYSTEM on it counts for every game of the
+  list; one game can still have its own setting, AUTO too.
+
+PICTURE EFFECT
+    OFF       sharp pixels, as before.
+    SMOOTH    soft pixels.
+    SCANLINES dark lines like an old monitor. Not on a TV setting (384x224): a CRT has real ones.
+
+CONTINUE LAST GAME
+  On: quit the game (hold Start + button 4) and it goes on at that point the next time.
+  - Switching the console off at the power saves nothing: quit the game first.
+  - Off again: the game starts from the beginning, and the saved point is not used any more.
+  - Every core has its own saved point. Not every core can do it (launch.log says so).
+  - If a game does not start with its saved point, ES starts it from the beginning by itself.
+  - It does not touch your own quicksaves (Start + button 1 / button 2).
+
+  These three need your own RetroArch (section 7g). MAME 2010 has PICTURE SHAPE only.
+  By computer: lines in choose.txt, for a game file or a system:
+       gb shape = keep            gba effect = smooth            sonic.md continue = on
+
+ATTRACT MODE (game videos while nobody plays)
+  Start > ATTRACT MODE: OFF, or after 1, 2, 5, 10 or 20 minutes without a button. It shows the videos
+  of your games (folder movies/, named like the game file), another one every 30 seconds, no sound.
+  START plays the game that is shown, left and right show another one, button 1 goes to it in its
+  list, every other button goes back to where you were.
+  It does not make starting ES slower. More settings: UI SETTINGS > SCREENSAVER SETTINGS.
 
 USB audio
   Plug in a USB audio adapter, then Start > USB AUDIO. The cabinet is muted and sound plays on

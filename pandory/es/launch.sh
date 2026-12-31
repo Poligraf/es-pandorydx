@@ -49,6 +49,7 @@ RELDIR="$(dirname "$REL_FULL")"          # roms_mame2003/mame2003
 FOLDER="${REL_FULL%%/*}"                 # roms_mame2003
 case "$REL_FULL" in roms_pandory/*/*) FOLDER="roms_pandory/$(echo "$REL_FULL" | cut -d/ -f2)" ;; esac   # roms_pandory/gba
 case "$REL_FULL" in roms/mame2010/*) FOLDER="roms/mame2010" ;; esac
+case "$REL_FULL" in pandory/es/games/*/*) FOLDER="es/games/$(echo "$REL_FULL" | cut -d/ -f4)" ;; esac   # the built-in games (2048 ...), listed in Ports
 
 # A merged list (into= in systems.txt): the game follows the line of the folder it is in, and that line's name keeps
 # working in choose.txt / choices.txt / emulators.txt. ESSYS = the list ES showed it in.
@@ -172,6 +173,11 @@ if [ -n "$OPTIONS" ]; then
     ENG="$EMUS"; case "$RA" in retroarch\ *) ENG="${ENG:+$ENG }retroarch" ;; esac
     echo "engines $ENG"
     case "$RA" in retroarch\ *) RC="${RA#retroarch }"; RC="$(autocores $RC 2>/dev/null)"; set -- $RC; [ $# -ge 2 ] && echo "cores $RC" ;; esac
+    # line 3: the picture settings and which of the emulators can do them. The console's own RetroArch cannot: its settings are written anew at each start.
+    CAN=""
+    [ "$WHICHRA" = own ] && case "$RA" in retroarch\ *) CAN="shape:retroarch effect:retroarch continue:retroarch" ;; esac
+    case " $EMUS " in *" mame "*) CAN="$CAN shape:mame" ;; esac
+    [ -n "$CAN" ] && echo "can $CAN"
     exit 0
 fi
 
@@ -198,6 +204,25 @@ corepref() {
     [ -n "$CPG" ] && CP="$CPG"
     [ "$CP" = auto ] && CP=""
     echo "$CP"
+}
+
+# Picture shape, picture effect and "continue where you left off" (GAME OPTIONS): lines "<system, folder or file name> shape = keep|stretch",
+# "... effect = smooth|scanlines", "... continue = on" in choose.txt and choices.txt. The file name wins, then choices.txt; "auto" = nothing set.
+# One awk for all three: this runs before every game. Prints three words, "-" = nothing set.
+gameprefs() {
+    for F in "$ES_DIR/choose.txt" "$ES_DIR/choices.txt"; do echo "#=file"; [ -f "$F" ] && tr '\t\r' '  ' < "$F"; echo; done |
+    PG="$ROMNAME" PL="$ESSYS" PF=" $SYSN $FOLDER ${FOLDER#roms_} ${FOLDER##*/} " awk '
+        function t(s) { sub(/^ +/, "", s); sub(/ +$/, "", s); return s }
+        $0 == "#=file" { file++; next }
+        /^ *#/ { next }
+        { i = index($0, "="); if (!i) next
+          k = t(substr($0, 1, i - 1)); v = t(substr($0, i + 1))
+          if (k ~ / shape$/) o = "shape"; else if (k ~ / effect$/) o = "effect"; else if (k ~ / continue$/) o = "continue"; else next
+          k = t(substr(k, 1, length(k) - length(o)))
+          if (k == ENVIRON["PG"]) r = 100; else if (index(ENVIRON["PF"], " " k " ")) r = file * 10 + 2; else if (k == ENVIRON["PL"]) r = file * 10 + 1; else next
+          if (r >= rank[o] + 0) { rank[o] = r; val[o] = v } }
+        function p(o) { if (val[o] ~ /^[a-z]+$/ && val[o] != "auto") return val[o]; return "-" }
+        END { print p("shape"), p("effect"), p("continue") }'
 }
 
 # Which emulator: "standalone <script> [args] || <fallback rule>" uses the standalone one when installed, else the fallback; a
@@ -259,6 +284,15 @@ case "$ARC" in 1)
     done ;;
 esac
 case "$TATE" in cw|ccw) ;; *) TATE="" ;; esac
+ES_SHAPE=""; ES_EFFECT=""; ES_CONTINUE=""
+read -r ES_SHAPE ES_EFFECT ES_CONTINUE <<EOF
+$(gameprefs)
+EOF
+case "$ES_SHAPE" in keep|stretch) ;; *) ES_SHAPE="" ;; esac
+case "$ES_EFFECT" in smooth|scanlines) ;; *) ES_EFFECT="" ;; esac
+case "$ES_CONTINUE" in on) ;; *) ES_CONTINUE="" ;; esac
+export ES_SHAPE ES_EFFECT ES_CONTINUE   # for ra.sh
+[ -z "$ES_SHAPE$ES_EFFECT$ES_CONTINUE" ] || say "picture: shape ${ES_SHAPE:-auto}, effect ${ES_EFFECT:-off}, continue ${ES_CONTINUE:-off}"
 case "$KIND" in
 cmd)
     NAME="${ROMNAME%.*}"
@@ -274,6 +308,11 @@ cmd)
             CMD="$CMD $ARG"; say "tate: $CTL not found: the picture turns, the stick does not"
         fi
         say "tate: $TATE (MAME)"
+    fi
+    if [ "$SASCRIPT" = mame.sh ]; then
+        case "$ES_SHAPE" in keep) CMD="$CMD -keepaspect" ;; stretch) CMD="$CMD -nokeepaspect -nowindow" ;; esac   # -nowindow: MAME's window is as small as the game and is enlarged in its own shape
+        [ -z "$ES_EFFECT$ES_CONTINUE" ] || say "picture effect and continue: only in RetroArch, not in MAME 2010"
+    elif [ -n "$ES_SHAPE$ES_EFFECT$ES_CONTINUE" ]; then say "picture settings: not possible with this emulator"
     fi
     say "cmd: $CMD"
     # clean start for every standalone port, as after a fresh boot: no leftover emulator from an earlier game
@@ -324,6 +363,7 @@ retroarch)
     fi
     say "using the console's own RetroArch (pandory/retroarch or roms_pandory/scripts/zzzredirect.sh is not on the card)"
     [ -z "$TATE" ] || say "tate: not possible with the stock RetroArch, the game runs unrotated"
+    [ -z "$ES_SHAPE$ES_EFFECT$ES_CONTINUE" ] || say "picture settings: not possible with the stock RetroArch"
     [ "$CARD" = /media/usb0 ] || [ -n "$ES_TEST" ] || { say "RetroArch games need the card in /media/usb0 (/udisk)"; exit 1; }
     [ -x /tmp/pandory ] || { say "/tmp/pandory is missing: start from the stock menu"; exit 1; }
     ( sleep 10; say "mixer 10 s into the RetroArch game: $(amixer sget Master 2>/dev/null | tail -n 1 | tr -s ' ')" ) &   # what level RetroArch plays at

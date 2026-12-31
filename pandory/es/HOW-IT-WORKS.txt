@@ -154,3 +154,18 @@ card or console are used, three at most. "ended": did a game that stopped ever s
 arcade.idx holds names and CRC-32s only; source of corepick and of the index builder: patches/corepick/.
 Start: es.sh compares the names of the ports before ES starts (systems.names) and builds the list first when they changed; other changes are found
 behind ES and shown at its next start. ES is never restarted while in use. Sound: ES opens the card once /tmp/es-sound.ready exists.
+
+14. PICTURE SHAPE, PICTURE EFFECT, CONTINUE, ATTRACT MODE (v78)
+   launch.sh --options prints a third line "can shape:retroarch effect:retroarch continue:retroarch shape:mame": which emulator of this game can
+   do what. es shows a row only for those. The choices are lines in choices.txt (or yours in choose.txt): "<game file, system or folder> shape =
+   keep|stretch", "... effect = smooth|scanlines", "... continue = on". The game wins over its system, choices.txt over choose.txt, "auto" = nothing.
+   gameprefs in launch.sh reads them; ra.sh turns them into the one settings file it adds for this run (nothing is written to retroarch.cfg):
+     shape: aspect_ratio_index 22 (the core's own) or 24 (whole screen).   effect: video_smooth, or --set-shader shaders/scanlines.glslp.
+     In that file every name may stand only once: RetroArch takes the first one.
+   continue: savestate_auto_save / savestate_auto_load. RetroArch names the file after the game only (data/retroarch/states/<game>.state.auto), so
+     <game>.state.auto.owner holds "<core>-<checksum of path and size>". Another owner's point is renamed to <game>.state.auto.<owner> and comes
+     back with it. Played with continue off: renamed to .old. Game did not start with it: renamed to .bad and started once more without it.
+   Attract mode is the screensaver "random video" (ScreenSaverTime, ScreenSaverBehavior in es_settings.cfg). The folder movies/ is read once when it
+     begins; games without a video are left out. es.log: "es attract: N of M games have a video".
+   Built-in games (es/games/retroarch/*.core) are listed in Ports but keep the rule of their own line "ragames": launch.sh finds it by the folder.
+   Tests: tests/picture_test.sh WORKDIR (all of the scripts' part, about a minute).

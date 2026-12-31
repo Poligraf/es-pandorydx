@@ -1,0 +1,567 @@
+diff -ruN a/es-app/src/FileData.cpp b/es-app/src/FileData.cpp
+--- a/es-app/src/FileData.cpp	2026-12-28 23:41:32.344903683 +1300
++++ b/es-app/src/FileData.cpp	2026-12-28 23:43:16.877183948 +1300
+@@ -648,9 +648,9 @@
+ 	// launch splash + options: picture of the game, "press any button for options", then the game starts
+ 	if (Settings::getInstance()->getBool("LaunchMenu") && getenv("ES_DIR") && Settings::getInstance()->getInt("LaunchDelay") > 0)
+ 	{
+-		std::vector<std::string> engines, cores;
+-		GuiLaunchMenu::queryChoices(this, engines, cores);
+-		GuiLaunchMenu* menu = new GuiLaunchMenu(window, this, getImagePath(), engines, cores);
++		std::vector<std::string> engines, cores, can;
++		GuiLaunchMenu::queryChoices(this, engines, cores, can);
++		GuiLaunchMenu* menu = new GuiLaunchMenu(window, this, getImagePath(), engines, cores, can);
+ 		window->pushGui(menu);
+ 		int last = SDL_GetTicks();
+ 		while (!menu->done())
+diff -ruN a/es-app/src/guis/GuiGamelistOptions.cpp b/es-app/src/guis/GuiGamelistOptions.cpp
+--- a/es-app/src/guis/GuiGamelistOptions.cpp	2026-12-28 23:41:32.338236941 +1300
++++ b/es-app/src/guis/GuiGamelistOptions.cpp	2026-12-28 23:43:16.878704397 +1300
+@@ -304,14 +304,14 @@
+ void GuiGamelistOptions::openEmulatorChoice()
+ {
+ 	FileData* file = getGamelist()->getCursor()->getSourceFileData();
+-	std::vector<std::string> engines, cores;
+-	GuiLaunchMenu::queryChoices(file, engines, cores);
++	std::vector<std::string> engines, cores, can;
++	GuiLaunchMenu::queryChoices(file, engines, cores, can);
+ 	Window* window = mWindow;
+ 	delete this;
+ 	if (engines.size() < 2 && cores.size() < 2)
+ 		window->pushGui(new GuiMsgBox(window, "THIS GAME HAS ONLY ONE EMULATOR.", "OK", nullptr));
+ 	else
+-		window->pushGui(new GuiLaunchMenu(window, file, "", engines, cores, true));
++		window->pushGui(new GuiLaunchMenu(window, file, "", engines, cores, can, true));
+ }
+ 
+ void GuiGamelistOptions::toggleFavorite()
+diff -ruN a/es-app/src/guis/GuiLaunchMenu.cpp b/es-app/src/guis/GuiLaunchMenu.cpp
+--- a/es-app/src/guis/GuiLaunchMenu.cpp	2026-12-28 23:41:32.338236941 +1300
++++ b/es-app/src/guis/GuiLaunchMenu.cpp	2026-12-29 00:03:26.497201761 +1300
+@@ -24,10 +24,10 @@
+ 	return std::string(d ? d : ".") + "/choices.txt";
+ }
+ 
+-static std::string readChoice(const std::string& key)
++static std::string readChoice(const std::string& key, const std::string& missing = "auto")
+ {
+ 	std::ifstream f(choicesPath());
+-	std::string line, found = "auto";
++	std::string line, found = missing;
+ 	while (std::getline(f, line))
+ 	{
+ 		size_t eq = line.find('=');
+@@ -41,7 +41,8 @@
+ 	return found;
+ }
+ 
+-static void writeChoice(const std::string& key, const std::string& value)
++// evenAuto: write the line for "auto" too (this game does not follow what is set for its system)
++static void writeChoice(const std::string& key, const std::string& value, bool evenAuto = false)
+ {
+ 	std::vector<std::string> lines;
+ 	{
+@@ -56,6 +57,7 @@
+ 		}
+ 	}
+ 	if (value != "auto") lines.push_back(key + " = " + value);
++	else if (evenAuto) lines.push_back(key + " = auto");
+ 	std::ofstream o(choicesPath(), std::ios::trunc);
+ 	for (size_t i = 0; i < lines.size(); i++) o << lines[i] << "\n";
+ }
+@@ -133,27 +135,30 @@
+ 	return gone;
+ }
+ 
+-void GuiLaunchMenu::queryChoices(FileData* game, std::vector<std::string>& engines, std::vector<std::string>& cores)
++void GuiLaunchMenu::queryChoices(FileData* game, std::vector<std::string>& engines, std::vector<std::string>& cores, std::vector<std::string>& can)
+ {
+-	// line 1 "engines a b retroarch": the emulators installed for this game; line 2 "cores a b c" when a RetroArch rule lists several cores
++	// "engines a b retroarch": the emulators installed for this game; "cores a b c" when a RetroArch rule lists several cores;
++	// "can shape:retroarch shape:mame ...": which emulator can do which picture setting
+ 	engines.clear();
+ 	cores.clear();
++	can.clear();
+ 	FILE* p = popen(("sh \"$ES_DIR/launch.sh\" --options " + Utils::FileSystem::getEscapedPath(game->getPath()) + " " +
+ 		game->getSourceFileData()->getSystem()->getName() + " 2>/dev/null").c_str(), "r");
+ 	if (!p) return;
+ 	char b[512] = {0};
+-	for (int line = 0; line < 2 && fgets(b, sizeof b, p); line++)
++	for (int line = 0; line < 3 && fgets(b, sizeof b, p); line++)
+ 	{
+ 		std::istringstream ss(b); std::string w;
+ 		ss >> w;
+-		std::vector<std::string>* out = w == "engines" ? &engines : w == "cores" ? &cores : nullptr;
++		std::vector<std::string>* out = w == "engines" ? &engines : w == "cores" ? &cores : w == "can" ? &can : nullptr;
+ 		while (out && ss >> w) out->push_back(w);
+ 	}
+ 	pclose(p);
+ }
+ 
+-GuiLaunchMenu::GuiLaunchMenu(Window* window, FileData* game, const std::string& imagePath, const std::vector<std::string>& engines, const std::vector<std::string>& cores, bool settingsOnly) : GuiComponent(window),
+-	mGame(game), mImage(window), mTitle(window), mHint(window), mMenu(nullptr), mCores(cores), mEngines(engines), mToggleFavorite(false), mInitialBoot(false), mCanChoose(true),
++GuiLaunchMenu::GuiLaunchMenu(Window* window, FileData* game, const std::string& imagePath, const std::vector<std::string>& engines, const std::vector<std::string>& cores,
++	const std::vector<std::string>& can, bool settingsOnly) : GuiComponent(window),
++	mGame(game), mImage(window), mTitle(window), mHint(window), mMenu(nullptr), mCan(can), mCores(cores), mEngines(engines), mToggleFavorite(false), mInitialBoot(false), mCanChoose(true),
+ 	mDone(false), mStart(false), mSettingsOnly(settingsOnly), mElapsed(0), mDelay(Settings::getInstance()->getInt("LaunchDelay")), mHold(Settings::getInstance()->getInt("LaunchHold")), mHoldTime(0), mHolding(false)
+ {
+ 	const float w = Renderer::getScreenWidth(), h = Renderer::getScreenHeight();
+@@ -237,6 +242,9 @@
+ 		else if (sel != mInitialCore)
+ 			writeChoice(gameKey + " core", sel);
+ 	}
++	if (mShape) savePicture(" shape", mShape->getSelected(), mInitialShape, whole);
++	if (mEffect) savePicture(" effect", mEffect->getSelected(), mInitialEffect, whole);
++	if (mContinue) savePicture(" continue", mContinue->getState() ? "on" : "auto", mInitialContinue, whole);
+ 	if (mTate && Settings::getInstance()->getString(mTateKey) != mTate->getSelected())
+ 	{
+ 		Settings::getInstance()->setString(mTateKey, mTate->getSelected());
+@@ -244,6 +252,31 @@
+ 	}
+ }
+ 
++std::string GuiLaunchMenu::canLabel(const std::string& what, const std::string& label)
++{
++	std::string who;
++	size_t n = 0;
++	for (size_t i = 0; i < mCan.size(); i++)
++	{
++		if (mCan[i].compare(0, what.size() + 1, what + ":") != 0) continue;
++		who += (n++ ? ", " : "") + Utils::String::toUpper(mCan[i].substr(what.size() + 1));
++	}
++	if (n == 0) return "";
++	return n >= mEngines.size() ? label : label + " (" + who + ")";   // name them when another emulator of this game cannot do it
++}
++
++void GuiLaunchMenu::savePicture(const std::string& what, const std::string& value, const std::string& before, bool whole)
++{
++	const std::string gameKey = Utils::FileSystem::getFileName(mGame->getPath());
++	if (whole)
++	{
++		writeSystemChoice(mGame, what, value);
++		if (readChoice(gameKey + what, "") != "") writeChoice(gameKey + what, "auto");   // this game follows its system
++	}
++	else if (value != before)
++		writeChoice(gameKey + what, value, readSystemChoice(mGame, what) != "auto");     // only this game
++}
++
+ void GuiLaunchMenu::finish(bool start)
+ {
+ 	if (start) save();
+@@ -272,6 +305,43 @@
+ 		mTate->add("90 LEFT", "ccw", now == "ccw");
+ 		mMenu->addWithLabel("TATE (THIS GAME)", mTate);
+ 	}
++	if (!mSettingsOnly)
++	{
++		// what counts for this game now: its own line, else its system's
++		auto now = [this, &gameKey](const std::string& what) {
++			const std::string own = readChoice(gameKey + what, "");
++			return own != "" ? own : readSystemChoice(mGame, what);
++		};
++		std::string label = canLabel("shape", "PICTURE SHAPE");
++		if (label != "")
++		{
++			const std::string v = now(" shape");
++			mInitialShape = v == "keep" || v == "stretch" ? v : "auto";
++			mShape = std::make_shared< OptionListComponent<std::string> >(mWindow, "PICTURE SHAPE", false);
++			mShape->add("AUTO", "auto", mInitialShape == "auto");
++			mShape->add("KEEP", "keep", mInitialShape == "keep");
++			mShape->add("STRETCH", "stretch", mInitialShape == "stretch");
++			mMenu->addWithLabel(label, mShape);
++		}
++		label = canLabel("effect", "PICTURE EFFECT");
++		if (label != "")
++		{
++			const std::string v = now(" effect");
++			mInitialEffect = v == "smooth" || v == "scanlines" ? v : "auto";
++			mEffect = std::make_shared< OptionListComponent<std::string> >(mWindow, "PICTURE EFFECT", false);
++			mEffect->add("OFF", "auto", mInitialEffect == "auto");
++			mEffect->add("SMOOTH", "smooth", mInitialEffect == "smooth");
++			mEffect->add("SCANLINES", "scanlines", mInitialEffect == "scanlines");
++			mMenu->addWithLabel(label, mEffect);
++		}
++		label = canLabel("continue", "CONTINUE LAST GAME");
++		if (label != "")
++		{
++			mInitialContinue = now(" continue") == "on" ? "on" : "auto";
++			mContinue = std::make_shared<SwitchComponent>(mWindow, mInitialContinue == "on");
++			mMenu->addWithLabel(label, mContinue);
++		}
++	}
+ 	if (!mSettingsOnly && !CollectionSystemManager::get()->isEditing())
+ 	{
+ 		ComponentListRow row;
+@@ -316,14 +386,15 @@
+ 			mCore->add(Utils::String::toUpper(mCores[i]), mCores[i], curCore == mCores[i]);
+ 		mMenu->addWithLabel("CORE", mCore);
+ 	}
+-	if (mEngine || mCore)
++	if (mEngine || mCore || mShape || mEffect || mContinue)
+ 	{
+ 		mWholeSystem = std::make_shared<SwitchComponent>(mWindow);
+ 		mMenu->addWithLabel("FOR THE WHOLE SYSTEM", mWholeSystem);
+ 	}
+ 	mMenu->addButton(mSettingsOnly ? "SAVE" : "START", mSettingsOnly ? "save" : "start", [this] { finish(true); });
+ 	mMenu->addButton("CANCEL", "cancel", [this] { finish(false); });
+-	mMenu->setPosition((Renderer::getScreenWidth() - mMenu->getSize().x()) / 2, Renderer::getScreenHeight() * 0.08f);
++	mMenu->setMaxHeight(0.97f);
++	mMenu->setPosition((Renderer::getScreenWidth() - mMenu->getSize().x()) / 2, Math::min(Renderer::getScreenHeight() * 0.08f, (Renderer::getScreenHeight() - mMenu->getSize().y()) / 2));
+ }
+ 
+ bool GuiLaunchMenu::input(InputConfig* config, Input input)
+diff -ruN a/es-app/src/guis/GuiLaunchMenu.h b/es-app/src/guis/GuiLaunchMenu.h
+--- a/es-app/src/guis/GuiLaunchMenu.h	2026-12-28 23:41:32.338236941 +1300
++++ b/es-app/src/guis/GuiLaunchMenu.h	2026-12-28 23:43:16.875433727 +1300
+@@ -19,9 +19,10 @@
+ class GuiLaunchMenu : public GuiComponent
+ {
+ public:
+-	GuiLaunchMenu(Window* window, FileData* game, const std::string& imagePath, const std::vector<std::string>& engines, const std::vector<std::string>& cores, bool settingsOnly = false);
+-	// which emulators / cores the game can use (launch.sh --options)
+-	static void queryChoices(FileData* game, std::vector<std::string>& engines, std::vector<std::string>& cores);
++	GuiLaunchMenu(Window* window, FileData* game, const std::string& imagePath, const std::vector<std::string>& engines, const std::vector<std::string>& cores,
++		const std::vector<std::string>& can = std::vector<std::string>(), bool settingsOnly = false);
++	// which emulators / cores the game can use, and which of the emulators can do the picture settings (launch.sh --options)
++	static void queryChoices(FileData* game, std::vector<std::string>& engines, std::vector<std::string>& cores, std::vector<std::string>& can);
+ 	~GuiLaunchMenu();
+ 
+ 	void update(int deltaTime) override;
+@@ -51,6 +52,14 @@
+ 	std::shared_ptr<SwitchComponent> mWholeSystem;
+ 	std::shared_ptr< OptionListComponent<std::string> > mTate;   // arcade games
+ 	std::string mTateKey;
++	// PICTURE SHAPE, PICTURE EFFECT, CONTINUE: a line "<game or system> shape|effect|continue = value" in choices.txt, read by launch.sh
++	std::vector<std::string> mCan;       // "shape:retroarch shape:mame effect:retroarch ..."
++	std::string canLabel(const std::string& what, const std::string& label);   // "" = none of the emulators can do it
++	void savePicture(const std::string& what, const std::string& value, const std::string& before, bool whole);
++	std::shared_ptr< OptionListComponent<std::string> > mShape;
++	std::shared_ptr< OptionListComponent<std::string> > mEffect;
++	std::shared_ptr<SwitchComponent> mContinue;
++	std::string mInitialShape, mInitialEffect, mInitialContinue;
+ 	std::vector<std::string> mEngines;   // emulators installed for this game: standalone script names and "retroarch"
+ 	bool mToggleFavorite;
+ 	std::shared_ptr<SwitchComponent> mBoot;   // this game starts at switch-on, before ES
+diff -ruN a/es-app/src/guis/GuiMenu.cpp b/es-app/src/guis/GuiMenu.cpp
+--- a/es-app/src/guis/GuiMenu.cpp	2026-12-28 23:41:32.338236941 +1300
++++ b/es-app/src/guis/GuiMenu.cpp	2026-12-29 00:22:52.442518131 +1300
+@@ -104,6 +104,13 @@
+ 	return on;
+ }
+ 
++// Pandory: attract mode = the "random video" screensaver under a name people look for. 0 = off.
++static int attractMinutes()
++{
++	if (Settings::getInstance()->getString("ScreenSaverBehavior") != "random video") return 0;
++	return Settings::getInstance()->getInt("ScreenSaverTime") / Settings::ONE_MINUTE_IN_MS;
++}
++
+ GuiMenu::GuiMenu(Window* window) : GuiComponent(window), mMenu(window, "MAIN MENU"), mVersion(window)
+ {
+ 	bool isFullUI = UIModeController::getInstance()->isUIModeFull();
+@@ -136,6 +143,10 @@
+ 				: "COULD NOT TURN IT OFF: PANDORY/ES/BOOTGAME.TXT CAN NOT BE DELETED. IS THE CARD WRITE-PROTECTED?", "OK", nullptr));
+ 		});
+ 
++	// Pandory: up here, so that its line (on or off) is seen without scrolling
++	if (isFullUI)
++			addEntry(attractMinutes() ? ("ATTRACT MODE: " + std::to_string(attractMinutes()) + " MIN").c_str() : "ATTRACT MODE: OFF", 0xC8CDD2FF, true, [this] { openAttractMode(); });
++
+ 	addEntry("HELP", 0xC8CDD2FF, true, [this] { Window* w = mWindow; delete this; w->pushGui(new GuiHelp(w)); });
+ 	addEntry("SAVE LOG FOR SUPPORT", 0xC8CDD2FF, false, [this] {
+ 		system("sh \"$ES_DIR/report.sh\" \"saved from the menu\" >/dev/null 2>&1 &");
+@@ -184,6 +195,38 @@
+ 	setPosition((Renderer::getScreenWidth() - mSize.x()) / 2, Renderer::getScreenHeight() * 0.15f);
+ }
+ 
++void GuiMenu::openAttractMode()
++{
++	Window* window = mWindow;
++	delete this;   // the main menu shows the state: it is made new the next time
++	auto s = new GuiSettings(window, "ATTRACT MODE");
++	const int now = attractMinutes();
++	auto after = std::make_shared< OptionListComponent<int> >(window, "GAME VIDEOS START AFTER", false);
++	const int steps[] = { 0, 1, 2, 5, 10, 20 };
++	bool known = false;
++	for (size_t i = 0; i < sizeof(steps) / sizeof(steps[0]); i++)
++	{
++		known = known || steps[i] == now;
++		after->add(steps[i] == 0 ? std::string("OFF") : std::to_string(steps[i]) + " MIN", steps[i], steps[i] == now);
++	}
++	if (!known) after->add(std::to_string(now) + " MIN", now, true);   // set with the slider in the screensaver settings
++	s->addWithLabel("GAME VIDEOS START AFTER", after);
++	s->addSaveFunc([after, now, window] {
++		const int min = after->getSelected();
++		if (min == now) return;
++		Settings* set = Settings::getInstance();
++		set->setInt("ScreenSaverTime", min * Settings::ONE_MINUTE_IN_MS);
++		set->setString("ScreenSaverBehavior", min ? "random video" : "dim");
++		if (min && set->getString("ScreenSaverGameInfo") == "never") set->setString("ScreenSaverGameInfo", "always");   // the game's name
++		PowerSaver::updateTimeouts();
++		set->saveFile();
++		const char* dir = getenv("ES_VIDEO_DIR");
++		if (min && (dir == NULL || *dir == 0))
++			window->pushGui(new GuiMsgBox(window, "THERE ARE NO GAME VIDEOS ON THE CARD. THEY GO IN THE FOLDER MOVIES, NAMED LIKE THE GAME: KOF97.ZIP = MOVIES/KOF97.MP4.", "OK", nullptr));
++	});
++	window->pushGui(s);
++}
++
+ void GuiMenu::openScraperSettings()
+ {
+ 	if(networkAvailable() && !netHasAddress()) startNetwork();   // the scraper needs the network: looked for again every time it is not there
+diff -ruN a/es-app/src/guis/GuiMenu.h b/es-app/src/guis/GuiMenu.h
+--- a/es-app/src/guis/GuiMenu.h	2026-12-28 23:41:32.335868842 +1300
++++ b/es-app/src/guis/GuiMenu.h	2026-12-28 23:43:16.881078846 +1300
+@@ -26,6 +26,7 @@
+ 	
+ 	void openQuitMenu();
+ 	void openScraperSettings();
++	void openAttractMode();
+ 	void openScreensaverOptions();
+ 	void openSoundSettings();
+ 	void openUISettings();
+diff -ruN a/es-app/src/SystemScreenSaver.cpp b/es-app/src/SystemScreenSaver.cpp
+--- a/es-app/src/SystemScreenSaver.cpp	2026-12-28 23:41:32.344903683 +1300
++++ b/es-app/src/SystemScreenSaver.cpp	2026-12-29 00:03:26.495765804 +1300
+@@ -5,6 +5,11 @@
+ #include "components/VideoPlayerComponent.h"
+ #endif
+ #include "components/VideoFFmpegComponent.h"
++#include "components/TextComponent.h"
++#include "resources/Font.h"
++#include "utils/StringUtil.h"
++#include <dirent.h>
++#include <unordered_set>
+ #include "CollectionSystemManager.h"
+ #include "utils/FileSystemUtil.h"
+ #include "views/gamelist/IGameListView.h"
+@@ -37,7 +42,9 @@
+ 	mCurrentGame(NULL),
+ 	mPreviousGame(NULL),
+ 	mStopBackgroundAudio(true),
+-	mSystem(NULL)
++	mSystem(NULL),
++	mNoVideos(false),
++	mCanLaunch(false)
+ {
+ 	remove(getTitlePath().c_str());
+ 	mWindow->setScreenSaver(this);
+@@ -75,12 +82,14 @@
+ 
+ 	if (!mWindow->isSleeping() && is_media_screensaver)
+ 	{
++		const bool attract = screensaver_type == "random video";
+ 		// catch any valid screensaver or invalid inputs here to prevent screensaver from stopping
+-		input_consumed = input_consumed || (config->getMappedTo(input).size() == 0);
++		// Pandory: in attract mode every button wakes the cabinet, also one that has no meaning in the menu (a stick that moves a little does not)
++		input_consumed = input_consumed || (config->getMappedTo(input).size() == 0 && !(attract && (input.type == TYPE_KEY || input.type == TYPE_BUTTON)));
+ 
+-		bool is_next_input = config->isMappedLike("right", input) || config->isMappedTo("select", input);
++		bool is_next_input = config->isMappedLike("right", input) || (!attract && config->isMappedTo("select", input));
+ 		bool is_previous_input = config->isMappedLike("left", input);
+-		bool is_favorite_input = config->isMappedLike("y", input);
++		bool is_favorite_input = !attract && config->isMappedLike("y", input);   // Pandory: somebody who only wakes the cabinet must not change the favorites
+ 		bool is_start_input = config->isMappedTo("start", input);
+ 		bool is_select_game_input =  config->isMappedTo("a", input);
+ 		bool use_gamelistmedia = screensaver_type == "random video" || !Settings::getInstance()->getBool("SlideshowScreenSaverCustomMediaSource");
+@@ -99,7 +108,7 @@
+ 					changeMediaItem(false);
+ 					input_consumed = true;
+ 				}
+-				else if (is_start_input || is_select_game_input)
++				else if ((is_start_input || is_select_game_input) && (mCanLaunch || !attract))
+ 				{
+ 					selectGame(is_start_input);
+ 					input_consumed = false;
+@@ -143,6 +152,7 @@
+ 	mVideoScreensaver->setVideo(path);
+ 	mVideoScreensaver->setScreensaverMode(true);
+ 	mVideoScreensaver->onShow();
++	makeCaption();
+ 
+ 	handleScreenSaverEditingCollection();
+ 	PowerSaver::runningScreenSaver(true);
+@@ -234,7 +244,7 @@
+ 		pickRandomVideo(path, mCurrentGame != NULL);
+ 
+ 		int retry = 200;
+-		while(retry > 0 && ((path.empty() || !Utils::FileSystem::exists(path)) || mCurrentGame == NULL))
++		while(retry > 0 && !mNoVideos && ((path.empty() || !Utils::FileSystem::exists(path)) || mCurrentGame == NULL))
+ 		{
+ 			retry--;
+ 			pickRandomVideo(path);
+@@ -315,8 +325,11 @@
+ 	mVideoScreensaver = NULL;
+ 	delete mImageScreensaver;
+ 	mImageScreensaver = NULL;
++	mCaptionName.reset();
++	mCaptionKeys.reset();
+ 
+ 	if (!toResume) {
++		mNoVideos = false;   // looked for again the next time
+ 		// if we're not changing videos or images, let's delete the random list
+ 		// and all the scrensaver session-related variables
+ 		mCurrentGame = NULL;
+@@ -352,6 +365,7 @@
+ 		{
+ 			Transform4x4f transform = Transform4x4f::Identity();
+ 			mVideoScreensaver->render(transform);
++			renderCaption();
+ 		}
+ 
+ 		// Check if slideshow then loop background music
+@@ -430,6 +444,62 @@
+ 	}
+ }
+ 
++// Pandory: getVideoPath() looks for four files per game, and in a folder with thousands of files every miss is slow on a memory card. So the
++// folder's list is read once and only the games that are in it stay.
++void SystemScreenSaver::keepFilesWithVideo()
++{
++	std::string dir = Settings::getInstance()->getString("VideoDir");
++	if (dir.empty() && getenv("ES_VIDEO_DIR")) dir = getenv("ES_VIDEO_DIR");
++	std::unordered_set<std::string> have;
++	DIR* d = dir.empty() ? NULL : opendir(dir.c_str());
++	if (d)
++	{
++		while (struct dirent* e = readdir(d))
++		{
++			const std::string n = Utils::String::toLower(e->d_name);
++			const size_t dot = n.rfind('.');
++			if (dot == std::string::npos) continue;
++			const std::string ext = n.substr(dot);
++			if (ext == ".mp4" || ext == ".mpg" || ext == ".avi" || ext == ".mkv") have.insert(n.substr(0, dot));
++		}
++		closedir(d);
++	}
++	const bool local = Settings::getInstance()->getBool("LocalArt");
++	std::vector<FileData*> keep;
++	for (size_t i = 0; i < mAllFiles.size(); i++)
++		if (local || !mAllFiles[i]->metadata.get("video").empty() || have.count(Utils::String::toLower(Utils::FileSystem::getStem(mAllFiles[i]->getPath()))))
++			keep.push_back(mAllFiles[i]);
++	fprintf(stderr, "es attract: %u of %u games have a video\n", (unsigned)keep.size(), (unsigned)mAllFiles.size());
++	mAllFiles.swap(keep);
++}
++
++// Pandory: the game's name and what the buttons do, at the bottom of the video
++void SystemScreenSaver::makeCaption()
++{
++	mCanLaunch = mWindow->peekGui() == ViewController::get();
++	mCaptionName.reset();
++	mCaptionKeys.reset();
++	if (mCurrentGame == NULL || Settings::getInstance()->getString("ScreenSaverGameInfo") == "never") return;
++	const float w = (float)Renderer::getScreenWidth(), h = (float)Renderer::getScreenHeight();
++	std::shared_ptr<Font> big = Font::get(FONT_SIZE_MEDIUM), small = Font::get(FONT_SIZE_SMALL);
++	const float bh = big->getHeight(), sh = small->getHeight(), bottom = h * 0.95f;   // a CRT hides the edge
++	mCaptionName = std::make_shared<TextComponent>(mWindow, mCurrentGame->getSourceFileData()->getName(), big, 0xFFFFFFFF, ALIGN_CENTER,
++		Vector3f(0, bottom - bh - sh, 0), Vector2f(w, bh), 0x000000A0);
++	mCaptionName->setRenderBackground(true);
++	mCaptionKeys = std::make_shared<TextComponent>(mWindow, mCanLaunch ? "START: PLAY     LEFT / RIGHT: ANOTHER GAME" : "PRESS ANY BUTTON", small, 0xC8CDD2FF, ALIGN_CENTER,
++		Vector3f(0, bottom - sh, 0), Vector2f(w, sh), 0x000000A0);
++	mCaptionKeys->setRenderBackground(true);
++}
++
++void SystemScreenSaver::renderCaption()
++{
++	if (!mCaptionName) return;
++	if (Settings::getInstance()->getString("ScreenSaverGameInfo") != "always" && mTimer > 5000 && mTimer < mSwapTimeout - 5000) return;   // "start & end"
++	const Transform4x4f transform = Transform4x4f::Identity();
++	mCaptionName->render(transform);
++	mCaptionKeys->render(transform);
++}
++
+ void SystemScreenSaver::pickGameListNode(const char *nodeName)
+ {
+ 	FileData *itf = nullptr;
+@@ -444,7 +514,8 @@
+ 			else
+ 				getAllGamelistNodes();
+ 
+-			if (mAllFiles.empty()) { return; } // no games at all
++			if (strcmp(nodeName, "video") == 0) keepFilesWithVideo();
++			if (mAllFiles.empty()) { mNoVideos = true; return; } // no games at all
+ 			mAllFilesSize = mAllFiles.size();
+ 			std::shuffle(std::begin(mAllFiles), std::end(mAllFiles), SystemData::sURNG);
+ 		}
+@@ -473,7 +544,8 @@
+ {
+ 	if (mCurrentGame) {
+ 		path = (strcmp(nodeName, "video") == 0) ? mCurrentGame->getVideoPath() : mCurrentGame->getImagePath();
+-		if (Settings::getInstance()->getString("ScreenSaverGameInfo") != "never")
++		// Pandory: the name is drawn over the video (makeCaption), nothing is written to the card for it
++		if (strcmp(nodeName, "video") != 0 && Settings::getInstance()->getString("ScreenSaverGameInfo") != "never")
+ 		{
+ 			auto systemName = mCurrentGame->getSourceFileData()->getSystem()->getFullName();
+ 			writeSubtitle(mCurrentGame->getSourceFileData()->getName().c_str(), systemName.c_str(),
+@@ -582,7 +654,8 @@
+ 		mTimer += deltaTime;
+ 		if (mTimer > mSwapTimeout)
+ 		{
+-			changeMediaItem();
++			if (mNoVideos) mTimer = 0;   // Pandory: a card without videos was searched again for every picture drawn
++			else changeMediaItem();
+ 		}
+ 	}
+ 
+diff -ruN a/es-app/src/SystemScreenSaver.h b/es-app/src/SystemScreenSaver.h
+--- a/es-app/src/SystemScreenSaver.h	2026-12-28 23:41:32.331570201 +1300
++++ b/es-app/src/SystemScreenSaver.h	2026-12-28 23:43:57.958517917 +1300
+@@ -6,6 +6,7 @@
+ #include <thread>
+ 
+ class ImageComponent;
++class TextComponent;
+ class Sound;
+ class VideoComponent;
+ 
+@@ -42,6 +43,9 @@
+ 	void getAllGamelistNodesForSystem(SystemData* system);
+ 	void backgroundIndexing();
+ 	void setBackground();
++	void keepFilesWithVideo();
++	void makeCaption();
++	void renderCaption();
+ 	void handleScreenSaverEditingCollection();
+ 	void input(InputConfig* config, Input input);
+ 
+@@ -71,6 +75,9 @@
+ 	std::thread*		mThread;
+ 	bool			mExit;
+ 	std::string 		mRegularEditingCollection;
++	bool			mNoVideos;    // Pandory: no game on this card has a video, do not look again and again
++	bool			mCanLaunch;   // Pandory: no menu is open below, so Start can play the game that is shown
++	std::shared_ptr<TextComponent> mCaptionName, mCaptionKeys;
+ };
+ 
+ #endif // ES_APP_SYSTEM_SCREEN_SAVER_H
+diff -ruN a/es-core/src/components/MenuComponent.cpp b/es-core/src/components/MenuComponent.cpp
+--- a/es-core/src/components/MenuComponent.cpp	2026-12-28 23:41:32.354903794 +1300
++++ b/es-core/src/components/MenuComponent.cpp	2026-12-29 00:00:18.844114411 +1300
+@@ -47,7 +47,7 @@
+ 
+ void MenuComponent::updateSize()
+ {
+-	const float maxHeight = Renderer::getScreenHeight() * 0.75f;
++	const float maxHeight = Renderer::getScreenHeight() * mMaxHeight;
+ 	float height = TITLE_HEIGHT + mList->getTotalRowHeight() + getButtonGridHeight() + 2;
+ 	if(height > maxHeight)
+ 	{
+diff -ruN a/es-core/src/components/MenuComponent.h b/es-core/src/components/MenuComponent.h
+--- a/es-core/src/components/MenuComponent.h	2026-12-28 23:41:32.354903794 +1300
++++ b/es-core/src/components/MenuComponent.h	2026-12-29 00:00:18.844253283 +1300
+@@ -23,6 +23,7 @@
+ 
+ 	void onSizeChanged() override;
+ 
++	void setMaxHeight(float part) { mMaxHeight = part; updateSize(); }   // Pandory: for a menu whose rows should all be seen at once
+ 	inline void addRow(const ComponentListRow& row, bool setCursorHere = false) { mList->addRow(row, setCursorHere); updateSize(); }
+ 
+ 	inline void addWithLabel(const std::string& label, const std::shared_ptr<GuiComponent>& comp, bool setCursorHere = false, bool invert_when_selected = true)
+@@ -44,6 +45,7 @@
+ 
+ private:
+ 	void updateSize();
++	float mMaxHeight = 0.75f;   // part of the screen's height; a longer list scrolls
+ 	void updateGrid();
+ 	float getButtonGridHeight() const;
+ 

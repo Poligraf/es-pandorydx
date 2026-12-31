@@ -3,6 +3,7 @@
 #   ra.sh <off|cw|ccw> <card> <rom> <work folder> <core> [core ...]
 # The game goes through the RetroArch package's own wrapper (free play, saves, core options); ES adds one config for the run:
 # the BIOS folder of Pandory (roms_pandory/bios), upright vertical games and, for TATE, the turned picture and stick.
+# From launch.sh (GAME OPTIONS): ES_SHAPE = keep|stretch, ES_EFFECT = smooth|scanlines, ES_CONTINUE = on; empty = nothing is changed.
 
 # ra.sh remap <cw|ccw> <RetroArch folder> <core> <rom> <new remap folder>: called by the wrapper before a TATE game starts.
 # The stick is turned with a RetroArch button remap, because a remap counts in the game only: the RetroArch menu is not turned
@@ -37,6 +38,8 @@ say() { echo "retroarch: $*"; }
 # the wrapper zzzredirect.sh installs, written to our work folder; one line added so it also takes our config
 RA_GAME_DIR="$RA" sh "$CARD/roms_pandory/scripts/zzzredirect.sh" wrapper "$WORK/ra_wrapper.sh" > /dev/null
 sed -i '/^say "game=$GAME core=/i [ -n "$RA_TATE_CFG" ] \&\& APPEND="$APPEND|$RA_TATE_CFG"; [ -n "$RA_TATE_TURN" ] \&\& sh "$RA_TATE_SH" remap "$RA_TATE_TURN" "$GAME_DIR" "${USE_BASE:-$RA_TATE_CORE}" "$RA_TATE_ROM" "$RA_TATE_REMAPS"' "$WORK/ra_wrapper.sh"
+# scanlines are a shader: RetroArch takes it on its command line only
+sed -i 's/^\( *\)-L "\$USE_CORE" "\$GAME"/\1${RA_ES_SHADER:+"--set-shader=$RA_ES_SHADER"} &/' "$WORK/ra_wrapper.sh"
 grep -q 'APPEND|$RA_TATE_CFG' "$WORK/ra_wrapper.sh" || { say "zzzredirect.sh is not a version this script knows: not started"; exit 1; }
 
 CFG="$WORK/es.cfg"; ROT=0; mkdir -p "$WORK"
@@ -45,47 +48,92 @@ printf 'system_directory = "%s"\nsystemfiles_in_content_dir = "false"\n' "$CARD/
 # The FBA cores leave it to RetroArch to turn vertical games upright, and the box's retroarch.cfg forbids that (video_allow_rotate
 # = "false"): 1942 then lies on its side with TATE off, the same picture as 90 RIGHT.  Shape 22 = the game's own: a vertical game
 # is tall, a horizontal one still fills a 4:3 screen.  Only in place of the box's "0" (always 4:3), another choice stays.
-SHAPE=0
+# PICTURE SHAPE (ES_SHAPE): keep = 22, the game's own shape; stretch = 24, the whole screen.
+# Every name stands in this file only once: RetroArch takes the first line of a name and ignores the others.
+SHAPE=""; ROTATE=""; TURN=""
 case " $*" in *" fba"*|*" fbneo"*|*" mame"*)
-    SHAPE="$(cat "$RA/retroarch.cfg" "$RA/retroarch.overrides.cfg" 2>/dev/null | sed -n 's/^aspect_ratio_index = "\(.*\)"/\1/p' | tail -n 1)"
-    case "$SHAPE" in ""|0) SHAPE=22 ;; esac
-    printf 'video_allow_rotate = "true"\naspect_ratio_index = "%s"\n' "$SHAPE" >> "$CFG" ;;
+    ROTATE=1; SHAPE="$(cat "$RA/retroarch.cfg" "$RA/retroarch.overrides.cfg" 2>/dev/null | sed -n 's/^aspect_ratio_index = "\(.*\)"/\1/p' | tail -n 1)"
+    case "$SHAPE" in ""|0) SHAPE=22 ;; esac ;;
 esac
-TURN=""
-if [ "$DIR" = cw ] || [ "$DIR" = ccw ]; then TURN="$DIR"; rm -rf "$WORK/remaps"
-# video_rotation counts counter-clockwise: 1 = 90 left, 3 = 90 right
-if [ "$DIR" = cw ]; then ROT=3; else ROT=1; fi
+if [ "$DIR" = cw ] || [ "$DIR" = ccw ]; then
+    TURN="$DIR"; ROTATE=1; rm -rf "$WORK/remaps"; [ -n "$SHAPE" ] || SHAPE=0
+    # video_rotation counts counter-clockwise: 1 = 90 left, 3 = 90 right
+    if [ "$DIR" = cw ]; then ROT=3; else ROT=1; fi
+fi
+case "$ES_SHAPE" in keep) SHAPE=22 ;; stretch) SHAPE=24 ;; esac
+RA_ES_SHADER=""
+if [ "$ES_EFFECT" = scanlines ]; then
+    if grep -q 'RA_ES_SHADER' "$WORK/ra_wrapper.sh"; then RA_ES_SHADER="$CARD/pandory/es/shaders/scanlines.glslp"
+    else say "scanlines: not possible with this zzzredirect.sh"; fi
+fi
+export RA_ES_SHADER
 {
-    echo 'video_allow_rotate = "true"'
-    echo "video_rotation = \"$ROT\""
-    echo "aspect_ratio_index = \"$SHAPE\""
-    echo 'video_aspect_ratio_auto = "false"'
-    echo 'video_scale_integer = "false"'
-    echo 'config_save_on_exit = "false"'
-    printf 'auto_remaps_enable = "true"\nnotification_show_remap_load = "false"\ninput_remapping_directory = "%s"\n' "$WORK/remaps"
+    [ -z "$ROTATE" ] || echo 'video_allow_rotate = "true"'
+    [ -z "$SHAPE" ] || echo "aspect_ratio_index = \"$SHAPE\""
+    if [ -n "$TURN$ES_SHAPE" ]; then echo 'video_scale_integer = "false"'; echo 'video_aspect_ratio_auto = "false"'; fi
+    [ "$ES_EFFECT" != smooth ] || echo 'video_smooth = "true"'
+    [ -z "$RA_ES_SHADER" ] || echo 'video_shader_enable = "true"'
+    # a setting of one game must not end up in retroarch.cfg, where it would count for all
+    [ -z "$TURN$ES_SHAPE$ES_EFFECT$ES_CONTINUE" ] || echo 'config_save_on_exit = "false"'
+    if [ -n "$TURN" ]; then
+        echo "video_rotation = \"$ROT\""
+        printf 'auto_remaps_enable = "true"\nnotification_show_remap_load = "false"\ninput_remapping_directory = "%s"\n' "$WORK/remaps"
+    fi
 } >> "$CFG"
 
-fi
+# CONTINUE WHERE YOU LEFT OFF (ES_CONTINUE): RetroArch saves the game when you quit it and loads that at the next start. It names the file after
+# the game only (states/<game>.state.auto), but a state fits only the core that wrote it, and two consoles can have a game of the same name.
+# So <game>.state.auto.owner says whose it is; the state of another core or game is put aside under its own name and comes back with it.
+STATES="$RA/data/retroarch/states"; GN="${ROM##*/}"; GN="${GN%.*}"; ST="$STATES/$GN.state.auto"
+owner() { OWN=""; [ -f "$ST.owner" ] && IFS= read -r OWN < "$ST.owner"; }
+resume() {   # $1 = core: puts this core's state in place; sets LOAD when there is one
+    LOAD=""; KEY="$1-$({ echo "${ROM#"$CARD"/}"; wc -c < "$ROM"; } 2>/dev/null | cksum | cut -d' ' -f1)"; mkdir -p "$STATES"; owner
+    if [ "$OWN" != "$KEY" ]; then
+        if [ -f "$ST" ]; then mv -f "$ST" "$ST.${OWN:-before}" && say "continue: the saved point of ${OWN:-an unknown core} is put aside"; fi
+        [ -f "$ST.$KEY" ] && mv -f "$ST.$KEY" "$ST"
+        printf '%s\n' "$KEY" > "$ST.owner"
+    fi
+    [ -f "$ST" ] && LOAD=1
+    return 0
+}
+# played without it: the old point is not where you left off any more (kept as <game>.state.auto.old)
+if [ -z "$ES_CONTINUE" ] && [ -f "$ST.owner" ]; then [ -f "$ST" ] && mv -f "$ST" "$ST.old"; rm -f "$ST.owner"; say "continue: off, the saved point is not used any more"; fi
 
 mkdir -p "$WORK/ra"; printf '%s\n' "$ROM" > "$WORK/ra/pandory_rom"
 [ -f /tmp/pandory-options.cfg ] && cat /tmp/pandory-options.cfg > "$WORK/ra/pandory-options.cfg"
 # a few cores have another name in the stock menu's lists
 N=$#; while [ "$N" -gt 0 ]; do C="$1"; shift; [ "$C" = genesisplusgx ] && C=genesis_plus_gx; set -- "$@" "$C"; N=$((N - 1)); done
-RC=1
-for CORE in "$@"; do
-    [ -f "$RA/userdata/retroarch/cores/${CORE}_libretro.so" ] || { say "core $CORE is not in pandory/retroarch: skipped"; continue; }
-    say "core $CORE, tate $DIR (rotation $ROT), log: pandory/retroarch/redirect.log"
+RC=1; RUNCFG="$CFG"
+start() {   # $1 = core, $2 = its file name
+    if [ -n "$ES_CONTINUE" ]; then
+        RUNCFG="$WORK/es-run.cfg"
+        { cat "$CFG"; echo 'savestate_auto_save = "true"'; echo "savestate_auto_load = \"$([ -n "$LOAD" ] && echo true || echo false)\""; echo 'savestate_file_compression = "true"'; } > "$RUNCFG"
+    fi
     T0=$(cut -d. -f1 /proc/uptime)
-    ( cd "$CARD/pandory" && RA_TMP="$WORK/ra" RA_STOCKCOPY=/nonexistent RA_TATE_CFG="$CFG" \
-        RA_TATE_TURN="$TURN" RA_TATE_SH="$ES_RA_SH" RA_TATE_CORE="$CORE" RA_TATE_ROM="$ROM" RA_TATE_REMAPS="$WORK/remaps" \
-        sh "$WORK/ra_wrapper.sh" --fullscreen -L "$RA/userdata/retroarch/cores/${CORE}_libretro.so" )
+    ( cd "$CARD/pandory" && RA_TMP="$WORK/ra" RA_STOCKCOPY=/nonexistent RA_TATE_CFG="$RUNCFG" \
+        RA_TATE_TURN="$TURN" RA_TATE_SH="$ES_RA_SH" RA_TATE_CORE="$1" RA_TATE_ROM="$ROM" RA_TATE_REMAPS="$WORK/remaps" \
+        sh "$WORK/ra_wrapper.sh" --fullscreen -L "$2" )
     RC=$?
     T=$(( $(cut -d. -f1 /proc/uptime) - T0 ))
-    say "core $CORE: exit $RC after $T s"
-    # only a game that never started goes on to the next core (a quick quit by the player, or a crash on the way out, does not)
+    say "core $1: exit $RC after $T s"
+}
+for CORE in "$@"; do
+    SO="$RA/userdata/retroarch/cores/${CORE}_libretro.so"
+    [ -f "$SO" ] || { say "core $CORE is not in pandory/retroarch: skipped"; continue; }
+    say "core $CORE, tate $DIR (rotation $ROT), shape ${SHAPE:-as in retroarch.cfg}, effect ${ES_EFFECT:-off}, continue ${ES_CONTINUE:-off}, log: pandory/retroarch/redirect.log"
+    LOAD=""
+    if [ -n "$ES_CONTINUE" ]; then resume "$CORE"; if [ -n "$LOAD" ]; then say "continue: goes on from the saved point"; else say "continue: no saved point yet, starts from the beginning"; fi; fi
+    start "$CORE" "$SO"
     C="$CORE"; [ "$C" = genesis_plus_gx ] && C=genesisplusgx   # the name in systems.txt
+    # a saved point that stops the game from starting: put it aside and start the same core from the beginning
+    if [ -n "$LOAD" ] && ! sh "$CARD/pandory/es/cores.sh" ended "$RC" "$T"; then
+        mv -f "$ST" "$ST.bad" 2>/dev/null; LOAD=""; say "continue: the game did not start with its saved point (kept as $GN.state.auto.bad), now from the beginning"
+        start "$CORE" "$SO"
+    fi
+    # only a game that never started goes on to the next core (a quick quit by the player, or a crash on the way out, does not)
     if sh "$CARD/pandory/es/cores.sh" ended "$RC" "$T"; then
         [ "$T" -ge 10 ] && sh "$CARD/pandory/es/cores.sh" note own "$ROM" "$C" ok
+        if [ -n "$ES_CONTINUE" ]; then if [ -f "$ST" ]; then say "continue: saved point $(wc -c < "$ST") bytes"; else say "continue: this core saved nothing (not every core can)"; fi; fi
         break
     fi
     sh "$CARD/pandory/es/cores.sh" note own "$ROM" "$C" bad

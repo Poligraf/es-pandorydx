@@ -1,5 +1,15 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
+v78
+  - GAME OPTIONS (hold Start while a game is starting) has three more lines, for one game or FOR THE WHOLE SYSTEM. All are off (AUTO)
+    until you choose them, and need your own RetroArch (pandory/retroarch); MAME 2010 has the first one:
+    PICTURE SHAPE: KEEP = the game's own shape (Game Boy and GBA were pulled to 4:3), STRETCH = the whole screen.
+    PICTURE EFFECT: SMOOTH or SCANLINES.
+    CONTINUE LAST GAME: the game goes on where you quit it.
+  - ATTRACT MODE in the Start menu: game videos while nobody plays, Start plays the game that is shown. Off until you choose a time.
+  - 2048, Anarch, Gong and Mr.Boom in Ports start again (their rule was not found).
+  - The video screensaver no longer searches the card again and again when there are no videos, and waking it with button 4 no longer
+    changes the favorites.
 v77
   - START AT BOOT is easy to turn off: the Start menu has TURN OFF START AT BOOT while a game is set. In GAME OPTIONS the switch
     now also counts when you leave with CANCEL or button 2; before, only START saved it, which started the game again.
