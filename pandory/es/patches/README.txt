@@ -19,3 +19,4 @@ v75: then pandory-es-v75.patch (sound from the first start, no restart while in 
 v76: then pandory-es-v76.patch (START AT BOOT in GAME OPTIONS). startheld/: is a Start button held (es.sh, before the boot game).
 v77: then pandory-es-v77.patch (START AT BOOT: turned off from the Start menu, saved however GAME OPTIONS is left).
 v78: then pandory-es-v78.patch (PICTURE SHAPE, PICTURE EFFECT, CONTINUE LAST GAME in GAME OPTIONS, ATTRACT MODE).
+v79: then pandory-es-v79.patch (USE FOR in GAME OPTIONS, PICTURE SHAPE for ports).

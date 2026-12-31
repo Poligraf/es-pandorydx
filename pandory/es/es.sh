@@ -29,7 +29,12 @@ fi
 
 # a new card or a new part: settings, folders and RetroArch's settings are created when missing (setup.sh runs only then)
 HE=home/.emulationstation; RA="$CARD/pandory/retroarch"; NEED=""
-for F in "$HE/es_settings.cfg" "$HE/es_input.cfg" "$HE/collections.done" games/retroarch/2048.core games/retroarch/Anarch.core games/retroarch/Gong.core games/retroarch/Mr.Boom.core; do [ -f "$F" ] || NEED=1; done
+for F in "$HE/es_settings.cfg" "$HE/es_input.cfg" "$HE/collections.done"; do [ -f "$F" ] || NEED=1; done
+# the entries in Ports for cores that need no game: there when the core is on the card, gone when it is not
+for G in 2048:2048 Anarch:anarch Gong:gong Mr.Boom:mrboom; do
+    if [ -x "$RA/retroarch" ] && [ -f "$RA/userdata/retroarch/cores/${G#*:}_libretro.so" ]; then [ -f "games/retroarch/${G%:*}.core" ] || NEED=1
+    else [ ! -f "games/retroarch/${G%:*}.core" ] || NEED=1; fi
+done
 { [ -s "$HE/es_settings.cfg" ] && [ -s "$HE/es_input.cfg" ] && [ -d "$CARD/roms_pandory/bios" ]; } || NEED=1
 if [ -x "$RA/retroarch" ]; then { [ -s "$RA/retroarch.cfg" ] && [ -s "$RA/pandory-options.cfg" ]; } || NEED=1; fi
 [ -n "$NEED" ] && sh "$ES_DIR/setup.sh" "$CARD" "$ES_DIR" >> "$LOG" 2>&1

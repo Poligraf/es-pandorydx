@@ -163,6 +163,16 @@ autocores() {   # $@ = the rule's cores; prints the order, the reason goes to st
     [ -z "$AH" ] || set -- $AH
     sh "$ES_DIR/cores.sh" order "$WHICHRA" "$ROM" "$@"
 }
+# A launcher that can show its picture in another shape says so with a line "#ES-SHAPE: NAME", or stands in shapes.txt: NAME=fit or NAME=stretch
+# is then set for this run (PICTURE SHAPE: KEEP, STRETCH) and nothing for AUTO.
+shapevar() {
+    SV="$(sed -n 's/^#ES-SHAPE: *\([A-Z][A-Z0-9_]*\).*/\1/p' "$1" 2>/dev/null | head -n 1)"
+    if [ -z "$SV" ] && [ -f "$1" ]; then
+        SN="$(echo "${1##*/}" | sed 's/\.sh$//' | tr 'A-Z' 'a-z')"
+        SV="$(tr -d '\r' < "$ES_DIR/shapes.txt" 2>/dev/null | awk -v n="$SN" -F' *= *' '!/^#/ && $1 == n { print $2; exit }')"
+    fi
+    case "$SV" in *[!A-Z0-9_]*) ;; *_SCALE) echo "$SV" ;; esac      # never another variable, e.g. PATH
+}
 if [ -n "$OPTIONS" ]; then
     # line 1: "engines a b retroarch"; line 2 (only when a RetroArch rule lists two or more cores): "cores a b c"
     RA=""
@@ -177,6 +187,8 @@ if [ -n "$OPTIONS" ]; then
     CAN=""
     [ "$WHICHRA" = own ] && case "$RA" in retroarch\ *) CAN="shape:retroarch effect:retroarch continue:retroarch" ;; esac
     case " $EMUS " in *" mame "*) CAN="$CAN shape:mame" ;; esac
+    for E in $EMUS; do [ "$E" != mame ] && [ -n "$(shapevar "$SCRIPTS/$E.sh")" ] && CAN="$CAN shape:$E"; done
+    case "$ROM" in *.sh) [ -n "$(shapevar "$ROM")" ] && CAN="$CAN shape:${ROMNAME%.sh}" ;; esac
     [ -n "$CAN" ] && echo "can $CAN"
     exit 0
 fi
@@ -208,10 +220,11 @@ corepref() {
 
 # Picture shape, picture effect and "continue where you left off" (GAME OPTIONS): lines "<system, folder or file name> shape = keep|stretch",
 # "... effect = smooth|scanlines", "... continue = on" in choose.txt and choices.txt. The file name wins, then choices.txt; "auto" = nothing set.
+# "emulator <name> shape = ..." counts for every game this emulator runs (retroarch, mame, geolith ...), unless the game or its system says something.
 # One awk for all three: this runs before every game. Prints three words, "-" = nothing set.
 gameprefs() {
     for F in "$ES_DIR/choose.txt" "$ES_DIR/choices.txt"; do echo "#=file"; [ -f "$F" ] && tr '\t\r' '  ' < "$F"; echo; done |
-    PG="$ROMNAME" PL="$ESSYS" PF=" $SYSN $FOLDER ${FOLDER#roms_} ${FOLDER##*/} " awk '
+    PE="emulator $1" PG="$ROMNAME" PL="$ESSYS" PF=" $SYSN $FOLDER ${FOLDER#roms_} ${FOLDER##*/} " awk '
         function t(s) { sub(/^ +/, "", s); sub(/ +$/, "", s); return s }
         $0 == "#=file" { file++; next }
         /^ *#/ { next }
@@ -219,7 +232,7 @@ gameprefs() {
           k = t(substr($0, 1, i - 1)); v = t(substr($0, i + 1))
           if (k ~ / shape$/) o = "shape"; else if (k ~ / effect$/) o = "effect"; else if (k ~ / continue$/) o = "continue"; else next
           k = t(substr(k, 1, length(k) - length(o)))
-          if (k == ENVIRON["PG"]) r = 100; else if (index(ENVIRON["PF"], " " k " ")) r = file * 10 + 2; else if (k == ENVIRON["PL"]) r = file * 10 + 1; else next
+          if (k == ENVIRON["PG"]) r = 100; else if (index(ENVIRON["PF"], " " k " ")) r = file * 10 + 2; else if (k == ENVIRON["PL"]) r = file * 10 + 1; else if (k == ENVIRON["PE"]) r = file; else next
           if (r >= rank[o] + 0) { rank[o] = r; val[o] = v } }
         function p(o) { if (val[o] ~ /^[a-z]+$/ && val[o] != "auto") return val[o]; return "-" }
         END { print p("shape"), p("effect"), p("continue") }'
@@ -285,8 +298,9 @@ case "$ARC" in 1)
 esac
 case "$TATE" in cw|ccw) ;; *) TATE="" ;; esac
 ES_SHAPE=""; ES_EFFECT=""; ES_CONTINUE=""
+case "$KIND" in retroarch) EMUNAME=retroarch ;; *) EMUNAME="${SASCRIPT%.sh}" ;; esac
 read -r ES_SHAPE ES_EFFECT ES_CONTINUE <<EOF
-$(gameprefs)
+$(gameprefs "${EMUNAME:--}")
 EOF
 case "$ES_SHAPE" in keep|stretch) ;; *) ES_SHAPE="" ;; esac
 case "$ES_EFFECT" in smooth|scanlines) ;; *) ES_EFFECT="" ;; esac
@@ -312,7 +326,15 @@ cmd)
     if [ "$SASCRIPT" = mame.sh ]; then
         case "$ES_SHAPE" in keep) CMD="$CMD -keepaspect" ;; stretch) CMD="$CMD -nokeepaspect -nowindow" ;; esac   # -nowindow: MAME's window is as small as the game and is enlarged in its own shape
         [ -z "$ES_EFFECT$ES_CONTINUE" ] || say "picture effect and continue: only in RetroArch, not in MAME 2010"
-    elif [ -n "$ES_SHAPE$ES_EFFECT$ES_CONTINUE" ]; then say "picture settings: not possible with this emulator"
+    else
+        case "$SASCRIPT" in ?*) SV="$(shapevar "$SCRIPTS/$SASCRIPT")" ;; *) case "$ROM" in *.sh) SV="$(shapevar "$ROM")" ;; *) SV="" ;; esac ;; esac
+        if [ -n "$SV" ]; then
+            unset "$SV"
+            case "$ES_SHAPE" in keep) export "$SV=fit" ;; stretch) export "$SV=stretch" ;; esac
+            say "picture shape: ${ES_SHAPE:-auto} ($SV=$(eval echo "\${$SV-}"))"
+            [ -z "$ES_EFFECT$ES_CONTINUE" ] || say "picture effect and continue: only in RetroArch"
+        elif [ -n "$ES_SHAPE$ES_EFFECT$ES_CONTINUE" ]; then say "picture settings: not possible with this emulator"
+        fi
     fi
     say "cmd: $CMD"
     # clean start for every standalone port, as after a fresh boot: no leftover emulator from an earlier game

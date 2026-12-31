@@ -53,7 +53,8 @@ CONTENTS
        EMULATOR               AUTO, or one of the emulators installed for this system
                               (only when there are two or more: FCEUX, NESTOPIA, RETROARCH ...)
        CORE                   AUTO or one of the RetroArch cores (only when there are two or more)
-       FOR THE WHOLE SYSTEM   off = only this game.   on = every game of this list.
+       USE FOR                THIS GAME, WHOLE SYSTEM (every game of this list), or WHOLE EMULATOR (every
+                              game this emulator plays; only for the three picture settings)
   c. START plays the game with these settings. CANCEL or button 2 (B) goes back.
   A name behind a line, as in PICTURE SHAPE (RETROARCH), means: only that emulator can do it.
 
@@ -110,7 +111,7 @@ CONTENTS
   installed, the first RetroArch core of the "or:" line is used.
 
   STANDALONE EMULATORS. An installed one is offered in GAME OPTIONS. Where it is not the default,
-  choose it there (FOR THE WHOLE SYSTEM = use it for every game of the list):
+  choose it there (USE FOR: WHOLE SYSTEM = use it for every game of the list):
        NES            fceux, nestopia          (RetroArch is the default)
        Mega Drive, Master System, Game Gear, SG-1000, Sega CD
                       genesis                  (RetroArch is the default)
@@ -155,8 +156,9 @@ PICTURE SHAPE, per game or for a whole system
     AUTO      as before: console and handheld games fill a 4:3 screen, vertical arcade games stay tall.
     KEEP      the game's own shape. A Game Boy or GBA game is not pulled wide any more.
     STRETCH   the picture fills the whole screen, also a vertical arcade game and also on a wide screen.
-  Set it back to AUTO to turn it off. With FOR THE WHOLE SYSTEM on it counts for every game of the
-  list; one game can still have its own setting, AUTO too.
+  Set it back to AUTO to turn it off. USE FOR says what it counts for: this game, the whole system or
+  every game of the emulator. A game's own setting wins, then the system's, then the emulator's.
+  Ports have it too when they can do it (shapes.txt lists them).
 
 PICTURE EFFECT
     OFF       sharp pixels, as before.

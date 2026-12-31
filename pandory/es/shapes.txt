@@ -1,0 +1,20 @@
+# Ports that can show their picture in another shape (GAME OPTIONS > PICTURE SHAPE): the launcher's name = the setting it reads.
+# KEEP sets it to "fit", STRETCH to "stretch", AUTO does not set it. A launcher can also say it itself with a line "#ES-SHAPE: NAME".
+cannonball = PANDORY_SCALE
+nbajam = NBA_SCALE
+tmnt = TMNT_SCALE
+tmnt_arcade = TMNT_SCALE
+simpsons = SIMPSONS_SCALE
+simpsonsarcade = SIMPSONS_SCALE
+inthehunt = INTHEHUNT_SCALE
+cgenius_launcher = CG_SCALE
+issd = ISSD_SCALE
+nhl94 = NHL94_SCALE
+openclaw = OPENCLAW_SCALE
+openjazz = OPENJAZZ_SCALE
+sdlpop = PANDORYPOP_SCALE
+ssb64 = SSB64_SCALE
+mvc2 = MVC2_SCALE
+mvc2_dc = MVC2_SCALE
+geolith = GEOLITH_SCALE
+nestopia = NESTOPIA_SCALE

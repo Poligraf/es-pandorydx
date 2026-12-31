@@ -1,0 +1,147 @@
+diff -ruN a/es-app/src/guis/GuiLaunchMenu.cpp b/es-app/src/guis/GuiLaunchMenu.cpp
+--- a/es-app/src/guis/GuiLaunchMenu.cpp	2027-01-01 00:33:08.544489163 +1300
++++ b/es-app/src/guis/GuiLaunchMenu.cpp	2027-01-01 00:33:08.544489163 +1300
+@@ -11,6 +11,7 @@
+ #include "Window.h"
+ #include "CollectionSystemManager.h"
+ #include "PlatformId.h"
++#include <algorithm>
+ #include <fstream>
+ #include <sstream>
+ #include <stdio.h>
+@@ -72,12 +73,12 @@
+ 	return v;
+ }
+ 
+-static void writeSystemChoice(FileData* game, const std::string& suffix, const std::string& value)
++static void writeSystemChoice(FileData* game, const std::string& suffix, const std::string& value, bool evenAuto = false)
+ {
+ 	SystemData* system = game->getSourceFileData()->getSystem();
+ 	for (size_t i = 0; i < system->getSystemEnvData()->mAlso.size(); i++)
+ 		writeChoice(system->getSystemEnvData()->mAlso[i]->mAlsoName + suffix, "auto");
+-	writeChoice(system->getName() + suffix, value);
++	writeChoice(system->getName() + suffix, value, evenAuto);
+ }
+ 
+ // bootgame.txt (in ES_DIR): the game es.sh starts at switch-on in place of ES. Line 1: its path below the card (the card can be in
+@@ -219,7 +220,8 @@
+ {
+ 	if (!mMenu) return;
+ 	const std::string gameKey = Utils::FileSystem::getFileName(mGame->getPath());
+-	const bool whole = mWholeSystem && mWholeSystem->getState();
++	const std::string scope = mFor ? mFor->getSelected() : "game";
++	const bool whole = scope == "system";
+ 	if (mEngine)
+ 	{
+ 		const std::string sel = mEngine->getSelected();
+@@ -242,9 +244,9 @@
+ 		else if (sel != mInitialCore)
+ 			writeChoice(gameKey + " core", sel);
+ 	}
+-	if (mShape) savePicture(" shape", mShape->getSelected(), mInitialShape, whole);
+-	if (mEffect) savePicture(" effect", mEffect->getSelected(), mInitialEffect, whole);
+-	if (mContinue) savePicture(" continue", mContinue->getState() ? "on" : "auto", mInitialContinue, whole);
++	if (mShape) savePicture(" shape", mShape->getSelected(), mInitialShape, scope);
++	if (mEffect) savePicture(" effect", mEffect->getSelected(), mInitialEffect, scope);
++	if (mContinue) savePicture(" continue", mContinue->getState() ? "on" : "auto", mInitialContinue, scope);
+ 	if (mTate && Settings::getInstance()->getString(mTateKey) != mTate->getSelected())
+ 	{
+ 		Settings::getInstance()->setString(mTateKey, mTate->getSelected());
+@@ -265,16 +267,42 @@
+ 	return n >= mEngines.size() ? label : label + " (" + who + ")";   // name them when another emulator of this game cannot do it
+ }
+ 
+-void GuiLaunchMenu::savePicture(const std::string& what, const std::string& value, const std::string& before, bool whole)
++std::string GuiLaunchMenu::emulator()
++{
++	std::string sel = mEngine ? mEngine->getSelected() : readChoice(Utils::FileSystem::getFileName(mGame->getPath()));
++	if (!mEngine && sel == "auto") sel = readSystemChoice(mGame, "");
++	if (std::find(mEngines.begin(), mEngines.end(), sel) != mEngines.end()) return sel;
++	return mEngines.empty() ? "" : mEngines[0];   // AUTO uses the first one
++}
++
++std::string GuiLaunchMenu::pictureNow(const std::string& what, bool ownToo)
++{
++	std::string v = ownToo ? readChoice(Utils::FileSystem::getFileName(mGame->getPath()) + what, "") : "";
++	const std::string old = mGame->getSourceFileData()->getSystemEnvData()->mAlsoName;
++	if (v == "" && !old.empty()) v = readChoice(old + what, "");
++	if (v == "") v = readChoice(mGame->getSourceFileData()->getSystem()->getName() + what, "");
++	if (v == "" && emulator() != "") v = readChoice("emulator " + emulator() + what, "");
++	return v == "" ? "auto" : v;
++}
++
++void GuiLaunchMenu::savePicture(const std::string& what, const std::string& value, const std::string& before, const std::string& scope)
+ {
+ 	const std::string gameKey = Utils::FileSystem::getFileName(mGame->getPath());
+-	if (whole)
++	if (scope == "game")
++	{
++		if (value != before) writeChoice(gameKey + what, value, pictureNow(what, false) != "auto");   // AUTO is written when something else would count
++		return;
++	}
++	const std::string emu = emulator(), key = "emulator " + emu + what;
++	if (scope == "emulator")
+ 	{
+-		writeSystemChoice(mGame, what, value);
+-		if (readChoice(gameKey + what, "") != "") writeChoice(gameKey + what, "auto");   // this game follows its system
++		if (std::find(mCan.begin(), mCan.end(), what.substr(1) + ":" + emu) == mCan.end()) return;   // this emulator cannot do it
++		writeChoice(key, value);
++		writeSystemChoice(mGame, what, "auto");
+ 	}
+-	else if (value != before)
+-		writeChoice(gameKey + what, value, readSystemChoice(mGame, what) != "auto");     // only this game
++	else
++		writeSystemChoice(mGame, what, value, emu != "" && readChoice(key) != "auto");
++	if (readChoice(gameKey + what, "") != "") writeChoice(gameKey + what, "auto");   // this game follows
+ }
+ 
+ void GuiLaunchMenu::finish(bool start)
+@@ -307,11 +335,7 @@
+ 	}
+ 	if (!mSettingsOnly)
+ 	{
+-		// what counts for this game now: its own line, else its system's
+-		auto now = [this, &gameKey](const std::string& what) {
+-			const std::string own = readChoice(gameKey + what, "");
+-			return own != "" ? own : readSystemChoice(mGame, what);
+-		};
++		auto now = [this](const std::string& what) { return pictureNow(what); };
+ 		std::string label = canLabel("shape", "PICTURE SHAPE");
+ 		if (label != "")
+ 		{
+@@ -388,8 +412,12 @@
+ 	}
+ 	if (mEngine || mCore || mShape || mEffect || mContinue)
+ 	{
+-		mWholeSystem = std::make_shared<SwitchComponent>(mWindow);
+-		mMenu->addWithLabel("FOR THE WHOLE SYSTEM", mWholeSystem);
++		const bool port = source->getSystem()->getName() == "ports";
++		mFor = std::make_shared< OptionListComponent<std::string> >(mWindow, "USE FOR", false);
++		mFor->add(port ? "THIS PORT" : "THIS GAME", "game", true);
++		mFor->add(port ? "ALL PORTS" : "WHOLE SYSTEM", "system", false);
++		if ((mShape || mEffect || mContinue) && !mEngines.empty()) mFor->add("WHOLE EMULATOR", "emulator", false);   // the picture settings; an emulator is chosen for games
++		mMenu->addWithLabel("USE FOR", mFor);
+ 	}
+ 	mMenu->addButton(mSettingsOnly ? "SAVE" : "START", mSettingsOnly ? "save" : "start", [this] { finish(true); });
+ 	mMenu->addButton("CANCEL", "cancel", [this] { finish(false); });
+diff -ruN a/es-app/src/guis/GuiLaunchMenu.h b/es-app/src/guis/GuiLaunchMenu.h
+--- a/es-app/src/guis/GuiLaunchMenu.h	2027-01-01 00:33:08.547822540 +1300
++++ b/es-app/src/guis/GuiLaunchMenu.h	2027-01-01 00:33:08.551155917 +1300
+@@ -49,13 +49,15 @@
+ 	MenuComponent* mMenu;
+ 	std::shared_ptr< OptionListComponent<std::string> > mEngine;
+ 	std::shared_ptr< OptionListComponent<std::string> > mCore;   // RetroArch core, when the rule lists several
+-	std::shared_ptr<SwitchComponent> mWholeSystem;
++	std::shared_ptr< OptionListComponent<std::string> > mFor;   // USE FOR: "game", "system" or "emulator" (picture settings only)
+ 	std::shared_ptr< OptionListComponent<std::string> > mTate;   // arcade games
+ 	std::string mTateKey;
+ 	// PICTURE SHAPE, PICTURE EFFECT, CONTINUE: a line "<game or system> shape|effect|continue = value" in choices.txt, read by launch.sh
+ 	std::vector<std::string> mCan;       // "shape:retroarch shape:mame effect:retroarch ..."
+ 	std::string canLabel(const std::string& what, const std::string& label);   // "" = none of the emulators can do it
+-	void savePicture(const std::string& what, const std::string& value, const std::string& before, bool whole);
++	std::string emulator();   // the one this game runs with ("retroarch", "mame", ...), "" = a port, which is its own
++	std::string pictureNow(const std::string& what, bool ownToo = true);   // what counts: this game's line, else its system's, else its emulator's
++	void savePicture(const std::string& what, const std::string& value, const std::string& before, const std::string& scope);
+ 	std::shared_ptr< OptionListComponent<std::string> > mShape;
+ 	std::shared_ptr< OptionListComponent<std::string> > mEffect;
+ 	std::shared_ptr<SwitchComponent> mContinue;

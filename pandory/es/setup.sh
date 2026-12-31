@@ -27,9 +27,12 @@ fi
 
 # rom folders are not created (README.txt section 6 lists them). Cores that take no game are listed from small entries inside ES (es/games/retroarch)
 mkdir -p "$ESD/games/retroarch"
+# (only for cores this card has: an entry without its core was listed in Ports and could not start)
 for G in 2048:2048 Anarch:anarch Gong:gong Mr.Boom:mrboom; do
     F="$ESD/games/retroarch/${G%:*}.core"
-    [ -f "$F" ] || printf '%s\n' "${G#*:}" > "$F"
+    if [ -x "$RA/retroarch" ] && [ -f "$RA/userdata/retroarch/cores/${G#*:}_libretro.so" ]; then [ -f "$F" ] || printf '%s\n' "${G#*:}" > "$F"
+    elif [ -f "$F" ]; then rm -f "$F"; say "${G%:*}: its core is not on the card, taken out of Ports"
+    fi
 done
 
 # RetroArch's settings come from THIS box (the boxes differ): retroarch.cfg and the core options the stock launcher writes.

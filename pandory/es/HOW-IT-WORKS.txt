@@ -108,7 +108,7 @@ PANDORY ES: HOW EVERYTHING IS DECIDED
    When you start a game the front end shows its picture and "HOLD ANY BUTTON FOR OPTIONS" for 1.5 s, then starts the game with the default emulator
    (standalone when installed).  A tap does nothing; HOLDING a button for 0.5 s opens the menu.
    Holding a button opens LAUNCH OPTIONS:  EMULATOR  auto / standalone / retroarch  (only when the game can use both),
-   FOR THE WHOLE SYSTEM  on/off,  START,  CANCEL (back to the list; B also cancels).
+   USE FOR  this game / whole system / whole emulator,  START,  CANCEL (back to the list; B also cancels).
    The choice is written to choices.txt in this folder ("Game.sfc = retroarch", or "snes = retroarch" for the system) and launch.sh
    reads it after choose.txt (choices.txt wins).  Pick AUTO again to remove the line.  Delete choices.txt to forget all of it.
    Settings (home/.emulationstation/es_settings.cfg):  <bool name="LaunchMenu" value="false"/> turns the splash off,
