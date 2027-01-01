@@ -1,5 +1,17 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
+v80
+  - SCRAPER downloads the preview videos too (ScreenScraper's "normalized" ones, about 3 MB and 10 seconds a game) into movies/, named like the
+    game. DOWNLOAD VIDEOS in the SCRAPER menu turns it off. A video that is there already is never replaced; a download that breaks off leaves
+    nothing behind; the scraper stops when the card is full.
+  - SCREENSCRAPER ACCOUNT in the SCRAPER menu: type your name and password on the console. Not needed, but ScreenScraper serves its members
+    first. Kept locked to this box (home/.emulationstation/screenscraper.key), never in plain text, a log or the settings.
+  - Scraping did not save any picture: every one ended in an error. Fixed. Pictures now come in the size they are shown in.
+  - SCRAPE NOW takes the game it finds by itself. ASK ME FOR EVERY GAME brings the question back.
+  - USB pads: Xbox 360, Xbox One and Series (USB cable), 8BitDo and other XInput pads that the console's old system does not know. In a game that
+    you choose WITH a pad, the pad presses the cabinet's buttons, so it works in every game and port: first pad = player 1, second = player 2.
+    Choose the game with the cabinet's buttons and pads are players 3 and 4 as before. pads.txt lists ports that get the pad as it is.
+  - Downloads only use secure connections (TLS 1.2 or newer, certificates checked), also when a server sends ES on to another address.
 v79
   - GAME OPTIONS has USE FOR in place of FOR THE WHOLE SYSTEM: THIS GAME, WHOLE SYSTEM or WHOLE EMULATOR (for a port: THIS PORT, ALL PORTS).
     WHOLE EMULATOR counts for the three picture settings only.

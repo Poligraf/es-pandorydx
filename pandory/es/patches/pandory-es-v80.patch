@@ -1,0 +1,1369 @@
+diff -ruN a/es-app/CMakeLists.txt b/es-app/CMakeLists.txt
+--- a/es-app/CMakeLists.txt	2027-01-01 17:20:50.622182992 +1300
++++ b/es-app/CMakeLists.txt	2027-01-01 17:20:50.622182992 +1300
+@@ -26,6 +26,8 @@
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGameScraper.h
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGamelistOptions.h
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiSearch.h
++    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiWifi.h
++    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiTyping.h
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScreensaverOptions.h
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGeneralScreensaverOptions.h
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiVideoScreensaverOptions.h
+@@ -45,6 +47,7 @@
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/scrapers/GamesDBJSONScraper.h
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/scrapers/GamesDBJSONScraperResources.h
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/scrapers/ScreenScraper.h
++    ${CMAKE_CURRENT_SOURCE_DIR}/src/scrapers/ScraperAccount.h
+ 
+     # Views
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/views/gamelist/BasicGameListView.h
+@@ -87,6 +90,8 @@
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGameScraper.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGamelistOptions.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiSearch.cpp
++    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiWifi.cpp
++    ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiTyping.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiScreensaverOptions.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiGeneralScreensaverOptions.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiVideoScreensaverOptions.cpp
+@@ -106,6 +111,7 @@
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/scrapers/GamesDBJSONScraper.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/scrapers/GamesDBJSONScraperResources.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/scrapers/ScreenScraper.cpp
++    ${CMAKE_CURRENT_SOURCE_DIR}/src/scrapers/ScraperAccount.cpp
+ 
+     # Views
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/views/gamelist/BasicGameListView.cpp
+diff -ruN a/es-app/src/components/ScraperSearchComponent.cpp b/es-app/src/components/ScraperSearchComponent.cpp
+--- a/es-app/src/components/ScraperSearchComponent.cpp	2027-01-01 17:20:50.785518215 +1300
++++ b/es-app/src/components/ScraperSearchComponent.cpp	2027-01-01 17:20:50.785518215 +1300
+@@ -370,7 +370,7 @@
+ 	mBlockAccept = true;
+ 
+ 	// resolve metadata image before returning
+-	if(!result.imageUrl.empty())
++	if(!result.imageUrl.empty() || !result.videoUrl.empty())
+ 	{
+ 		mMDResolveHandle = resolveMetaDataAssets(result, mLastSearch);
+ 		return;
+diff -ruN a/es-app/src/FileData.cpp b/es-app/src/FileData.cpp
+--- a/es-app/src/FileData.cpp	2027-01-01 17:20:50.625516365 +1300
++++ b/es-app/src/FileData.cpp	2027-01-01 17:20:50.628849736 +1300
+@@ -415,18 +415,38 @@
+ 	}
+ }
+ 
++bool FileData::showsVideos() const
++{
++	// no previews for the roms_pandory/* emulator systems (gba, gb, pce ...); the ports list does use them
++	// a system can say so itself (option videos=yes|no in systems.txt), e.g. OpenBOR in roms_pandory/openbor has previews
++	return !(mEnvData && (mEnvData->mVideos == "no" || (mEnvData->mVideos.empty() &&
++		mEnvData->mStartPath.find("roms_pandory") != std::string::npos &&
++		mEnvData->mStartPath.find("roms_pandory/scripts") == std::string::npos)));   // ports (scripts) use movies/<script name>.mp4
++}
++
++std::string FileData::newVideoPath() const
++{
++	if(!showsVideos() || !getVideoPath().empty()) return "";
++	std::string dir = Settings::getInstance()->getString("VideoDir");
++	const char* env = getenv("ES_VIDEO_DIR");
++	const char* card = getenv("CARD");
++	if(dir.empty() && env) dir = env;
++	if(dir.empty() && card && *card)      // no folder movies yet: made now, and used at once
++	{
++		dir = std::string(card) + "/movies";
++		if(!Utils::FileSystem::exists(dir) && !Utils::FileSystem::createDirectory(dir)) return "";
++		setenv("ES_VIDEO_DIR", dir.c_str(), 1);
++	}
++	return dir.empty() ? "" : dir + "/" + Utils::FileSystem::getStem(mPath) + ".mp4";
++}
++
+ const std::string FileData::getVideoPath() const
+ {
+ 	std::string video = metadata.get("video");
+ 
+ 	// Pandory: previews live in one folder, named after the ROM file (kof97.zip -> kof97.mp4).
+ 	// The folder comes from the setting "VideoDir" or the environment variable ES_VIDEO_DIR.
+-	// no previews for the roms_pandory/* emulator systems (gba, gb, pce ...); the ports list does use them
+-	// a system can say so itself (option videos=yes|no in systems.txt), e.g. OpenBOR in roms_pandory/openbor has previews
+-	bool noPreviews = mEnvData && (mEnvData->mVideos == "no" || (mEnvData->mVideos.empty() &&
+-		mEnvData->mStartPath.find("roms_pandory") != std::string::npos &&
+-		mEnvData->mStartPath.find("roms_pandory/scripts") == std::string::npos));   // ports (scripts) use movies/<script name>.mp4
+-	if(video.empty() && !noPreviews)
++	if(video.empty() && showsVideos())
+ 	{
+ 		std::string dir = Settings::getInstance()->getString("VideoDir");
+ 		if(dir.empty())
+diff -ruN a/es-app/src/FileData.h b/es-app/src/FileData.h
+--- a/es-app/src/FileData.h	2027-01-01 17:20:50.638849852 +1300
++++ b/es-app/src/FileData.h	2027-01-01 17:20:50.638849852 +1300
+@@ -51,6 +51,8 @@
+ 	inline SystemEnvironmentData* getSystemEnvData() const { return mEnvData; }
+ 	virtual const std::string getThumbnailPath() const;
+ 	virtual const std::string getVideoPath() const;
++	bool showsVideos() const;              // Pandory: does its system play previews?
++	std::string newVideoPath() const;      // ... where a downloaded one goes: movies/<rom name>.mp4, "" = not wanted or there is one
+ 	virtual const std::string getMarqueePath() const;
+ 	virtual const std::string getImagePath() const;
+ 
+diff -ruN a/es-app/src/guis/GuiMenu.cpp b/es-app/src/guis/GuiMenu.cpp
+--- a/es-app/src/guis/GuiMenu.cpp	2027-01-01 17:20:50.708850661 +1300
++++ b/es-app/src/guis/GuiMenu.cpp	2027-01-01 17:20:50.712184033 +1300
+@@ -28,6 +28,8 @@
+ #include "views/gamelist/IGameListView.h"
+ #include "views/ViewController.h"
+ #include "guis/GuiSearch.h"
++#include "guis/GuiTyping.h"
++#include "guis/GuiWifi.h"
+ #include "FileData.h"
+ #include "utils/StringUtil.h"
+ #include "guis/GuiInfoPopup.h"
+@@ -160,6 +162,8 @@
+ 				const int r = startNetwork();
+ 				mWindow->pushGui(new GuiMsgBox(mWindow, r == 0 ? "LOADING THE USB-ETHERNET DRIVERS AND ASKING FOR AN ADDRESS. THIS TAKES ABOUT 20 SECONDS (SEE PANDORY/ES/NET.LOG)." : r == 1 ? "THE DRIVERS ARE LOADED ALREADY. ASKING FOR AN ADDRESS AGAIN (SEE PANDORY/ES/NET.LOG)." : "THE NETWORK IS BEING STARTED, PLEASE WAIT (SEE PANDORY/ES/NET.LOG).", "OK", nullptr));
+ 			});
++		if(GuiWifi::available())
++			addEntry(("WI-FI (USB STICK): " + GuiWifi::status()).c_str(), 0xC8CDD2FF, true, [this] { Window* w = mWindow; delete this; w->pushGui(new GuiWifi(w)); });
+ 		if(usbAudioAvailable())
+ 			addEntry(usbAudioOn() ? "USB AUDIO: ON" : "USB AUDIO: OFF", 0xC8CDD2FF, false, [this] {
+ 				const bool was = usbAudioOn();
+@@ -249,6 +253,19 @@
+ 	s->addWithLabel("SCRAPE RATINGS", scrape_ratings);
+ 	s->addSaveFunc([scrape_ratings] { Settings::getInstance()->setBool("ScrapeRatings", scrape_ratings->getState()); });
+ 
++	// the player's own account (not needed, but the server serves its members first)
++	ComponentListRow account;
++	account.addElement(std::make_shared<TextComponent>(mWindow, "SCREENSCRAPER ACCOUNT", Font::get(FONT_SIZE_MEDIUM), 0xC8CDD2FF), true);
++	account.addElement(makeArrow(mWindow), false);
++	account.makeAcceptInputHandler([this] { openScraperAccount(mWindow); });
++	s->addRow(account);
++
++	// the preview videos too
++	auto scrape_videos = std::make_shared<SwitchComponent>(mWindow);
++	scrape_videos->setState(Settings::getInstance()->getBool("ScrapeVideos"));
++	s->addWithLabel("DOWNLOAD VIDEOS (3 MB A GAME)", scrape_videos);
++	s->addSaveFunc([scrape_videos] { Settings::getInstance()->setBool("ScrapeVideos", scrape_videos->getState()); });
++
+ 	// scrape now
+ 	ComponentListRow row;
+ 	auto openScrapeNow = [this] { mWindow->pushGui(new GuiScraperStart(mWindow)); };
+diff -ruN a/es-app/src/guis/GuiScraperMulti.cpp b/es-app/src/guis/GuiScraperMulti.cpp
+--- a/es-app/src/guis/GuiScraperMulti.cpp	2027-01-01 17:20:50.735517637 +1300
++++ b/es-app/src/guis/GuiScraperMulti.cpp	2027-01-01 17:20:50.738851008 +1300
+@@ -116,6 +116,8 @@
+ 
+ 	search.game->metadata = result.mdl;
+ 	updateGamelist(search.system);
++	fprintf(stderr, "es scraper: %s: found as \"%s\", picture %s, video %s\n", search.game->getFileName().c_str(), result.mdl.get("name").c_str(),
++		result.mdl.get("image").empty() ? "no" : "yes", search.game->getVideoPath().empty() ? "no" : "yes");
+ 
+ 	mSearchQueue.pop();
+ 	mCurrentGame++;
+@@ -125,6 +127,7 @@
+ 
+ void GuiScraperMulti::skip()
+ {
++	fprintf(stderr, "es scraper: %s: not found or skipped\n", mSearchQueue.front().game->getFileName().c_str());
+ 	mSearchQueue.pop();
+ 	mCurrentGame++;
+ 	mTotalSkipped++;
+diff -ruN a/es-app/src/guis/GuiScraperStart.cpp b/es-app/src/guis/GuiScraperStart.cpp
+--- a/es-app/src/guis/GuiScraperStart.cpp	2027-01-01 17:20:50.722184149 +1300
++++ b/es-app/src/guis/GuiScraperStart.cpp	2027-01-01 17:20:50.725517521 +1300
+@@ -6,6 +6,7 @@
+ #include "guis/GuiScraperMulti.h"
+ #include "views/ViewController.h"
+ #include "FileData.h"
++#include "Settings.h"
+ #include "SystemData.h"
+ 
+ GuiScraperStart::GuiScraperStart(Window* window) : GuiComponent(window),
+@@ -18,7 +19,9 @@
+ 	mFilters->add("All Games",
+ 		[](SystemData*, FileData*) -> bool { return true; }, false);
+ 	mFilters->add("Only missing image",
+-		[](SystemData*, FileData* g) -> bool { return g->metadata.get("image").empty(); }, true);
++		[](SystemData*, FileData* g) -> bool { return g->metadata.get("image").empty(); }, !Settings::getInstance()->getBool("ScrapeVideos"));
++	mFilters->add("Missing image or video",
++		[](SystemData*, FileData* g) -> bool { return g->metadata.get("image").empty() || (g->showsVideos() && g->getVideoPath().empty()); }, Settings::getInstance()->getBool("ScrapeVideos"));
+ 	mMenu.addWithLabel("Filter", mFilters);
+ 
+ 	//add systems (all with a platformid specified selected)
+@@ -31,8 +34,8 @@
+ 	mMenu.addWithLabel("Systems", mSystems);
+ 
+ 	mApproveResults = std::make_shared<SwitchComponent>(mWindow);
+-	mApproveResults->setState(true);
+-	mMenu.addWithLabel("User decides on conflicts", mApproveResults);
++	mApproveResults->setState(false);   // Pandory: on = a button press for every single game
++	mMenu.addWithLabel("Ask me for every game", mApproveResults);
+ 
+ 	mMenu.addButton("START", "start", std::bind(&GuiScraperStart::pressedStart, this));
+ 	mMenu.addButton("BACK", "back", [&] { delete this; });
+diff -ruN a/es-app/src/guis/GuiTyping.cpp b/es-app/src/guis/GuiTyping.cpp
+--- a/es-app/src/guis/GuiTyping.cpp	1970-01-01 12:00:00.000000000 +1200
++++ b/es-app/src/guis/GuiTyping.cpp	2027-01-01 17:20:50.832185422 +1300
+@@ -0,0 +1,182 @@
++#include "guis/GuiTyping.h"
++
++#include "guis/GuiMsgBox.h"
++#include "renderers/Renderer.h"
++#include "resources/Font.h"
++#include "scrapers/ScraperAccount.h"
++#include "scrapers/ScreenScraper.h"
++#include "utils/StringUtil.h"
++#include "HttpReq.h"
++#include "InputManager.h"
++#include "Window.h"
++#include <memory>
++
++static const unsigned int GOLD = 0xD4B85AFF, WHITE = 0xFFFFFFFF, GREY = 0x808890FF, DARK = 0x1B2630FF, INK = 0x11171DFF;
++
++static void text(const std::shared_ptr<Font>& font, const std::string& s, float x, float y, unsigned int color)
++{
++	std::unique_ptr<TextCache> tc(font->buildTextCache(s, x, y, color));
++	font->renderTextCache(tc.get());
++}
++
++GuiTyping::GuiTyping(Window* window, const std::string& title, bool secret, size_t most, const std::function<void(std::string&)>& done)
++	: GuiComponent(window), mTitle(title), mSecret(secret), mMost(most), mDone(done), mRow(1), mCol(0), mSet(0)
++{
++	InputManager::setQuiet(true);
++	mText.reserve(most + 1);      // never moved in memory, so no copy stays behind
++	setSize((float)Renderer::getScreenWidth(), (float)Renderer::getScreenHeight());
++	setKeys();
++}
++
++GuiTyping::~GuiTyping()
++{
++	ScraperAccount::wipe(mText);
++	InputManager::setQuiet(false);
++}
++
++void GuiTyping::setKeys()
++{
++	static const char* sets[3][4] = {
++		{ "1234567890", "qwertyuiop", "asdfghjkl-", "zxcvbnm._@" },
++		{ "1234567890", "QWERTYUIOP", "ASDFGHJKL-", "ZXCVBNM._@" },
++		{ "!\"#$%&'()*", "+,-./:;<=>", "?@[\\]^_`{|", "}~" } };
++	mKeys.clear();
++	for(int r = 0; r < 4; r++)
++	{
++		mKeys.push_back(std::vector<std::string>());
++		for(const char* c = sets[mSet][r]; *c; c++) mKeys.back().push_back(std::string(1, *c));
++	}
++	mKeys.push_back({ mSet == 0 ? "ABC" : mSet == 1 ? "#+=" : "abc", "SPACE", "DEL", "DONE" });
++	mCol = std::min(mCol, (int)mKeys[mRow].size() - 1);
++}
++
++bool GuiTyping::input(InputConfig* config, Input input)
++{
++	if(input.value == 0) return true;
++	if(config->isMappedTo("a", input))
++	{
++		const std::string k = mKeys[mRow][mCol];
++		if(k == "DONE")
++		{
++			if(mText.empty()) return true;
++			std::string t = mText;
++			const auto done = mDone;
++			delete this;
++			done(t);
++			ScraperAccount::wipe(t);
++		}
++		else if(k == "DEL") { if(!mText.empty()) mText.erase(mText.size() - 1); }
++		else if(k == "ABC" || k == "#+=" || k == "abc") { mSet = (mSet + 1) % 3; setKeys(); }
++		else if(mText.size() < mMost) mText += k == "SPACE" ? ' ' : k[0];
++		return true;
++	}
++	if(config->isMappedTo("b", input))
++	{
++		if(mText.empty()) delete this;
++		else mText.erase(mText.size() - 1);
++		return true;
++	}
++	const int rows = (int)mKeys.size();
++	if(config->isMappedLike("up", input)) mRow = (mRow + rows - 1) % rows;
++	else if(config->isMappedLike("down", input)) mRow = (mRow + 1) % rows;
++	const int cols = (int)mKeys[mRow].size();
++	mCol = std::min(mCol, cols - 1);
++	if(config->isMappedLike("left", input)) mCol = (mCol + cols - 1) % cols;
++	else if(config->isMappedLike("right", input)) mCol = (mCol + 1) % cols;
++	return true;
++}
++
++void GuiTyping::render(const Transform4x4f& parentTrans)
++{
++	Renderer::setMatrix(parentTrans * getTransform());
++	const float W = (float)Renderer::getScreenWidth(), H = (float)Renderer::getScreenHeight();
++	Renderer::drawRect(0.f, 0.f, W, H, 0x000000FF, 0x000000FF);
++	std::shared_ptr<Font> font = Font::get(FONT_SIZE_MEDIUM), small = Font::get(FONT_SIZE_SMALL);
++	const float left = W * 0.06f, wide = W * 0.88f, lineY = H * 0.05f + font->getHeight();
++	text(font, mTitle, left, H * 0.05f, WHITE);
++	std::string line = (mSecret ? std::string(mText.size(), '*') : mText) + "_";
++	while(line.size() > 1 && small->sizeText(line).x() > wide) line.erase(0, 1);
++	text(small, line, left, lineY, GOLD);
++	text(small, std::to_string(mText.size()) + " CHARACTERS", left, lineY + small->getHeight(), GREY);
++	const float keyW = W * 0.075f, keyH = H * 0.1f, gap = W * 0.008f, top = H * 0.30f;
++	for(size_t r = 0; r < mKeys.size(); r++)
++	{
++		const bool last = r == mKeys.size() - 1;
++		const float cw = last ? W * 0.18f : keyW, x0 = (W - (last ? 4 * cw + 3 * gap : 10 * cw + 9 * gap)) / 2;
++		for(size_t c = 0; c < mKeys[r].size(); c++)
++		{
++			const float x = x0 + c * (cw + gap), y = top + r * (keyH + gap);
++			const bool sel = (int)r == mRow && (int)c == mCol;
++			Renderer::drawRect(x, y, cw, keyH, sel ? GOLD : DARK, sel ? GOLD : DARK);
++			const Vector2f sz = font->sizeText(mKeys[r][c]);
++			text(font, mKeys[r][c], x + (cw - sz.x()) / 2, y + (keyH - sz.y()) / 2, sel ? INK : WHITE);
++		}
++	}
++}
++
++std::vector<HelpPrompt> GuiTyping::getHelpPrompts()
++{
++	return { HelpPrompt("up/down/left/right", "choose"), HelpPrompt("a", "type"), HelpPrompt("b", "delete / back") };
++}
++
++// asks the server, then says what it said
++class AccountCheck : public GuiComponent
++{
++public:
++	AccountCheck(Window* window, const std::string& url) : GuiComponent(window), mReq(new HttpReq(url))
++	{
++		setSize((float)Renderer::getScreenWidth(), (float)Renderer::getScreenHeight());
++	}
++	bool input(InputConfig*, Input) override { return true; }
++	void render(const Transform4x4f& parentTrans) override
++	{
++		Renderer::setMatrix(parentTrans * getTransform());
++		Renderer::drawRect(0.f, 0.f, mSize.x(), mSize.y(), 0x000000FF, 0x000000FF);
++		text(Font::get(FONT_SIZE_MEDIUM), "ASKING SCREENSCRAPER...", mSize.x() * 0.06f, mSize.y() * 0.4f, WHITE);
++	}
++	void update(int deltaTime) override
++	{
++		GuiComponent::update(deltaTime);
++		const HttpReq::Status st = mReq->status();
++		if(st == HttpReq::REQ_IN_PROGRESS) return;
++		Window* w = mWindow;
++		const std::string error = st == HttpReq::REQ_SUCCESS ? "" : mReq->getErrorMsg(), body = st == HttpReq::REQ_SUCCESS ? mReq->getContent() : "";
++		delete this;
++		if(body.find("<ssuser>") != std::string::npos)
++		{
++			const size_t at = body.find("<maxrequestsperday>");
++			const std::string most = at == std::string::npos ? "" : body.substr(at + 19, strspn(body.c_str() + at + 19, "0123456789"));
++			w->pushGui(new GuiMsgBox(w, "THE ACCOUNT WORKS." + (most.empty() ? "" : " IT MAY ASK " + most + " TIMES A DAY."), "OK"));
++		}
++		else if(st == HttpReq::REQ_SUCCESS || error == "HTTP status 403" || error == "HTTP status 401")
++		{
++			ScraperAccount::forget();
++			w->pushGui(new GuiMsgBox(w, "SCREENSCRAPER DOES NOT KNOW THIS NAME WITH THIS PASSWORD. IT IS NOT KEPT.", "OK"));
++		}
++		else
++			w->pushGui(new GuiMsgBox(w, "THE ACCOUNT COULD NOT BE CHECKED NOW. IT IS KEPT. " + Utils::String::toUpper(error), "OK"));
++	}
++
++private:
++	std::unique_ptr<HttpReq> mReq;
++};
++
++static void typeAccount(Window* window)
++{
++	window->pushGui(new GuiTyping(window, "SCREENSCRAPER NAME", false, 64, [window](std::string& name)
++	{
++		const std::string n = name;
++		window->pushGui(new GuiTyping(window, "SCREENSCRAPER PASSWORD", true, 64, [window, n](std::string& password)
++		{
++			ScraperAccount::set(n, password);
++			window->pushGui(new AccountCheck(window, ScreenScraperRequest::ScreenScraperConfig().getAccountUrl()));
++		}));
++	}));
++}
++
++void openScraperAccount(Window* window)
++{
++	const std::string name = ScraperAccount::name();
++	if(name.empty()) { typeAccount(window); return; }
++	window->pushGui(new GuiMsgBox(window, "SCREENSCRAPER ACCOUNT: " + name, "CHANGE", [window] { typeAccount(window); }, "DELETE", [] { ScraperAccount::forget(); }, "BACK"));
++}
+diff -ruN a/es-app/src/guis/GuiTyping.h b/es-app/src/guis/GuiTyping.h
+--- a/es-app/src/guis/GuiTyping.h	1970-01-01 12:00:00.000000000 +1200
++++ b/es-app/src/guis/GuiTyping.h	2027-01-01 17:20:50.822185307 +1300
+@@ -0,0 +1,35 @@
++#pragma once
++#ifndef ES_APP_GUIS_GUI_TYPING_H
++#define ES_APP_GUIS_GUI_TYPING_H
++
++#include "GuiComponent.h"
++#include <functional>
++#include <string>
++#include <vector>
++
++// Pandory: an on-screen keyboard for the cabinet's stick and two buttons. With "secret" only stars are shown. While it is open no press is written to es.log.
++class GuiTyping : public GuiComponent
++{
++public:
++	GuiTyping(Window* window, const std::string& title, bool secret, size_t most, const std::function<void(std::string&)>& done);
++	~GuiTyping();
++
++	bool input(InputConfig* config, Input input) override;
++	void render(const Transform4x4f& parentTrans) override;
++	std::vector<HelpPrompt> getHelpPrompts() override;
++
++private:
++	void setKeys();
++
++	std::string mTitle, mText;
++	bool mSecret;
++	size_t mMost;
++	std::function<void(std::string&)> mDone;
++	std::vector<std::vector<std::string> > mKeys;
++	int mRow, mCol, mSet;
++};
++
++// The ScreenScraper account: name, password, a question to the server whether they are right, then it is kept (ScraperAccount).
++void openScraperAccount(Window* window);
++
++#endif
+diff -ruN a/es-app/src/guis/GuiWifi.cpp b/es-app/src/guis/GuiWifi.cpp
+--- a/es-app/src/guis/GuiWifi.cpp	1970-01-01 12:00:00.000000000 +1200
++++ b/es-app/src/guis/GuiWifi.cpp	2027-01-01 17:20:50.815518562 +1300
+@@ -0,0 +1,388 @@
++#include "guis/GuiWifi.h"
++
++#include "InputManager.h"
++#include "Window.h"
++#include "renderers/Renderer.h"
++#include "resources/Font.h"
++#include <algorithm>
++#include <memory>
++#include <errno.h>
++#include <fcntl.h>
++#include <signal.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/stat.h>
++#include <sys/wait.h>
++#include <unistd.h>
++
++static const char* STATE_FILE = "/tmp/es-wifi/state";
++static const char* LIST_FILE = "/tmp/es-wifi/list";
++static const size_t PASSWORD_MIN = 8, PASSWORD_MAX = 63;
++
++static std::string esDir() { const char* d = getenv("ES_DIR"); return d ? d : "."; }
++static bool exists(const std::string& path) { struct stat st; return stat(path.c_str(), &st) == 0; }
++
++static std::string firstLine(const char* path)
++{
++	char line[256] = "";
++	if(FILE* f = fopen(path, "r"))
++	{
++		if(!fgets(line, sizeof(line), f)) line[0] = 0;
++		fclose(f);
++	}
++	line[strcspn(line, "\r\n")] = 0;
++	return line;
++}
++
++// Runs "wifi.sh WHAT [HOW]" on its own, with nothing of ES open in it (screen, sound), and gives it "secret" on standard input.
++static bool runWifi(const char* what, const char* how, const std::string* secret)
++{
++	int p[2] = { -1, -1 };
++	if(secret && pipe(p) != 0) return false;
++	const std::string script = esDir() + "/wifi.sh";
++	const pid_t pid = fork();
++	if(pid < 0) { if(secret) { close(p[0]); close(p[1]); } return false; }
++	if(pid == 0)
++	{
++		if(fork() != 0) _exit(0);      // the script has no parent that must wait for it
++		setsid();
++		const int null = open("/dev/null", O_RDWR);
++		dup2(secret ? p[0] : null, 0); dup2(null, 1); dup2(null, 2);
++		for(int fd = 3; fd < 1024; fd++) close(fd);
++		execl("/bin/sh", "sh", script.c_str(), what, how, (char*)NULL);
++		_exit(127);
++	}
++	while(waitpid(pid, NULL, 0) < 0 && errno == EINTR) {}
++	bool ok = true;
++	if(secret)
++	{
++		close(p[0]);
++		void (*old)(int) = signal(SIGPIPE, SIG_IGN);
++		ok = write(p[1], secret->data(), secret->size()) == (ssize_t)secret->size();      // far below a pipe's size: does not wait
++		signal(SIGPIPE, old);
++		close(p[1]);
++	}
++	return ok;
++}
++
++static void wipe(std::string& s)
++{
++	volatile char* c = s.empty() ? NULL : &s[0];
++	for(size_t i = 0; i < s.size(); i++) c[i] = 0;
++	s.clear();
++}
++
++bool GuiWifi::available() { return exists(esDir() + "/wifi.sh") && exists(esDir() + "/wifi/cfg80211.ko"); }
++std::string GuiWifi::status() { return firstLine(STATE_FILE).compare(0, 3, "OK ") == 0 ? "ON" : "OFF"; }
++
++GuiWifi::GuiWifi(Window* window) : GuiComponent(window), mPage(HOME), mRow(0), mCol(0), mSet(0), mTimer(0), mCursor(0), mWaitList(false)
++{
++	InputManager::setQuiet(true);
++	mPassword.reserve(PASSWORD_MAX + 1);      // never moved in memory, so no copy stays behind
++	setSize((float)Renderer::getScreenWidth(), (float)Renderer::getScreenHeight());
++	readState();
++	show(HOME);
++}
++
++GuiWifi::~GuiWifi()
++{
++	clearPassword();
++	InputManager::setQuiet(false);
++}
++
++void GuiWifi::clearPassword() { wipe(mPassword); }
++
++void GuiWifi::show(Page page)
++{
++	mPage = page;
++	mCursor = 0;
++	mItems.clear();
++	if(page == HOME)
++	{
++		if(exists(esDir() + "/wifi/login.key")) mItems.push_back("CONNECT WITH THE KEPT LOGIN");
++		mItems.push_back("LOOK FOR NETWORKS");
++		if(exists(esDir() + "/wifi/login.key")) mItems.push_back("DELETE THE KEPT LOGIN");
++		mItems.push_back("SWITCH WI-FI OFF");
++		mItems.push_back("BACK");
++	}
++	else if(page == KEEP)
++	{
++		mItems.push_back("NO, ONLY THIS TIME");
++		mItems.push_back("YES, KEEP IT (LOCKED TO THIS BOX)");
++		mItems.push_back("CANCEL");
++	}
++	else if(page == TYPING)
++	{
++		static const char* sets[3][4] = {
++			{ "1234567890", "qwertyuiop", "asdfghjkl-", "zxcvbnm._@" },
++			{ "1234567890", "QWERTYUIOP", "ASDFGHJKL-", "ZXCVBNM._@" },
++			{ "!\"#$%&'()*", "+,-./:;<=>", "?@[\\]^_`{|", "}~" } };
++		mKeys.clear();
++		for(int r = 0; r < 4; r++)
++		{
++			std::vector<std::string> row;
++			for(const char* c = sets[mSet][r]; *c; c++) row.push_back(std::string(1, *c));
++			mKeys.push_back(row);
++		}
++		std::vector<std::string> last;
++		last.push_back(mSet == 0 ? "ABC" : mSet == 1 ? "#+=" : "abc");
++		last.push_back("SPACE"); last.push_back("DEL"); last.push_back("DONE");
++		mKeys.push_back(last);
++		if(mRow >= (int)mKeys.size()) mRow = 0;
++		if(mCol >= (int)mKeys[mRow].size()) mCol = (int)mKeys[mRow].size() - 1;
++	}
++}
++
++size_t GuiWifi::count() const { return mPage == NETWORKS ? mNets.size() : mItems.size(); }
++
++void GuiWifi::readState()
++{
++	const std::string s = firstLine(STATE_FILE);
++	if(s == mState) return;
++	mState = s;
++	if(mWaitList && s.compare(0, 5, "LIST ") == 0) { mWaitList = false; readNetworks(); show(NETWORKS); }
++	else if(s.compare(0, 6, "ERROR ") == 0) mWaitList = false;
++	else if(mPage == HOME && (s == "OFF" || s.compare(0, 3, "OK ") == 0)) show(HOME);      // a login was kept or deleted: other choices
++}
++
++// "signal|ok or why not|name in hex". Names come from strangers: only plain letters and signs of them are drawn.
++void GuiWifi::readNetworks()
++{
++	mNets.clear();
++	FILE* f = fopen(LIST_FILE, "r");
++	if(!f) return;
++	char line[256];
++	while(fgets(line, sizeof(line), f) && mNets.size() < 60)
++	{
++		line[strcspn(line, "\r\n")] = 0;
++		char* why = strchr(line, '|');
++		char* hex = why ? strchr(why + 1, '|') : NULL;
++		if(!hex) continue;
++		*why++ = 0; *hex++ = 0;
++		const size_t n = strlen(hex);
++		if(n < 2 || n > 64 || n % 2 || strspn(hex, "0123456789abcdef") != n) continue;
++		Net net;
++		net.hex = hex; net.why = strcmp(why, "ok") == 0 ? "" : why; net.signal = atoi(line);
++		for(size_t i = 0; i < n; i += 2)
++		{
++			const int c = (int)strtol(net.hex.substr(i, 2).c_str(), NULL, 16);
++			net.name += c >= 32 && c < 127 ? (char)c : '?';
++		}
++		mNets.push_back(net);
++	}
++	fclose(f);
++}
++
++void GuiWifi::connect(bool keep)
++{
++	std::string secret;
++	secret.reserve(200);
++	secret += mChosen.hex; secret += '\n'; secret += mPassword; secret += '\n';
++	const bool ok = runWifi("connect", keep ? "keep" : "once", &secret);
++	wipe(secret);
++	clearPassword();
++	mNote = ok ? "" : "THE WI-FI PROGRAM COULD NOT BE STARTED";
++	show(HOME);
++}
++
++void GuiWifi::typeKey()
++{
++	const std::string k = mKeys[mRow][mCol];
++	mNote.clear();
++	if(k == "DEL") { if(!mPassword.empty()) mPassword.erase(mPassword.size() - 1); }
++	else if(k == "ABC" || k == "#+=" || k == "abc") { mSet = (mSet + 1) % 3; show(TYPING); }
++	else if(k == "DONE")
++	{
++		if(mPassword.size() < PASSWORD_MIN) mNote = "A WI-FI PASSWORD HAS AT LEAST 8 CHARACTERS";
++		else show(KEEP);
++	}
++	else if(mPassword.size() >= PASSWORD_MAX) mNote = "A WI-FI PASSWORD HAS AT MOST 63 CHARACTERS";
++	else mPassword += k == "SPACE" ? ' ' : k[0];
++}
++
++void GuiWifi::press()
++{
++	if(mPage == TYPING) { typeKey(); return; }
++	if(mCursor >= count()) return;
++	mNote.clear();
++	if(mPage == NETWORKS)
++	{
++		const Net& n = mNets[mCursor];
++		if(!n.why.empty()) { mNote = "NOT USED: " + n.why; return; }
++		mChosen = n;
++		clearPassword();
++		mSet = 0; mRow = 1; mCol = 0;
++		show(TYPING);
++		return;
++	}
++	const std::string item = mItems[mCursor];
++	if(mPage == KEEP)
++	{
++		if(item == "CANCEL") { clearPassword(); show(HOME); }
++		else connect(item[0] == 'Y');
++		return;
++	}
++	if(item == "BACK") { delete this; return; }
++	const bool working = mState.compare(0, 8, "WORKING ") == 0;
++	if(item == "SWITCH WI-FI OFF") { mWaitList = false; runWifi("stop", NULL, NULL); }
++	else if(working) mNote = "PLEASE WAIT, OR SWITCH WI-FI OFF";
++	else if(item == "LOOK FOR NETWORKS") { mState.clear(); unlink(STATE_FILE); mWaitList = runWifi("scan", NULL, NULL); }
++	else if(item == "CONNECT WITH THE KEPT LOGIN") runWifi("saved", NULL, NULL);
++	else if(item == "DELETE THE KEPT LOGIN") { runWifi("forget", NULL, NULL); mNote = "THE KEPT LOGIN IS DELETED"; mTimer = 0; }
++}
++
++bool GuiWifi::input(InputConfig* config, Input input)
++{
++	if(input.value == 0) return true;
++	const bool up = config->isMappedLike("up", input), down = config->isMappedLike("down", input);
++	const bool left = config->isMappedLike("left", input), right = config->isMappedLike("right", input);
++	if(config->isMappedTo("a", input)) { press(); return true; }      // may delete this
++	if(config->isMappedTo("b", input))
++	{
++		mNote.clear();
++		if(mPage == HOME) { delete this; return true; }
++		if(mPage == TYPING && !mPassword.empty()) mPassword.erase(mPassword.size() - 1);
++		else if(mPage == KEEP) show(TYPING);
++		else if(mPage == TYPING) show(NETWORKS);
++		else show(HOME);
++		return true;
++	}
++	if(mPage == TYPING)
++	{
++		const int rows = (int)mKeys.size();
++		if(up) mRow = (mRow + rows - 1) % rows;
++		else if(down) mRow = (mRow + 1) % rows;
++		const int cols = (int)mKeys[mRow].size();
++		if(mCol >= cols) mCol = cols - 1;
++		if(left) mCol = (mCol + cols - 1) % cols;
++		else if(right) mCol = (mCol + 1) % cols;
++	}
++	else if(count())
++	{
++		if(up) mCursor = (mCursor + count() - 1) % count();
++		else if(down) mCursor = (mCursor + 1) % count();
++	}
++	return true;
++}
++
++void GuiWifi::update(int deltaTime)
++{
++	GuiComponent::update(deltaTime);
++	mTimer += deltaTime;
++	if(mTimer < 500) return;
++	mTimer = 0;
++	readState();
++	if(mPage == HOME)      // the kept login appears or goes a moment after the choice
++	{
++		const bool kept = exists(esDir() + "/wifi/login.key");
++		if(kept != (mItems[0] == "CONNECT WITH THE KEPT LOGIN")) show(HOME);
++	}
++}
++
++static void text(const std::shared_ptr<Font>& font, const std::string& s, float x, float y, unsigned int color)
++{
++	std::unique_ptr<TextCache> tc(font->buildTextCache(s, x, y, color));
++	font->renderTextCache(tc.get());
++}
++
++// cut to what fits on the screen
++static std::string fit(const std::shared_ptr<Font>& font, std::string s, float width)
++{
++	if(font->sizeText(s).x() <= width) return s;
++	while(!s.empty() && font->sizeText(s + "...").x() > width) s.erase(s.size() - 1);
++	return s + "...";
++}
++
++void GuiWifi::render(const Transform4x4f& parentTrans)
++{
++	Renderer::setMatrix(parentTrans * getTransform());
++	const float W = (float)Renderer::getScreenWidth(), H = (float)Renderer::getScreenHeight();
++	Renderer::drawRect(0.f, 0.f, W, H, 0x000000FF, 0x000000FF);
++	std::shared_ptr<Font> font = Font::get(FONT_SIZE_MEDIUM), small = Font::get(FONT_SIZE_SMALL);
++	const float left = W * 0.06f, wide = W * 0.88f;
++	const unsigned int GOLD = 0xD4B85AFF, WHITE = 0xFFFFFFFF, GREY = 0x808890FF, RED = 0xFF7060FF, DARK = 0x1B2630FF, INK = 0x11171DFF;
++
++	std::string title = "WI-FI", line;
++	unsigned int color = GOLD;
++	if(mPage == NETWORKS) { title = "CHOOSE A NETWORK"; line = "ONLY SAFE NETWORKS (WPA2 WITH AES) CAN BE USED"; }
++	else if(mPage == TYPING) { title = "PASSWORD FOR " + mChosen.name; line = std::string(mPassword.size(), '*') + "_"; }
++	else if(mPage == KEEP) { title = "KEEP THE LOGIN?"; line = "THE PASSWORD ITSELF IS NEVER WRITTEN TO THE CARD"; }
++	else if(mState.empty() || mState == "OFF") line = "OFF";
++	else if(mState.compare(0, 3, "OK ") == 0) line = "CONNECTED, ADDRESS " + mState.substr(3) + ". IT GOES OFF WHEN A GAME STARTS";
++	else if(mState.compare(0, 8, "WORKING ") == 0) line = mState.substr(8) + "...";
++	else if(mState.compare(0, 6, "ERROR ") == 0) { line = mState.substr(6); color = RED; }
++	else line = "OFF";
++	if(!mNote.empty() && mPage != TYPING) { line = mNote; color = RED; }
++
++	text(font, fit(font, title, wide), left, H * 0.05f, WHITE);
++	const float lineY = H * 0.05f + font->getHeight();
++	if(mPage == TYPING)
++	{
++		// the last part of a long password's stars, and how many there are
++		while(line.size() > 1 && small->sizeText(line).x() > wide) line.erase(0, 1);
++		text(small, line, left, lineY, GOLD);
++		text(small, mNote.empty() ? std::to_string(mPassword.size()) + " CHARACTERS" : mNote, left, lineY + small->getHeight(), mNote.empty() ? GREY : RED);
++	}
++	else
++	{
++		// up to three lines, broken at spaces
++		std::string rest = line;
++		for(int n = 0; n < 3 && !rest.empty(); n++)
++		{
++			size_t cut = rest.size();
++			while(cut != std::string::npos && cut > 0 && small->sizeText(rest.substr(0, cut)).x() > wide) cut = rest.rfind(' ', cut - 1);
++			if(cut == std::string::npos || cut == 0) cut = rest.size();
++			text(small, fit(small, rest.substr(0, cut), wide), left, lineY + n * small->getHeight(), color);
++			rest.erase(0, cut < rest.size() ? cut + 1 : cut);
++		}
++	}
++
++	if(mPage == TYPING)
++	{
++		const float keyW = W * 0.075f, keyH = H * 0.1f, gap = W * 0.008f, top = H * 0.30f;
++		for(size_t r = 0; r < mKeys.size(); r++)
++		{
++			const bool last = r == mKeys.size() - 1;
++			const float cw = last ? W * 0.18f : keyW, x0 = (W - (last ? 4 * cw + 3 * gap : 10 * cw + 9 * gap)) / 2;
++			for(size_t c = 0; c < mKeys[r].size(); c++)
++			{
++				const float x = x0 + c * (cw + gap), y = top + r * (keyH + gap);
++				const bool sel = (int)r == mRow && (int)c == mCol;
++				Renderer::drawRect(x, y, cw, keyH, sel ? GOLD : DARK, sel ? GOLD : DARK);
++				const Vector2f sz = font->sizeText(mKeys[r][c]);
++				text(font, mKeys[r][c], x + (cw - sz.x()) / 2, y + (keyH - sz.y()) / 2, sel ? INK : WHITE);
++			}
++		}
++		return;
++	}
++
++	const float top = H * 0.32f, rowH = H * 0.085f;
++	const size_t shown = 7, first = mCursor < shown ? 0 : mCursor - shown + 1;
++	for(size_t i = first; i < count() && i < first + shown; i++)
++	{
++		const float y = top + (i - first) * rowH;
++		const bool sel = i == mCursor;
++		if(sel) Renderer::drawRect(W * 0.04f, y, W * 0.92f, rowH, GOLD, GOLD);
++		const float ty = y + (rowH - small->getHeight()) / 2;
++		if(mPage == NETWORKS)
++		{
++			const Net& n = mNets[i];
++			const std::string right = n.why.empty() ? (n.signal >= -60 ? "STRONG" : n.signal >= -75 ? "GOOD" : "WEAK") : n.why;
++			const float rw = small->sizeText(right).x();
++			const unsigned int c = sel ? INK : n.why.empty() ? WHITE : GREY;
++			text(small, fit(small, n.name, wide - rw - W * 0.03f), left, ty, c);
++			text(small, right, left + wide - rw, ty, c);
++		}
++		else text(small, mItems[i], left, ty, sel ? INK : WHITE);
++	}
++}
++
++std::vector<HelpPrompt> GuiWifi::getHelpPrompts()
++{
++	std::vector<HelpPrompt> prompts;
++	prompts.push_back(HelpPrompt(mPage == TYPING ? "up/down/left/right" : "up/down", "choose"));
++	prompts.push_back(HelpPrompt("a", mPage == TYPING ? "type" : "select"));
++	prompts.push_back(HelpPrompt("b", mPage == TYPING ? "delete / back" : "back"));
++	return prompts;
++}
+diff -ruN a/es-app/src/guis/GuiWifi.h b/es-app/src/guis/GuiWifi.h
+--- a/es-app/src/guis/GuiWifi.h	1970-01-01 12:00:00.000000000 +1200
++++ b/es-app/src/guis/GuiWifi.h	2027-01-01 17:20:50.808851819 +1300
+@@ -0,0 +1,49 @@
++#pragma once
++#ifndef ES_APP_GUIS_GUI_WIFI_H
++#define ES_APP_GUIS_GUI_WIFI_H
++
++#include "GuiComponent.h"
++#include <string>
++#include <vector>
++
++// Pandory: WI-FI. Looks for networks, takes the password on an on-screen keyboard and hands it to wifi.sh through a pipe: it is never
++// in a file, a log or a command line. While this page is open InputManager writes no button presses to es.log.
++class GuiWifi : public GuiComponent
++{
++public:
++	GuiWifi(Window* window);
++	~GuiWifi();
++
++	static bool available();      // the Wi-Fi files are on the card
++	static std::string status();  // for the main menu: "ON" or "OFF"
++
++	bool input(InputConfig* config, Input input) override;
++	void update(int deltaTime) override;
++	void render(const Transform4x4f& parentTrans) override;
++	std::vector<HelpPrompt> getHelpPrompts() override;
++
++private:
++	enum Page { HOME, NETWORKS, TYPING, KEEP };
++	struct Net { std::string hex, name, why; int signal; };
++
++	void show(Page page);
++	void press();
++	void typeKey();
++	void readState();
++	void readNetworks();
++	void connect(bool keep);
++	void clearPassword();
++	size_t count() const;
++
++	Page mPage;
++	std::vector<std::string> mItems;   // HOME and KEEP
++	std::vector<Net> mNets;
++	std::vector<std::vector<std::string> > mKeys;
++	int mRow, mCol, mSet, mTimer;
++	size_t mCursor;
++	bool mWaitList;
++	std::string mState, mNote, mPassword;
++	Net mChosen;
++};
++
++#endif
+diff -ruN a/es-app/src/scrapers/ScraperAccount.cpp b/es-app/src/scrapers/ScraperAccount.cpp
+--- a/es-app/src/scrapers/ScraperAccount.cpp	1970-01-01 12:00:00.000000000 +1200
++++ b/es-app/src/scrapers/ScraperAccount.cpp	2027-01-01 17:20:50.845518909 +1300
+@@ -0,0 +1,128 @@
++#include "scrapers/ScraperAccount.h"
++
++#include "HttpReq.h"
++#include "utils/FileSystemUtil.h"
++#include <fcntl.h>
++#include <openssl/evp.h>
++#include <openssl/rand.h>
++#include <stdio.h>
++#include <string.h>
++#include <unistd.h>
++
++static std::string sName, sPassword;
++static bool sLoaded = false;
++
++static const size_t HEAD = 8 + 16 + 12 + 16;      // "ESSCR1\n", 0, salt, iv, tag; then "name\npassword", locked
++static const char MAGIC[9] = "ESSCR1\n";
++
++static std::string path() { return Utils::FileSystem::getHomePath() + "/.emulationstation/screenscraper.key"; }
++
++void ScraperAccount::wipe(std::string& s)
++{
++	volatile char* c = s.empty() ? NULL : &s[0];
++	for(size_t i = 0; i < s.size(); i++) c[i] = 0;
++	s.clear();
++}
++
++// this box's serial numbers, as in wifikey.c; "" = it has none
++static std::string boxSecret()
++{
++	std::string out;
++	bool good = false;
++	char line[4096];
++	auto take = [&](const char* p) { const std::string v(p, strcspn(p, " \t\r\n")); out += v + "|"; good |= v.size() >= 8 && v.find_first_not_of('0') != std::string::npos; };
++	if(FILE* f = fopen("/proc/cmdline", "r"))
++	{
++		const size_t n = fread(line, 1, sizeof(line) - 1, f);
++		line[n] = 0;
++		fclose(f);
++		if(const char* p = strstr(line, "androidboot.serialno=")) take(p + 21);
++	}
++	if(FILE* f = fopen("/proc/cpuinfo", "r"))
++	{
++		while(fgets(line, sizeof(line), f))
++			if(const char* p = strncmp(line, "Serial", 6) == 0 ? strchr(line, ':') : NULL) take(p + 1 + strspn(p + 1, " \t"));
++		fclose(f);
++	}
++	return good ? out + "screenscraper" : "";
++}
++
++// locks or opens "in" with head (salt, iv, tag)
++static bool crypt(bool lock, unsigned char* head, const std::string& in, std::string& out)
++{
++	std::string secret = boxSecret();
++	unsigned char key[32], last[16];
++	if(secret.empty() || PKCS5_PBKDF2_HMAC(secret.data(), secret.size(), head + 8, 16, 20000, EVP_sha256(), 32, key) != 1) return false;
++	EVP_CIPHER_CTX* c = EVP_CIPHER_CTX_new();
++	int n = 0;
++	out.assign(in.size(), 0);
++	const bool ok = c && EVP_CipherInit_ex(c, EVP_aes_256_gcm(), NULL, key, head + 24, lock) == 1 && EVP_CipherUpdate(c, NULL, &n, head, 8) == 1
++		&& EVP_CipherUpdate(c, (unsigned char*)&out[0], &n, (const unsigned char*)in.data(), in.size()) == 1
++		&& (lock || EVP_CIPHER_CTX_ctrl(c, EVP_CTRL_GCM_SET_TAG, 16, head + 36) == 1) && EVP_CipherFinal_ex(c, last, &n) == 1
++		&& (!lock || EVP_CIPHER_CTX_ctrl(c, EVP_CTRL_GCM_GET_TAG, 16, head + 36) == 1);
++	EVP_CIPHER_CTX_free(c);
++	OPENSSL_cleanse(key, sizeof(key));
++	ScraperAccount::wipe(secret);
++	return ok;
++}
++
++static void load()
++{
++	if(sLoaded) return;
++	sLoaded = true;
++	FILE* f = fopen(path().c_str(), "rb");
++	if(!f) return;
++	char b[1024];
++	const size_t n = fread(b, 1, sizeof(b), f);
++	fclose(f);
++	std::string text;
++	if(n <= HEAD || n == sizeof(b) || memcmp(b, MAGIC, 8) != 0 || !crypt(false, (unsigned char*)b, std::string(b + HEAD, n - HEAD), text))
++		fprintf(stderr, "es scraper: the kept ScreenScraper account is from another box, or damaged\n");
++	else
++	{
++		const size_t at = text.find('\n');
++		if(at != std::string::npos) { sName = text.substr(0, at); sPassword = text.substr(at + 1); }
++	}
++	ScraperAccount::wipe(text);
++}
++
++std::string ScraperAccount::name() { load(); return sName; }
++
++std::string ScraperAccount::urlPart()
++{
++	load();
++	return sName.empty() ? "" : "&ssid=" + HttpReq::urlEncode(sName) + "&sspassword=" + HttpReq::urlEncode(sPassword);
++}
++
++bool ScraperAccount::set(const std::string& name, const std::string& password)
++{
++	sLoaded = true;
++	wipe(sPassword);
++	sName = name;
++	sPassword = password;
++	unsigned char head[HEAD];
++	memcpy(head, MAGIC, 8);
++	std::string text = name + "\n" + password, locked;
++	bool ok = RAND_bytes(head + 8, 28) == 1 && crypt(true, head, text, locked);
++	wipe(text);
++	const std::string part = path() + ".new";
++	if(ok)
++	{
++		unlink(part.c_str());
++		const int fd = open(part.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
++		ok = fd >= 0 && write(fd, head, HEAD) == (ssize_t)HEAD && write(fd, locked.data(), locked.size()) == (ssize_t)locked.size() && fsync(fd) == 0;
++		if(fd >= 0) close(fd);
++		ok = ok && rename(part.c_str(), path().c_str()) == 0;
++		if(!ok) unlink(part.c_str());
++	}
++	if(!ok) unlink(path().c_str());      // never an older account than the one in use
++	return ok;
++}
++
++void ScraperAccount::forget()
++{
++	sLoaded = true;
++	wipe(sName);
++	wipe(sPassword);
++	unlink(path().c_str());
++}
+diff -ruN a/es-app/src/scrapers/ScraperAccount.h b/es-app/src/scrapers/ScraperAccount.h
+--- a/es-app/src/scrapers/ScraperAccount.h	1970-01-01 12:00:00.000000000 +1200
++++ b/es-app/src/scrapers/ScraperAccount.h	2027-01-01 17:20:50.838852167 +1300
+@@ -0,0 +1,18 @@
++#pragma once
++#ifndef ES_APP_SCRAPERS_SCRAPER_ACCOUNT_H
++#define ES_APP_SCRAPERS_SCRAPER_ACCOUNT_H
++
++#include <string>
++
++// Pandory: the player's own ScreenScraper account. Kept in .emulationstation/screenscraper.key, locked with AES-256-GCM and a key made from this box's
++// serial number: of no use in another box. Never in es_settings.cfg, a log or a command line. A box without a serial number keeps it until ES ends.
++namespace ScraperAccount
++{
++	std::string name();                                            // "" = none
++	std::string urlPart();                                         // "&ssid=...&sspassword=..." or ""
++	bool set(const std::string& name, const std::string& password);  // false = only until ES ends, not kept on the card
++	void forget();
++	void wipe(std::string& s);
++}
++
++#endif
+diff -ruN a/es-app/src/scrapers/Scraper.cpp b/es-app/src/scrapers/Scraper.cpp
+--- a/es-app/src/scrapers/Scraper.cpp	2027-01-01 17:20:50.745517753 +1300
++++ b/es-app/src/scrapers/Scraper.cpp	2027-01-01 17:20:50.745517753 +1300
+@@ -173,6 +173,22 @@
+ 			mResult.imageUrl = "";
+ 		}));
+ 	}
++
++	const std::string video = result.videoUrl.empty() ? "" : search.game->newVideoPath();
++	mResult.videoUrl = "";
++	if(!video.empty())
++		mFuncs.push_back(ResolvePair(std::unique_ptr<AsyncHandle>(new VideoDownloadHandle(result.videoUrl, video)), [] {}));
++}
++
++void VideoDownloadHandle::update()
++{
++	if(mStatus != ASYNC_IN_PROGRESS || mReq->status() == HttpReq::REQ_IN_PROGRESS)
++		return;
++	const std::string error = mReq->status() == HttpReq::REQ_SUCCESS ? "" : mReq->getErrorMsg();
++	fprintf(stderr, "es scraper: video %s: %s\n", mPath.c_str(), error.empty() ? "saved" : error.c_str());
++	if(error.empty()) Utils::FileSystem::nowExists(mPath);
++	if(error == "the card is full") setError("THE CARD IS FULL: NO ROOM FOR MORE VIDEOS");
++	else setStatus(ASYNC_DONE);
+ }
+ 
+ void MDResolveHandle::update()
+@@ -241,6 +257,8 @@
+ 		return;
+ 	}
+ 
++	Utils::FileSystem::nowExists(mSavePath);
++
+ 	// resize it
+ 	if(!resizeImage(mSavePath, mMaxWidth, mMaxHeight))
+ 	{
+@@ -255,11 +273,8 @@
+ bool resizeImage(const std::string& path, int maxWidth, int maxHeight)
+ {
+ 	// Image resizing was done with FreeImage, which this build does not use.
+-	// Scraping needs the internet, which this build does not have anyway.
+-	if(maxWidth == 0 && maxHeight == 0)
+-		return true;
+-	LOG(LogError) << "Resizing images is not supported in this build (\"" << path << "\")";
+-	return false;
++	// ScreenScraper sends the picture in the right size already (see ScreenScraper.cpp); a big one of another server is used as it is.
++	return true;
+ }
+ 
+ std::string getSaveAsPath(const ScraperSearchParams& params, const std::string& suffix, const std::string& extension)
+diff -ruN a/es-app/src/scrapers/Scraper.h b/es-app/src/scrapers/Scraper.h
+--- a/es-app/src/scrapers/Scraper.h	2027-01-01 17:20:50.755517868 +1300
++++ b/es-app/src/scrapers/Scraper.h	2027-01-01 17:20:50.758851240 +1300
+@@ -31,6 +31,7 @@
+ 	MetaDataList mdl;
+ 	std::string imageUrl;
+ 	std::string thumbnailUrl;
++	std::string videoUrl;      // Pandory: a short preview (mp4)
+ 
+ 	// Needed to pre-set the image type
+ 	std::string imageType;
+@@ -152,6 +153,18 @@
+ 	int mMaxHeight;
+ };
+ 
++// Pandory: a preview for movies/. A game without one, or a failed download, is no reason to lose the rest: only a full card stops the scraper.
++class VideoDownloadHandle : public AsyncHandle
++{
++public:
++	VideoDownloadHandle(const std::string& url, const std::string& path) : mReq(new HttpReq(url, path)), mPath(path) {}
++	void update() override;
++
++private:
++	std::unique_ptr<HttpReq> mReq;
++	std::string mPath;
++};
++
+ //About the same as "~/.emulationstation/downloaded_images/[system_name]/[game_name].[url's extension]".
+ //Will create the "downloaded_images" and "subdirectory" directories if they do not exist.
+ std::string getSaveAsPath(const ScraperSearchParams& params, const std::string& suffix, const std::string& url);
+diff -ruN a/es-app/src/scrapers/ScreenScraper.cpp b/es-app/src/scrapers/ScreenScraper.cpp
+--- a/es-app/src/scrapers/ScreenScraper.cpp	2027-01-01 17:20:50.768851356 +1300
++++ b/es-app/src/scrapers/ScreenScraper.cpp	2027-01-01 17:20:50.772184728 +1300
+@@ -2,6 +2,7 @@
+ 
+ #include "utils/TimeUtil.h"
+ #include "utils/StringUtil.h"
++#include "scrapers/ScraperAccount.h"
+ #include "FileData.h"
+ #include "Log.h"
+ #include "PlatformId.h"
+@@ -314,12 +315,22 @@
+ 
+ 				// Ask for the same image, but with a smaller size, for the thumbnail displayed during scraping
+ 				result.thumbnailUrl = result.imageUrl + "&maxheight=250";
++				// Pandory: and the picture itself no bigger than it is shown (they are up to 1 MB and the box has little memory)
++				const int width = Settings::getInstance()->getInt("ScraperResizeWidth");
++				if(width > 0) result.imageUrl += "&maxwidth=" + std::to_string(width);
+ 			}else{
+ 				LOG(LogDebug) << "Failed to find media XML node with name=" << ssConfig.media_name;
+ 			}
+ 
+ 		}
+ 
++		// Pandory: the preview video, the same one that Skraper takes ("normalized video": 2 to 3 MB), else the original
++		if(Settings::getInstance()->getBool("ScrapeVideos"))
++			for(const char* type : { "video-normalized", "video" })
++				for(pugi::xml_node m : media_list.children("media"))
++					if(result.videoUrl.empty() && !strcmp(m.attribute("type").value(), type) && !strcmp(m.attribute("format").value(), "mp4") && m.attribute("size").as_llong() < 32 * 1024 * 1024)
++						result.videoUrl = Utils::String::replace(m.text().get(), " ", "%20");
++
+ 		out_results.push_back(result);
+ 	} // game
+ }
+@@ -365,6 +376,17 @@
+ 		+ "&devpassword=" + Utils::String::scramble(API_DEV_P, API_DEV_KEY)
+ 		+ "&softname=" + HttpReq::urlEncode(API_SOFT_NAME)
+ 		+ "&output=xml"
++		+ ScraperAccount::urlPart()
+ 		+ "&romnom=" + HttpReq::urlEncode(gameName);
+ 
+ }
++
++std::string ScreenScraperRequest::ScreenScraperConfig::getAccountUrl() const
++{
++	return API_URL_BASE
++		+ "/ssuserInfos.php?devid=" + Utils::String::scramble(API_DEV_U, API_DEV_KEY)
++		+ "&devpassword=" + Utils::String::scramble(API_DEV_P, API_DEV_KEY)
++		+ "&softname=" + HttpReq::urlEncode(API_SOFT_NAME)
++		+ "&output=xml"
++		+ ScraperAccount::urlPart();
++}
+diff -ruN a/es-app/src/scrapers/ScreenScraper.h b/es-app/src/scrapers/ScreenScraper.h
+--- a/es-app/src/scrapers/ScreenScraper.h	2027-01-01 17:20:50.778851472 +1300
++++ b/es-app/src/scrapers/ScreenScraper.h	2027-01-01 17:20:50.778851472 +1300
+@@ -22,6 +22,7 @@
+ 	// Settings for the scraper
+ 	static const struct ScreenScraperConfig {
+ 		std::string getGameSearchUrl(const std::string gameName) const;
++		std::string getAccountUrl() const;      // Pandory: asks whether the player's account is right
+ 
+ 		// Access to the API
+ 		const std::string API_DEV_U = { 91, 32, 7, 17 };
+diff -ruN a/es-core/src/HttpReq.cpp b/es-core/src/HttpReq.cpp
+--- a/es-core/src/HttpReq.cpp	2027-01-01 17:20:50.672183571 +1300
++++ b/es-core/src/HttpReq.cpp	2027-01-01 17:20:50.675516943 +1300
+@@ -37,6 +37,8 @@
+ 
+ #ifdef PANDORY_CURL
+ #include <curl/curl.h>
++#include <fcntl.h>
++#include <sys/statvfs.h>
+ #include <atomic>
+ #include <chrono>
+ #include <mutex>
+@@ -62,7 +64,29 @@
+ 	return size * nmemb;
+ }
+ 
+-static void httpRun(std::shared_ptr<HttpReq::State> st, std::string url)
++// Pandory: a video goes to the card from this thread, in one piece (the card is mounted "sync": many small writes take ages and stop the menu) and
++// under another name until it is complete. "" = good, else what is wrong.
++static std::string saveVideo(const std::string& body, const std::string& path)
++{
++	if(body.size() < 1000 || body.compare(4, 4, "ftyp") != 0) return "no video came";      // the server says some errors with "200 OK"
++	struct statvfs fs;
++	const std::string dir = path.substr(0, path.rfind('/')), part = path + ".part";
++	if(statvfs(dir.c_str(), &fs) != 0) return "no folder " + dir;
++	if((unsigned long long)fs.f_bavail * fs.f_frsize < body.size() + 100ULL * 1024 * 1024) return "the card is full";
++	const int fd = open(part.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
++	bool ok = fd >= 0;
++	for(size_t at = 0; ok && at < body.size(); )
++	{
++		const ssize_t n = write(fd, body.data() + at, body.size() - at);
++		if(n <= 0) ok = false; else at += n;
++	}
++	if(fd >= 0 && (fsync(fd) != 0 | close(fd) != 0)) ok = false;
++	if(ok && rename(part.c_str(), path.c_str()) == 0) return "";
++	unlink(part.c_str());
++	return "the video could not be written to the card";
++}
++
++static void httpRun(std::shared_ptr<HttpReq::State> st, std::string url, std::string saveAs)
+ {
+ 	static std::once_flag once;
+ 	std::call_once(once, [] { curl_global_init(CURL_GLOBAL_DEFAULT); });
+@@ -79,6 +103,11 @@
+ 	curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, err);
+ 	curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+ 	curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 5L);
++	curl_easy_setopt(curl, CURLOPT_PROTOCOLS, (long)CURLPROTO_HTTPS);   // also when a server sends us on to another address
++	curl_easy_setopt(curl, CURLOPT_REDIR_PROTOCOLS, (long)CURLPROTO_HTTPS);
++	curl_easy_setopt(curl, CURLOPT_SSLVERSION, (long)CURL_SSLVERSION_TLSv1_2);
++	curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);   // said here so that it stays on: the network may be a stranger's
++	curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+ 	curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 15L);
+ 	curl_easy_setopt(curl, CURLOPT_TIMEOUT, 120L);
+ 	curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+@@ -118,6 +147,11 @@
+ 			st->error += ": the scraper server takes no more requests for now; try later or choose SCRAPE FROM SCREENSCRAPER";
+ 		st->status = HttpReq::REQ_BAD_STATUS_CODE;
+ 	}
++	else if(!saveAs.empty())
++	{
++		st->error = saveVideo(body, saveAs);
++		st->status = st->error.empty() ? HttpReq::REQ_SUCCESS : HttpReq::REQ_IO_ERROR;
++	}
+ 	else
+ 	{
+ 		{ std::lock_guard<std::mutex> lock(st->mutex); st->content.swap(body); }
+@@ -125,10 +159,10 @@
+ 	}
+ }
+ 
+-HttpReq::HttpReq(const std::string& url)
++HttpReq::HttpReq(const std::string& url, const std::string& saveVideoAs)
+ 	: mState(std::make_shared<State>())
+ {
+-	std::thread(httpRun, mState, url).detach();
++	std::thread(httpRun, mState, url, saveVideoAs).detach();
+ }
+ #else
+ struct HttpReq::State
+diff -ruN a/es-core/src/HttpReq.h b/es-core/src/HttpReq.h
+--- a/es-core/src/HttpReq.h	2027-01-01 17:20:50.685517059 +1300
++++ b/es-core/src/HttpReq.h	2027-01-01 17:20:50.688850431 +1300
+@@ -10,7 +10,7 @@
+ class HttpReq
+ {
+ public:
+-	HttpReq(const std::string& url);
++	HttpReq(const std::string& url, const std::string& saveVideoAs = "");   // Pandory: saveVideoAs = an mp4 goes straight into this file, getContent() stays empty
+ 	~HttpReq();
+ 
+ 	enum Status
+diff -ruN a/es-core/src/InputManager.cpp b/es-core/src/InputManager.cpp
+--- a/es-core/src/InputManager.cpp	2027-01-01 17:20:50.648849967 +1300
++++ b/es-core/src/InputManager.cpp	2027-01-01 17:20:50.652183339 +1300
+@@ -9,6 +9,7 @@
+ #include <pugixml.hpp>
+ #include <SDL.h>
+ #include <iostream>
++#include <unistd.h>
+ #include <assert.h>
+ #include <stdio.h>
+ 
+@@ -249,11 +250,13 @@
+ 
+ // Pandory: every press is written to es.log (the first 400 of a run), with what the menu takes it for: consoles and joysticks
+ // differ, and this is how a report shows it. Nothing is written while text is typed.
++bool InputManager::sQuiet = false;
++
+ void InputManager::logInput(const SDL_Event& ev)
+ {
+ 	static int left = 400;
+ 	static std::map<int, int> axisSeen;   // largest value written for each stick and axis
+-	if(left <= 0 || SDL_IsTextInputActive())
++	if(left <= 0 || sQuiet || SDL_IsTextInputActive())
+ 		return;
+ 
+ 	char what[160];
+@@ -309,9 +312,21 @@
+ 	fprintf(stderr, "es input: %s -> %s%s\n", what, to.c_str(), left == 0 ? " (no more presses are written)" : "");
+ }
+ 
++// Pandory: /tmp/es-pad is there while the last press came from a pad: es.sh then makes that pad player 1 of the game that is chosen (padkeys)
++static void notePad(const SDL_Event& ev)
++{
++	static int last = -1;
++	const int pad = ev.type == SDL_JOYBUTTONDOWN || ev.type == SDL_CONTROLLERBUTTONDOWN ? 1 : ev.type == SDL_KEYDOWN ? 0 : last;
++	if(pad == last) return;
++	last = pad;
++	if(!pad) unlink("/tmp/es-pad");
++	else if(FILE* f = fopen("/tmp/es-pad", "w")) fclose(f);
++}
++
+ bool InputManager::parseEvent(const SDL_Event& ev, Window* window)
+ {
+ 	logInput(ev);
++	notePad(ev);
+ 	if(defaultPad(ev, window) || keyAlias(ev, window))
+ 		return true;
+ 
+diff -ruN a/es-core/src/InputManager.h b/es-core/src/InputManager.h
+--- a/es-core/src/InputManager.h	2027-01-01 17:20:50.662183455 +1300
++++ b/es-core/src/InputManager.h	2027-01-01 17:20:50.665516826 +1300
+@@ -34,6 +34,7 @@
+ 	struct PadDirs { int hat = 0, stick = 0, dpad = 0, sent = 0; };
+ 	std::map<SDL_JoystickID, SDL_GameController*> mPads;   // the ones SDL knows as game controllers
+ 	std::map<SDL_JoystickID, PadDirs> mPadDirs;
++	static bool sQuiet;                                    // true while a password is typed: no press is written to es.log
+ 	static int sRawInput;                                  // > 0 while ES asks for the raw device (CONFIGURE INPUT)
+ 	bool defaultPad(const SDL_Event& ev, Window* window);
+ 	bool keyAlias(const SDL_Event& ev, Window* window);
+@@ -54,6 +55,7 @@
+ 	virtual ~InputManager();
+ 
+ 	static InputManager* getInstance();
++	static void setQuiet(bool quiet) { sQuiet = quiet; }
+ 
+ 	void writeDeviceConfig(InputConfig* config);
+ 	void doOnFinish();
+diff -ruN a/es-core/src/Settings.cpp b/es-core/src/Settings.cpp
+--- a/es-core/src/Settings.cpp	2027-01-01 17:20:50.698850546 +1300
++++ b/es-core/src/Settings.cpp	2027-01-01 17:20:50.702183918 +1300
+@@ -78,6 +78,7 @@
+ 	mBoolMap["ShowHelpPrompts"] = true;
+ 	mBoolMap["DoublePressRemovesFromFavs"] = false;
+ 	mBoolMap["ScrapeRatings"] = true;
++	mBoolMap["ScrapeVideos"] = true;   // Pandory: the preview videos too, into movies/
+ 	mBoolMap["IgnoreGamelist"] = false;
+ 	mBoolMap["HideConsole"] = true;
+ 	mBoolMap["QuickSystemSelect"] = true;
+diff -ruN a/es-core/src/utils/FileSystemUtil.cpp b/es-core/src/utils/FileSystemUtil.cpp
+--- a/es-core/src/utils/FileSystemUtil.cpp	2027-01-01 17:20:50.792184960 +1300
++++ b/es-core/src/utils/FileSystemUtil.cpp	2027-01-01 17:20:50.792184960 +1300
+@@ -711,6 +711,15 @@
+ 
+ //////////////////////////////////////////////////////////////////////////
+ 
++		void nowExists(const std::string& _path)
++		{
++			const std::unique_lock<std::recursive_mutex> lock(mutex);
++			pathExistsIndex[_path] = true;
++
++		} // nowExists
++
++//////////////////////////////////////////////////////////////////////////
++
+ 		bool exists(const std::string& _path)
+ 		{
+ 			// Fast path: return cached result without doing any I/O.
+diff -ruN a/es-core/src/utils/FileSystemUtil.h b/es-core/src/utils/FileSystemUtil.h
+--- a/es-core/src/utils/FileSystemUtil.h	2027-01-01 17:20:50.798851703 +1300
++++ b/es-core/src/utils/FileSystemUtil.h	2027-01-01 17:20:50.798851703 +1300
+@@ -35,6 +35,7 @@
+ 		bool        removeFile         (const std::string& _path);
+ 		bool        createDirectory    (const std::string& _path);
+ 		bool        exists             (const std::string& _path);
++		void        nowExists          (const std::string& _path);   // Pandory: a file was just made; exists() keeps its answers and would say no until ES starts again
+ 		bool        isAbsolute         (const std::string& _path);
+ 		bool        isRegularFile      (const std::string& _path);
+ 		bool        isDirectory        (const std::string& _path);

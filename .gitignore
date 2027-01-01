@@ -12,3 +12,5 @@ pandory/es/corepick
 pandory/es/arcade.idx
 # built from patches/startheld/startheld.c
 pandory/es/startheld
+# built from patches/padkeys/padkeys.c
+pandory/es/padkeys

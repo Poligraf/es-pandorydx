@@ -1,0 +1,3 @@
+# Ports that want a USB pad as it is (one script name of roms_pandory/scripts a line). In every other game that is chosen WITH a pad,
+# the pad presses the cabinet's buttons: cross and left stick, A B X Y LB RB = buttons 1-6, Start, Back = Select.
+moonlight.sh

@@ -142,6 +142,19 @@ Controls in the menu
   Start while a game is starting opens its options (section 2). Player 2's keys work too. A joystick or gamepad works without setting it up:
   first stick or d-pad, A/B, Start, Select. CONFIGURE INPUT changes that.
 
+USB pads in games (no joystick and buttons needed on the cabinet)
+  Choose the game WITH the pad: it is player 1, a second pad player 2. It presses the cabinet's buttons, so it works in every
+  game and port:  cross or left stick = joystick,  A B X Y LB RB = buttons 1 to 6,  Start = Start,  Back = Select.
+  Choose the game with the cabinet's buttons and the pads stay pads (players 3 and 4 in the games that have them).
+  Xbox 360, Xbox One, Xbox Series and other XInput pads (8BitDo ...) on a USB cable. Not: Bluetooth, the wireless adapter of
+  Xbox One and Series. pads.txt (next to this file) lists ports that read a pad themselves and get it untouched.
+
+Scraper: names, pictures and preview videos from the internet (Start > SCRAPER)
+  Needs a USB-Ethernet adapter. SCRAPE NOW, then START. About 10 seconds and 3 MB a game; you can stop and go on another day.
+  Videos go to movies/, named like the game. DOWNLOAD VIDEOS turns them off. Games and videos you have are never changed.
+  SCREENSCRAPER ACCOUNT: your own name and password from screenscraper.fr. Not needed; members get more downloads a day.
+  They are kept locked to this console. Games that ScreenScraper does not know by their file name are skipped.
+
 TATE mode (turned screen), per game
   On an Arcade or MAME 2010 game: start it, hold Start, set TATE (THIS GAME) to 90 RIGHT or 90 LEFT, then START. The
   game is turned and the stick turns with it (left/right become up/down). Remembered for that

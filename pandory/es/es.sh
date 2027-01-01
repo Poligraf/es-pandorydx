@@ -148,9 +148,23 @@ if [ -f "$SET" ] && [ ! -e home/.emulationstation/scraper.changed ]; then
     sed 's/name="Scraper" value="TheGamesDB"/name="Scraper" value="ScreenScraper"/' "$SET" > "$SET.new" && [ -s "$SET.new" ] && cat "$SET.new" > "$SET" && : > home/.emulationstation/scraper.changed
     rm -f "$SET.new"
 fi
+# USB pads (padkeys): XInput pads this old kernel does not know get their driver, and in a game that was chosen with a pad, pads press the
+# cabinet's buttons (players 1 and 2). A game chosen with the cabinet's buttons finds the pads as before (players 3 and 4). pads.txt: ports that are left alone.
+PADPID=/tmp/es-padkeys.pid; rm -f "$PADPID" /tmp/es-pad
+[ -x "$ES_DIR/padkeys" ] && { "$ES_DIR/padkeys" "$PADPID" >> "$LOG" 2>&1 & }
+pads() { read -r PP 2>/dev/null < "$PADPID" && kill "-$1" "$PP" 2>/dev/null; }
+pads_game() {      # $1 = the game, $2 = it was started by START AT BOOT: then what counted for the last chosen game
+    F="$ES_DIR/$HE/padplayer"
+    if [ -z "$2" ]; then if [ -e /tmp/es-pad ]; then [ -e "$F" ] || : > "$F"; elif [ -e "$F" ]; then rm -f "$F"; fi; fi
+    [ -e "$F" ] || return
+    grep -qxF "$(basename "$1")" "$ES_DIR/pads.txt" 2>/dev/null && { echo "pads: left to the port" >> "$LOG"; return; }
+    pads USR1
+}
+# Wi-Fi (menu WI-FI, wifi.sh) is only on while ES is: off before a game and when ES is left. Costs nothing when it was never used.
+wifi_off() { [ -d /tmp/es-wifi ] && [ -f "$ES_DIR/wifi.sh" ] && sh "$ES_DIR/wifi.sh" stop > /dev/null 2>&1; }
 while :; do
     if [ -n "$BOOTGAME" ]; then
-        BOOTGAME=""; read -r UP REST < /proc/uptime; echo "starting the boot game at uptime $UP s" >> "$LOG"
+        BOOTGAME=""; ATBOOT=1; read -r UP REST < /proc/uptime; echo "starting the boot game at uptime $UP s" >> "$LOG"
     else
         read -r UP REST < /proc/uptime; echo "starting es at uptime $UP s" >> "$LOG"
         ./es --no-splash $RESARG >> "$LOG" 2>&1 &
@@ -166,6 +180,7 @@ while :; do
         kill $SAMPLER 2>/dev/null; sleep 1
         rm -f "$ES_DIR/es.pid"
         echo "es exit code: $CODE, $(grep MemAvailable /proc/meminfo)" >> "$LOG"
+        [ -f /tmp/es-restart ] && [ ! -f "$ES_DIR/pending" ] || wifi_off
         # QUIT menu: restart the front end / reboot / switch off (ES leaves a file in /tmp; the box has no "sudo")
         if [ -f /tmp/es-restart ]; then rm -f /tmp/es-restart; [ -f "$ES_DIR/pending" ] || { echo "restart of the front end" >> "$LOG"; continue; }; fi
         if [ -f /tmp/es-sysrestart ]; then rm -f /tmp/es-sysrestart; echo "reboot chosen" >> "$LOG"; sync; reboot; exit 0; fi
@@ -191,12 +206,15 @@ while :; do
     N=0; while [ -e /tmp/es-sound.busy ] && [ "$N" -lt 5 ]; do sleep 1; N=$((N + 1)); done   # chosen right after switching on: the set-up ends first
     # hooks: your own scripts in hooks/ (onstart.sh before the game, onend.sh after it); args: system, rom, (onend: exit code)
     [ -f "$ES_DIR/hooks/onstart.sh" ] && sh "$ES_DIR/hooks/onstart.sh" "$SYS" "$GAME" >> "$LOG" 2>&1
+    pads_game "$GAME" "$ATBOOT"; ATBOOT=""
     LAUNCH_NOW=1 sh "$ES_DIR/launch.sh" "$GAME" "$SYS"
     GAMERC=$?
+    pads USR2
     rm -f /tmp/es-newlist   # a list made ready during the game is the one ES opens with now
     [ -e "$ES_DIR/nosound" ] || : > /tmp/es-sound.ready   # launch.sh freed the card and set the sound up
     [ -f "$ES_DIR/hooks/onend.sh" ] && sh "$ES_DIR/hooks/onend.sh" "$SYS" "$GAME" "$GAMERC" >> "$LOG" 2>&1
     echo "game finished, $(grep MemAvailable /proc/meminfo)" >> "$LOG"
 done
+pads TERM
 [ -n "$OLDGOV" ] && for G in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo "$OLDGOV" > "$G" 2>/dev/null; done
 exit 0
