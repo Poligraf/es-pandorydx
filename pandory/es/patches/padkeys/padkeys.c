@@ -5,6 +5,8 @@
    2. After SIGUSR1 (a game starts that was chosen with a pad) pad presses are written into the cabinet's own button device (gpio-keys), which every
       port, RetroArch and MAME read: the pad used last is player 1, the next one player 2. The pads are then ours alone, so no game sees a press twice.
       After SIGUSR2 (back in ES) the pads are free again.
+      A single pad has no second Start, so it has shortcuts of its own in a game:  the middle button (Xbox, Home) = Start 1 + Start 2, the menu of
+      RetroArch, MAME and many ports;  Back + Start together = Start held + button 4, which quits.
    Without the module padhold (padhold/) a held button only counts as a tap on most consoles.
    Build: arm-linux-gnueabihf-gcc -O2 -s -o padkeys padkeys.c      padkeys [PIDFILE]      Test: tests/padkeys_test.sh */
 #include <dirent.h>
@@ -34,6 +36,7 @@ struct pad {
     int first, count;                           /* plain HID pads: code of button 1, how many; XInput pads: first = 0 */
     struct { int lo, hi; } axis[4];             /* ABS_X, ABS_Y, ABS_HAT0X, ABS_HAT0Y: below lo / above hi counts as pressed */
     unsigned stick, hat, dpad, buttons, sent;   /* bits of the enum above */
+    int dead;                                   /* after a shortcut: nothing counts until all buttons are let go */
 };
 static struct pad pads[PADS];
 static int target = -1, active, last = -1;
@@ -65,6 +68,13 @@ static void send_state(struct pad *p, unsigned now)
     for (int i = 0; i < NKEYS; i++) if (changed >> i & 1) key(keys[p->player][i], now >> i & 1);
     p->sent = now;
 }
+/* Shortcuts: what is held goes up first, then the keys of the shortcut go down one after the other and up again. The pad's buttons count again once all are let go. */
+static void nap(int ms) { struct timespec t = { ms / 1000, ms % 1000 * 1000000L }; while (nanosleep(&t, &t) < 0 && errno == EINTR) {} }
+static void shortcut(struct pad *p, int first, int second)
+{
+    send_state(p, 0);
+    nap(60); key(first, 1); nap(180); key(second, 1); nap(120); key(second, 0); nap(60); key(first, 0);
+}
 static unsigned state_of(const struct pad *p) { return p->stick | p->hat | p->dpad | p->buttons; }
 
 static int button_of(const struct pad *p, int code)      /* an enum value, or -1 */
@@ -85,6 +95,7 @@ static unsigned axis_bits(const struct pad *p, int a, int v, int neg, int pos) {
 static void event(struct pad *p, const struct input_event *e)
 {
     if (e->type == EV_KEY) {
+        if (e->code == BTN_MODE && active && p->player >= 0) { if (e->value == 1) { shortcut(p, KEY_1, KEY_2); p->dead = p->buttons != 0; } return; }
         int b = button_of(p, e->code);
         if (b < 0 || e->value == 2) return;
         unsigned *w = b <= RIGHT ? &p->dpad : &p->buttons;
@@ -98,6 +109,9 @@ static void event(struct pad *p, const struct input_event *e)
         default: return;
         }
     } else return;
+    const unsigned both = 1u << START | 1u << SELECT;
+    if (active && p->player >= 0 && !p->dead && (p->buttons & both) == both) { p->dead = 1; shortcut(p, KEY_1, KEY_D); return; }
+    if (p->dead) { if (p->buttons) return; p->dead = 0; }
     if (!active) { if (state_of(p)) last = p - pads; }      /* in ES: the pad that is being used */
     else if (e->type == EV_KEY || state_of(p) != p->sent) send_state(p, state_of(p));
 }

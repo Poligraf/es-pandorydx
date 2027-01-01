@@ -23,3 +23,4 @@ v79: then pandory-es-v79.patch (USE FOR in GAME OPTIONS, PICTURE SHAPE for ports
 v80: then pandory-es-v80.patch (scraper: videos, account; pads; a WI-FI page that only shows when its files are on the card, which they are not in this package).
      padkeys/: USB pads as the cabinet's buttons, started by es.sh.
 v81: then pandory-es-v81.patch (WI-FI, RETROACHIEVEMENTS, NETPLAY, NETWORK AT START, NETWORK FOLDER).
+v82: then pandory-es-v82.patch (a key the console reports as held no longer hides the pad).

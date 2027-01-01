@@ -1,0 +1,11 @@
+--- a/es-core/src/InputManager.cpp
++++ b/es-core/src/InputManager.cpp
+@@ -315,6 +315,8 @@
+ // Pandory: /tmp/es-pad is there while the last press came from a pad: es.sh then makes that pad player 1 of the game that is chosen (padkeys)
+ static void notePad(const SDL_Event& ev)
+ {
++	// A DX 5000 reports one key (J) as held from switch-on, and the console repeats a held key until another one is pressed: only real presses count
++	if(ev.type == SDL_KEYDOWN && ev.key.repeat) return;
+ 	static int last = -1;
+ 	const int pad = ev.type == SDL_JOYBUTTONDOWN || ev.type == SDL_CONTROLLERBUTTONDOWN ? 1 : ev.type == SDL_KEYDOWN ? 0 : last;
+ 	if(pad == last) return;

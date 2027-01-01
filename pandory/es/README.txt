@@ -145,6 +145,8 @@ Controls in the menu
 USB pads in games (no joystick and buttons needed on the cabinet)
   Choose the game WITH the pad: it is player 1, a second pad player 2. It presses the cabinet's buttons, so it works in every
   game and port:  cross or left stick = joystick,  A B X Y LB RB = buttons 1 to 6,  Start = Start,  Back = Select.
+  QUIT THE GAME: Back + Start together (the same as holding Start and pressing button 4).
+  MENU of RetroArch and MAME: the middle button (Xbox, Home), the same as Start 1 + Start 2. Ports with other keys for these do not react.
   Choose the game with the cabinet's buttons and the pads stay pads (players 3 and 4 in the games that have them).
   Xbox 360, Xbox One, Xbox Series and other XInput pads (8BitDo ...) on a USB cable. Not: Bluetooth, the wireless adapter of
   Xbox One and Series. pads.txt (next to this file) lists ports that read a pad themselves and get it untouched.

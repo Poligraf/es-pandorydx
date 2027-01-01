@@ -1,5 +1,8 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
+v82
+  - USB pads: in the first game after switching on, the pad could be ignored as player 1: Start only put in coins, and the game could not be left. Fixed.
+  - USB pads have their own shortcuts in games: the middle button (Xbox, Home) opens the menu of RetroArch and MAME, Back + Start together quits.
 v81
   - WI-FI with a USB stick (Start > WI-FI): RTL8188CUS/8192CU, MT7601U, RT2870/3070/5370/5572, and as an experiment newer
     Realtek chips (8811/8821 AU and CU, 8812AU, 8812BU/8822BU, 8188EU, 8188FU, 8192EU). Only WPA2 with AES.

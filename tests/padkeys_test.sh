@@ -52,7 +52,11 @@ ev(pad, EV, 304, 1); ev(pad, EV, 304, 0); ok('in ES: no cabinet button is presse
 on = lambda: (h.send_signal(signal.SIGUSR1), time.sleep(.2)); off = lambda: (h.send_signal(signal.SIGUSR2), time.sleep(.2))
 on(); M = {304: 30, 305: 48, 307: 46, 308: 32, 310: 18, 311: 33, 315: 2, 314: 23}
 for a, b in M.items(): ev(pad, EV, a, 1); ev(pad, EV, a, 0); ok(f'player 1: pad {a} = key {b}', got(game), [(b, 1), (b, 0)])
-ev(pad, EV, 316, 1); ev(pad, EV, 316, 0); ok('the guide button does nothing', got(game), [])
+ev(pad, EV, 316, 1); ev(pad, EV, 316, 0); time.sleep(.6); ok('the middle button = Start 1 + Start 2 (menu)', got(game), [(2, 1), (3, 1), (3, 0), (2, 0)])
+ev(pad, EV, 315, 1); ev(pad, EV, 314, 1); time.sleep(.6); ok('Start, then Back = Start held + button 4 (quit)', got(game), [(2, 1), (2, 0), (2, 1), (32, 1), (32, 0), (2, 0)])
+ev(pad, EV, 314, 0); ev(pad, EV, 314, 1); ev(pad, EV, 314, 0); ev(pad, EV, 315, 0); ok('... once, and nothing more until all is let go', got(game), [])
+ev(pad, EV, 314, 1); ev(pad, EV, 315, 1); time.sleep(.6); ok('Back, then Start: the same', got(game), [(23, 1), (23, 0), (2, 1), (32, 1), (32, 0), (2, 0)]); ev(pad, EV, 315, 0); ev(pad, EV, 314, 0)
+ev(pad, EV, 304, 1); ev(pad, EV, 304, 0); ok('... and the buttons count again', got(game), [(30, 1), (30, 0)])
 for c, v, k in ((17, -1, 103), (17, 1, 108), (16, -1, 105), (16, 1, 106), (1, -32768, 103), (1, 32767, 108), (0, -32768, 105), (0, 32767, 106)):
     ev(pad, ABS, c, v); ev(pad, ABS, c, 0); ok(f'player 1: axis {c} at {v} = key {k}', got(game), [(k, 1), (k, 0)])
 ev(pad, ABS, 0, 9000); ev(pad, ABS, 0, 0); ok('a stick that is a little off does nothing', got(game), [])
