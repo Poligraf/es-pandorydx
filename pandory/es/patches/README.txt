@@ -25,3 +25,4 @@ v80: then pandory-es-v80.patch (scraper: videos, account; pads; a WI-FI page tha
 v81: then pandory-es-v81.patch (WI-FI, RETROACHIEVEMENTS, NETPLAY, NETWORK AT START, NETWORK FOLDER).
 v82: then pandory-es-v82.patch (a key the console reports as held no longer hides the pad).
 v83: then pandory-es-v83.patch (SET UP THE CONTROLLER for unknown USB pads, padkeys reads it).
+v84: then pandory-es-v84.patch (scraper: pictures, videos or both; keeps favorites and play counts).

@@ -1,5 +1,5 @@
 #!/bin/bash
-# scrape_test.sh WORKDIR ES INJ.SO CASE: the scraper with a stand-in ScreenScraper (https, own certificate) in a closed network. CASE: account | badaccount | videos | badvideo | full | badcert
+# scrape_test.sh WORKDIR ES INJ.SO CASE: the scraper with a stand-in ScreenScraper (https, own certificate) in a closed network. CASE: account | badaccount | videos | onlyvideos | onlypictures | badvideo | full | badcert
 # ES = PC build, INJ.SO = tools/menutest/inj.c. The account must be in no log, settings or plain file; a video is whole or not there at all.
 W=$1; ES=$(readlink -f "$2"); INJ=$(readlink -f "$3"); CASE=$4; HERE=$(cd "$(dirname "$0")/.." && pwd); mkdir -p "$W"; W=$(cd "$W" && pwd); D=$W/card; [ -e "$D" ] && { echo "$D exists"; exit 1; }
 RES=${RESOURCES:-/opt/pandorydx/ports/es/build/stage79/t/es-pandory/pandory/es/resources}; E=$D/pandory/es; H=$E/home/.emulationstation
@@ -37,7 +37,10 @@ find_() { set -f; A=(${SETS[$S]}); set +f; for r in 0 1 2 3; do X=${A[$r]%%"$1"*
 type_() { R=1; C=0; S=0; for ((i = 0; i < ${#1}; i++)); do c=${1:i:1}; while P=$(find_ "$c"); [ -z "$P" ]; do go 4 0; k a; S=$(((S + 1) % 3)); done; go $P; k a; done; go 4 3; k a w300; }
 k 1 w300; for n in $(seq ${DOWN:-5}); do k down; done; k a w400 s:1scraper
 ACC=${ACC:-2}; NOW=${NOW:-4}      # the places of SCREENSCRAPER ACCOUNT and SCRAPE NOW in the menu (0 = the first line)
+if [ $CASE = onlyvideos ]; then mkdir -p $H/gamelists/nes $H/downloaded_images/nes; cp $W/pic.png $H/downloaded_images/nes/mine.png
+    echo '<?xml version="1.0"?><gameList><game><path>./Good Game.nes</path><name>Old name</name><image>~/.emulationstation/downloaded_images/nes/mine.png</image><favorite>true</favorite><playcount>7</playcount></game></gameList>' > $H/gamelists/nes/gamelist.xml; fi
 case $CASE in
+onlyvideos|onlypictures) k down down down right w200; [ $CASE = onlyvideos ] && k right w200; k s:2choice down a w500 s:2now down down down a w2500 s:3search w3500 s:4done a w800 a w300 ;;      # in the menu: DOWNLOAD
 account|badaccount) for n in $(seq $ACC); do k down; done; k a w400; type_ "${LIVE_NAME:-Me_1}"; if [ $CASE = account ]; then type_ "${LIVE_PW:-aB3#&x}"; else type_ wrong; fi; k w1800 s:2result a w300 ;;
 *) for n in $(seq $NOW); do k down; done; k a w500 s:2now down down down a w2500 s:3search w${LONG:-3500} s:4done a w800 a w300 ;;
 esac
@@ -53,6 +56,9 @@ account) has "the server is asked with the account" "ssuserInfos.php ssid=Me_1 s
     is "password and name in no file in plain" "$(grep -rlaF -e 'aB3#&x' -e 'aB3%23%26x' -e Me_1 $D $W/es.log $W/tmp 2>/dev/null)" "" ;;
 badaccount) has "the server is asked" "ssuserInfos" $W/asked; [ -e $H/screenscraper.key ] && bad "kept all the same" || ok "a wrong one is not kept" ;;
 videos) is "the video is there, whole" "$(stat -c %s "$V" 2>/dev/null)" 300012; has "the normalized one was taken" "^mediaVideoJeu.php $" $W/asked; has "the picture in the right size" "mediaJeu.php maxwidth=400" $W/asked; has "name and picture are kept" "The Good Game" $G; has "picture in the list" "<image>" $G; has "ES knows the new video at once" "Good Game.nes: found as .*picture yes, video yes" $W/es.log; is "nothing half done is left" "$(ls $D/movies | grep -c part)" 0; has "no account: none is sent" "jeuInfos.php romnom=Good Game.nes$" $W/asked ;;
+onlyvideos) is "the video is there, whole" "$(stat -c %s "$V" 2>/dev/null)" 300012; is "no picture is asked for" "$(grep -c mediaJeu.php $W/asked)" 0; has "the game's own picture stays" "nes/mine.png" $G; has "the favorite mark stays" "<favorite>true" $G; has "the play count stays" "<playcount>7" $G
+    has "the name is the found one" "The Good Game" $G; has "the choice is kept" '"ScrapeImages" value="false"' $H/es_settings.cfg; is "asked about games without a video only" "$(grep -c jeuInfos $W/asked)" 2 ;;
+onlypictures) is "no video" "$(ls $D/movies 2>/dev/null)" ""; is "no video is asked for" "$(grep -c mediaVideoJeu $W/asked)" 0; has "the picture is there" "<image>" $G ;;
 badvideo|cutvideo) is "no video file" "$(ls $D/movies 2>/dev/null)" ""; has "the game is kept all the same" "The Good Game" $G ;;
 full) grep -q "Good Game.mp4" $W/es.log && grep -q "^-.*Good Game.mp4" $W/es.log && bad "written to a full card" || ok "nothing on the full card"; has "says so in the log" "the card is full" $W/es.log ;;
 badcert) is "a server with a wrong certificate gets no question" "$(cat $W/asked 2>/dev/null)" "" ;;

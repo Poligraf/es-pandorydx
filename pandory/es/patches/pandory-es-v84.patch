@@ -1,0 +1,122 @@
+--- a/es-app/src/guis/GuiMenu.cpp
++++ b/es-app/src/guis/GuiMenu.cpp
+@@ -327,11 +327,17 @@
+ 	account.makeAcceptInputHandler([this] { openScraperAccount(mWindow); });
+ 	s->addRow(account);
+ 
+-	// the preview videos too
+-	auto scrape_videos = std::make_shared<SwitchComponent>(mWindow);
+-	scrape_videos->setState(Settings::getInstance()->getBool("ScrapeVideos"));
+-	s->addWithLabel("DOWNLOAD VIDEOS (3 MB A GAME)", scrape_videos);
+-	s->addSaveFunc([scrape_videos] { Settings::getInstance()->setBool("ScrapeVideos", scrape_videos->getState()); });
++	// pictures, preview videos (3 MB a game) or both
++	auto what = std::make_shared< OptionListComponent<std::string> >(mWindow, "DOWNLOAD", false);
++	const bool pictures = Settings::getInstance()->getBool("ScrapeImages"), videos = Settings::getInstance()->getBool("ScrapeVideos");
++	what->add("PICTURES AND VIDEOS", "both", pictures && videos);
++	what->add("ONLY PICTURES", "pictures", !videos);
++	what->add("ONLY VIDEOS", "videos", videos && !pictures);
++	s->addWithLabel("DOWNLOAD", what);
++	s->addSaveFunc([what] {
++		Settings::getInstance()->setBool("ScrapeImages", what->getSelected() != "videos");
++		Settings::getInstance()->setBool("ScrapeVideos", what->getSelected() != "pictures");
++	});
+ 
+ 	// scrape now
+ 	ComponentListRow row;
+--- a/es-app/src/guis/GuiMetaDataEd.cpp
++++ b/es-app/src/guis/GuiMetaDataEd.cpp
+@@ -236,7 +236,10 @@
+ 		if(mdd.isStatistic)
+ 			continue;
+ 
+-		mEditors.at(edIdx)->setValue(result.mdl.get(mdd.key));
++		// Pandory: what was not found stays as it is (the favorite mark, the picture when only videos are fetched)
++		const std::string found = result.mdl.get(mdd.key);
++		if(!found.empty() && found != mdd.defaultValue)
++			mEditors.at(edIdx)->setValue(found);
+ 		edIdx++;
+ 	}
+ }
+--- a/es-app/src/guis/GuiScraperMulti.cpp
++++ b/es-app/src/guis/GuiScraperMulti.cpp
+@@ -114,10 +114,14 @@
+ {
+ 	ScraperSearchParams& search = mSearchQueue.front();
+ 
+-	search.game->metadata = result.mdl;
++	// Pandory: only what was found is changed. The whole entry used to be replaced: favorites and play counts were gone, and the picture when only videos are fetched.
++	const MetaDataList nothing(GAME_METADATA);
++	for(const auto& key : getMDDByType(GAME_METADATA))
++		if(!result.mdl.get(key.key).empty() && result.mdl.get(key.key) != nothing.get(key.key))
++			search.game->metadata.set(key.key, result.mdl.get(key.key));
+ 	updateGamelist(search.system);
+ 	fprintf(stderr, "es scraper: %s: found as \"%s\", picture %s, video %s\n", search.game->getFileName().c_str(), result.mdl.get("name").c_str(),
+-		result.mdl.get("image").empty() ? "no" : "yes", search.game->getVideoPath().empty() ? "no" : "yes");
++		search.game->metadata.get("image").empty() ? "no" : "yes", search.game->getVideoPath().empty() ? "no" : "yes");
+ 
+ 	mSearchQueue.pop();
+ 	mCurrentGame++;
+--- a/es-app/src/guis/GuiScraperStart.cpp
++++ b/es-app/src/guis/GuiScraperStart.cpp
+@@ -16,12 +16,15 @@
+ 
+ 	// add filters (with first one selected)
+ 	mFilters = std::make_shared< OptionListComponent<GameFilterFunc> >(mWindow, "SCRAPE THESE GAMES", false);
++	const bool pictures = Settings::getInstance()->getBool("ScrapeImages"), videos = Settings::getInstance()->getBool("ScrapeVideos");
+ 	mFilters->add("All Games",
+ 		[](SystemData*, FileData*) -> bool { return true; }, false);
+ 	mFilters->add("Only missing image",
+-		[](SystemData*, FileData* g) -> bool { return g->metadata.get("image").empty(); }, !Settings::getInstance()->getBool("ScrapeVideos"));
++		[](SystemData*, FileData* g) -> bool { return g->metadata.get("image").empty(); }, !videos);
++	mFilters->add("Only missing video",
++		[](SystemData*, FileData* g) -> bool { return g->showsVideos() && g->getVideoPath().empty(); }, videos && !pictures);
+ 	mFilters->add("Missing image or video",
+-		[](SystemData*, FileData* g) -> bool { return g->metadata.get("image").empty() || (g->showsVideos() && g->getVideoPath().empty()); }, Settings::getInstance()->getBool("ScrapeVideos"));
++		[](SystemData*, FileData* g) -> bool { return g->metadata.get("image").empty() || (g->showsVideos() && g->getVideoPath().empty()); }, videos && pictures);
+ 	mMenu.addWithLabel("Filter", mFilters);
+ 
+ 	//add systems (all with a platformid specified selected)
+@@ -45,6 +48,11 @@
+ 
+ void GuiScraperStart::pressedStart()
+ {
++	if(!Settings::getInstance()->getBool("ScrapeImages") && Settings::getInstance()->getString("Scraper") != "ScreenScraper")
++	{
++		mWindow->pushGui(new GuiMsgBox(mWindow, "ONLY SCREENSCRAPER HAS VIDEOS. CHOOSE IT UNDER SCRAPE FROM, OR DOWNLOAD PICTURES TOO.", "OK", nullptr));
++		return;
++	}
+ 	std::vector<SystemData*> sys = mSystems->getSelectedObjects();
+ 	for(auto it = sys.cbegin(); it != sys.cend(); it++)
+ 	{
+--- a/es-app/src/scrapers/GamesDBJSONScraper.cpp
++++ b/es-app/src/scrapers/GamesDBJSONScraper.cpp
+@@ -336,7 +336,7 @@
+ 	}
+ 
+ 
+-	if (boxart.HasMember("data") && boxart["data"].IsObject())
++	if (Settings::getInstance()->getBool("ScrapeImages") && boxart.HasMember("data") && boxart["data"].IsObject())
+ 	{
+ 		std::string id = std::to_string(getIntOrThrow(game, "id"));
+ 		if (boxart["data"].HasMember(id.c_str()))
+--- a/es-app/src/scrapers/ScreenScraper.cpp
++++ b/es-app/src/scrapers/ScreenScraper.cpp
+@@ -273,7 +273,7 @@
+ 		// Media super-node
+ 		pugi::xml_node media_list = game.child("medias");
+ 
+-		if (media_list)
++		if (media_list && Settings::getInstance()->getBool("ScrapeImages"))
+ 		{
+ 			pugi::xml_node art = pugi::xml_node(NULL);
+ 
+--- a/es-core/src/Settings.cpp
++++ b/es-core/src/Settings.cpp
+@@ -78,6 +78,7 @@
+ 	mBoolMap["ShowHelpPrompts"] = true;
+ 	mBoolMap["DoublePressRemovesFromFavs"] = false;
+ 	mBoolMap["ScrapeRatings"] = true;
++	mBoolMap["ScrapeImages"] = true;   // Pandory: off = only the videos
+ 	mBoolMap["ScrapeVideos"] = true;   // Pandory: the preview videos too, into movies/
+ 	mBoolMap["IgnoreGamelist"] = false;
+ 	mBoolMap["HideConsole"] = true;

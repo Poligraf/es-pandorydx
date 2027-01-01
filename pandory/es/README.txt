@@ -155,7 +155,7 @@ USB pads in games (no joystick and buttons needed on the cabinet)
 
 Scraper: names, pictures and preview videos from the internet (Start > SCRAPER)
   Needs the network (next part). SCRAPE NOW, then START. About 10 seconds and 3 MB a game; you can stop and go on another day.
-  Videos go to movies/, named like the game. DOWNLOAD VIDEOS turns them off. Games and videos you have are never changed.
+  DOWNLOAD: pictures and videos, only pictures, or only videos. Videos go to movies/, named like the game. Games and videos you have are never changed.
   SCREENSCRAPER ACCOUNT: your own name and password from screenscraper.fr. Not needed; members get more downloads a day.
   They are kept locked to this console. Games that ScreenScraper does not know by their file name are skipped.
 

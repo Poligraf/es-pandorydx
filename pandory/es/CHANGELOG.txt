@@ -1,5 +1,8 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
+v84
+  - SCRAPER: DOWNLOAD offers PICTURES AND VIDEOS, ONLY PICTURES or ONLY VIDEOS (videos: ScreenScraper only). SCRAPE NOW can pick the games without a video.
+  - Scraping changes only what it found. Before, it removed favorite marks and play counts from the games it found.
 v83
   - USB controllers that ES does not know (adapters for old consoles, retro pads): the first button opens SET UP THE CONTROLLER, which asks for the
     12 buttons of the cabinet. They count in ES and in every game. Button 2 of the cabinet cancels. Before, such an adapter moved the menu, but
