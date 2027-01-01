@@ -57,7 +57,8 @@ if sys.argv[1] == 'setup':
     way(1, 0); way(1, 255); way(0, 0); way(0, 255)
     for c in (705, 704, 707, 706, 708, 303, 711, 710): tap(c)   # buttons 1-6, Start, Select
     tap(705); time.sleep(1); ok('the setup is saved', open(CFG).read().count('deviceName="Nobody knows this"') == 1)
-    tap(713); time.sleep(.6); way(1, 0); way(1, 255); way(0, 0); way(0, 255)      # another pad on the same adapter: its own buttons, the same directions
+    tap(713); tap(714); log = lambda: open('/mnt/usb0/pandory/es/es.log').read().count('setup opened'); ok('a tap on a button that is not set up opens nothing', log(), 1)
+    ev(pad, EV, 713, 1); time.sleep(1.4); ev(pad, EV, 713, 0); time.sleep(.6); ok('... holding it opens the setup for another pad', log(), 2); way(1, 0); way(1, 255); way(0, 0); way(0, 255)      # another pad on the same adapter: its own buttons, the same directions
     for c in (713, 714, 715): tap(c)
     for c in range(5): ev(pad, EV, 716, 1); time.sleep(1.3); ev(pad, EV, 716, 0); time.sleep(.2)      # it has three buttons: the others are skipped
     tap(713); time.sleep(1); ok('the second pad of the adapter is saved, the first one kept', [open(CFG).read().count(x) for x in ('name="a"', 'name="a#2"', 'name="up#2"', 'name="x#2"', 'name="y#2"', 'name="start#2"')], [2, 1, 1, 1, 0, 0])

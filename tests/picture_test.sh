@@ -84,32 +84,6 @@ continue4() {
     F=$FUNCNAME; card $F; S=$W/$F/pandory/retroarch/data/retroarch/states; set_ $F 'md continue = on\n'; run $F roms_md/sonic.md md; : > $W/$F/story
     set_ $F ''; run $F roms_md/sonic.md md; set_ $F 'md continue = on\n'; run $F roms_md/sonic.md md; story $F "genesis_plus_gx loaded:no,genesis_plus_gx loaded:no," "switched off and on: from the beginning"; [ -f $S/sonic.state.auto.old ] && ok "$F: the old point is kept as a file" || bad "$F: the old point is gone"
 }
-continue5() {      # MAME cores do not really go on: FBA / FBNeo first when they have the whole game, also before a chosen MAME core
-    F=$FUNCNAME; card $F; cp $E/corepick $E/arcade.idx $W/$F/pandory/es/; : > $W/$F/pandory/retroarch/userdata/retroarch/cores/fbneo_libretro.so
-    python3 - $W/$F/roms $E/arcade.idx <<'P'
-import struct, sys
-m = open(sys.argv[2], 'rb').read(); n, rb, sb = struct.unpack_from('<III', m, 4)
-def crcs(core, game):
-    for i in range(n):
-        name, cnt, off = struct.unpack_from('<24sII', m, 16 + 32 * i)
-        if name.rstrip(b'\0') != core: continue
-        for g in range(cnt):
-            nm, ro, nr = struct.unpack_from('<IIH', m, off + 20 * g)
-            if m[sb + nm:m.index(b'\0', sb + nm)] == game: return struct.unpack_from('<%dI' % nr, m, rb + 4 * ro)
-    return ()
-def write(game, want):      # only a list of contents: the checksums count
-    c = b''.join(struct.pack('<4s6H3I5H2I', b'PK\1\2', 20, 20, 0, 0, 0, 0, x, 1, 1, 1, 0, 0, 0, 0, 0, 0) + b'f' for x in want); k = len(want)
-    open(f'{sys.argv[1]}/{game.decode()}.zip', 'wb').write(c + struct.pack('<4s4H2IH', b'PK\5\6', 0, 0, k, k, len(c), 0, 0))
-write(b'88games', sorted({x for c in (b'mame2003', b'fbalpha2012', b'fbneo') for x in crcs(c, b'88games')}))
-fb = set(crcs(b'fbalpha2012', b'aliens')) | set(crcs(b'fbneo', b'aliens')); write(b'aliens', [x for x in crcs(b'mame2003', b'aliens') if x not in sorted(fb)[:1]] )
-P
-    set_ $F '88games.zip core = mame2003\n'; run $F roms/88games.zip arcade; story $F "mame2003 loaded:no," "88games, continue off: the chosen MAME core"; : > $W/$F/story
-    set_ $F '88games.zip core = mame2003\n88games.zip continue = on\n'; run $F roms/88games.zip arcade; run $F roms/88games.zip arcade
-    story $F "fbalpha2012 loaded:no,fbalpha2012 loaded:fbalpha2012/roms/88games.zip," "88games, continue on: a core that really goes on, twice"; : > $W/$F/story
-    set_ $F '88games.zip core = fbneo\n88games.zip continue = on\n'; run $F roms/88games.zip arcade; story $F "fbneo loaded:no," "a chosen core that can do it stays"; : > $W/$F/story
-    set_ $F 'aliens.zip core = mame2003\naliens.zip continue = on\n'; run $F roms/aliens.zip arcade; story $F "mame2003 loaded:no," "files missing for FBA and FBNeo: MAME stays"
-    grep -q 'may start from the beginning' $W/$F/pandory/es/launch.log && ok "$F: ... and launch.log says so" || bad "$F: launch.log is silent"
-}
 badstate() {
     F=$FUNCNAME; card $F; set_ $F 'md continue = on\n'; run $F roms_md/sonic.md md; : > $W/$F/crashload; : > $W/$F/story; run $F roms_md/sonic.md md
     story $F "genesis_plus_gx loaded:genesis_plus_gx/roms_md/sonic.md,genesis_plus_gx loaded:no," "a point that crashes the game: the same core again without it"
@@ -153,7 +127,7 @@ menu() {
     A="$(run $F pandory/es/games/retroarch/2048.core ports --options)"; [ "$A" = "engines " ] && ok "$F: 2048 has none" || bad "$F: 2048: $A"
     rm $W/$F/pandory/retroarch/retroarch; A="$(run $F roms_md/sonic.md md --options | grep '^can')"; [ -z "$A" ] && ok "$F: stock RetroArch has none" || bad "$F: stock: $A"
 }
-if [ $# -gt 2 ]; then shift 2; else shift $#; fi; T="${*:-shape shape2 shape3 effect tate continue_ continue2 continue3 continue4 continue5 badstate userstate builtin_ mame ports_ emulator_ portlist menu}"
+if [ $# -gt 2 ]; then shift 2; else shift $#; fi; T="${*:-shape shape2 shape3 effect tate continue_ continue2 continue3 continue4 badstate userstate builtin_ mame ports_ emulator_ portlist menu}"
 # four at a time: every case runs some hundred ARM programs through qemu
 N=0; for F in $T; do $F > $W/$F.res 2>&1 < /dev/null & N=$((N + 1)); [ $((N % ${JOBS:-4})) = 0 ] && wait; done; wait
 for F in $T; do cat $W/$F.res; grep -q '^ok' $W/$F.res || echo "FAIL  $F: no result at all" | tee -a $W/$F.res; done; ! grep -q FAIL $W/*.res

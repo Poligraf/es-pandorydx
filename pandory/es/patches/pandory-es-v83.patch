@@ -213,15 +213,16 @@
  	std::map<std::string, Input> mNameMap;
 --- a/es-core/src/InputManager.cpp
 +++ b/es-core/src/InputManager.cpp
-@@ -6,6 +6,7 @@
+@@ -6,6 +6,8 @@
  #include "platform.h"
  #include "Scripting.h"
  #include "Window.h"
 +#include "guis/GuiInputConfig.h"
++#include "guis/GuiInfoPopup.h"
  #include <pugixml.hpp>
  #include <SDL.h>
  #include <iostream>
-@@ -69,6 +70,10 @@
+@@ -69,6 +71,10 @@
  	SDL_InitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER);
  	SDL_JoystickEventState(SDL_ENABLE);
  	SDL_GameControllerEventState(SDL_ENABLE);
@@ -232,15 +233,16 @@
  
  	// first, open all currently present joysticks
  	int numJoysticks = SDL_NumJoysticks();
-@@ -146,6 +151,7 @@
+@@ -146,6 +152,8 @@
  
  	if(mPads.count(joyId)) { SDL_GameControllerClose(mPads[joyId]); mPads.erase(joyId); }
  	mPadDirs.erase(joyId);
 +	mAsked.erase(joyId);
++	mUnknownDown.erase(joyId);
  
  	// close the joystick
  	auto joyIt = mJoysticks.find(joyId);
-@@ -439,6 +445,50 @@
+@@ -439,6 +447,73 @@
  	return value < -deadzone ? bits | negative : value > deadzone ? bits | positive : bits;
  }
  
@@ -248,28 +250,51 @@
 +// somewhere in the middle): ask at its first button. What is set up counts for ES and for the games (padkeys). Button 2 of the cabinet cancels.
 +bool InputManager::askSetup(SDL_JoystickID id, int button, Window* window)
 +{
-+	// An adapter with several sockets gives each of its pads its own buttons: a new one of a known adapter is asked for too, as layout 2, 3 or 4
-+	InputConfig* config = mInputConfigs[id];
-+	const bool big = SDL_JoystickNumButtons(mJoysticks[id]) > 16;
-+	int layout = 1;
-+	if(config->isConfigured())
-+	{
-+		if(!big || !config->getMappedTo(Input(id, TYPE_BUTTON, button, 1, false)).empty())
-+			return false;
-+		Input dummy;
-+		for(layout = 2; config->getInputByName("a#" + std::to_string(layout), &dummy); layout++) {}
-+		if(layout > InputConfig::LAYOUTS || mAsked[id][button])
-+			return false;
-+	}
-+	else if(!mAsked[id].empty() || (button < 10 && !big))
++	if(mAsked[id] || (button < 10 && SDL_JoystickNumButtons(mJoysticks[id]) <= 16))
 +		return false;
-+	mAsked[id][button] = true;
++	mAsked[id] = true;
++	openSetup(id, button, 1, window);
++	return true;
++}
++
++// An adapter gives each kind of pad its own buttons. One that is not set up yet can be another pad or only a spare button, so a tap just says what to do,
++// and holding it opens the setup for another pad: layout 2, 3 or 4.
++bool InputManager::askAnother(SDL_JoystickID id, int button, bool down, Window* window)
++{
++	static const Uint32 HOLD = 1000;
++	InputConfig* config = mInputConfigs[id];
++	if(SDL_JoystickNumButtons(mJoysticks[id]) <= 16 || !config->getMappedTo(Input(id, TYPE_BUTTON, button, 1, false)).empty())
++		return false;
++	Input dummy;
++	int layout = 2;
++	while(config->getInputByName("a#" + std::to_string(layout), &dummy)) layout++;
++	if(layout > InputConfig::LAYOUTS)
++		return false;
++	auto& held = mUnknownDown[id];
++	if(down)
++	{
++		held[button] = SDL_GetTicks();
++		return true;
++	}
++	const auto since = held.find(button);
++	if(since == held.end())
++		return false;
++	const bool open = SDL_GetTicks() - since->second >= HOLD;
++	held.erase(since);
++	if(open)
++		openSetup(id, button, layout, window);
++	else
++		window->setInfoPopup(new GuiInfoPopup(window, "THIS BUTTON IS NOT SET UP. ANOTHER CONTROLLER? HOLD IT FOR 2 SECONDS.", 4000));
++	return true;
++}
++
++void InputManager::openSetup(SDL_JoystickID id, int button, int layout, Window* window)
++{
 +	fprintf(stderr, "es input: joystick %d button %d is not known: setup opened, layout %d\n", (int)id, button, layout);
 +	// what the pad's directions did so far is let go
 +	mPadDirs[id].hat = mPadDirs[id].stick = mPadDirs[id].dpad = 0;
 +	directions(id, window);
-+	window->pushGui(new GuiInputConfig(window, config, true, nullptr, layout));
-+	return true;
++	window->pushGui(new GuiInputConfig(window, mInputConfigs[id], true, nullptr, layout));
 +}
 +
 +bool InputManager::hasDevice(const InputConfig* config) const
@@ -291,16 +316,17 @@
  bool InputManager::defaultPad(const SDL_Event& ev, Window* window)
  {
  	SDL_JoystickID id;
-@@ -453,6 +503,8 @@
+@@ -453,6 +528,9 @@
  	default: return false;
  	}
  	auto cfg = mInputConfigs.find(id);
-+	if(ev.type == SDL_JOYBUTTONDOWN && cfg != mInputConfigs.end() && cfg->second->isConfigured() && sRawInput == 0 && askSetup(id, ev.jbutton.button, window))
++	if((ev.type == SDL_JOYBUTTONDOWN || ev.type == SDL_JOYBUTTONUP) && cfg != mInputConfigs.end() && cfg->second->isConfigured() && sRawInput == 0 &&
++		askAnother(id, ev.jbutton.button, ev.type == SDL_JOYBUTTONDOWN, window))
 +		return true;
  	// configured, or ES is configuring it right now: the normal ES handling
  	if(cfg == mInputConfigs.end() || cfg->second->isConfigured() || sRawInput > 0)
  		return false;
-@@ -500,6 +552,8 @@
+@@ -500,6 +578,8 @@
  	default:
  	{
  		const bool down = ev.jbutton.state == SDL_PRESSED;
@@ -311,16 +337,19 @@
  		case 0: press("a", down, window); break;
 --- a/es-core/src/InputManager.h
 +++ b/es-core/src/InputManager.h
-@@ -34,6 +34,8 @@
+@@ -34,6 +34,11 @@
  	struct PadDirs { int hat = 0, stick = 0, dpad = 0, sent = 0; };
  	std::map<SDL_JoystickID, SDL_GameController*> mPads;   // the ones SDL knows as game controllers
  	std::map<SDL_JoystickID, PadDirs> mPadDirs;
-+	std::map<SDL_JoystickID, std::map<int, bool>> mAsked;  // the buttons for which the setup was offered since it was plugged in
++	std::map<SDL_JoystickID, bool> mAsked;                 // the setup was opened by itself since it was plugged in
++	std::map<SDL_JoystickID, std::map<int, Uint32>> mUnknownDown;   // buttons that are not set up and are held: since when
++	void openSetup(SDL_JoystickID id, int button, int layout, Window* window);
 +	bool askSetup(SDL_JoystickID id, int button, Window* window);
++	bool askAnother(SDL_JoystickID id, int button, bool down, Window* window);
  	static bool sQuiet;                                    // true while a password is typed: no press is written to es.log
  	static int sRawInput;                                  // > 0 while ES asks for the raw device (CONFIGURE INPUT)
  	bool defaultPad(const SDL_Event& ev, Window* window);
-@@ -55,6 +57,8 @@
+@@ -55,6 +60,8 @@
  	virtual ~InputManager();
  
  	static InputManager* getInstance();

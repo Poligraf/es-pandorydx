@@ -375,16 +375,6 @@ retroarch)
         *) say "core $CP (choose.txt / choices.txt) is not in this rule ($ALL): ignored" ;;
         esac
     fi
-    # CONTINUE: the MAME cores say that they saved and loaded, but most of their games start from the beginning all the same (88 Games, Aliens: tested
-    # 2027-01-02). FBA and FBNeo really go on, so with CONTINUE they come first when they have every file of the game, also before a chosen MAME core.
-    if [ -n "$ES_CONTINUE" ] && [ "$WHICHRA" = own ]; then case "${CORES%% *}" in mame*)
-        GOOD=""; REST_=""
-        KNOWN="$("$ES_DIR/corepick" "$ES_DIR/arcade.idx" "$ROM" $ALL 2>/dev/null | sed -n 's/ full$//p' | tr '\n' ' ')"
-        for X in $ALL; do case "$X" in fba*|fbneo) case " $KNOWN " in *" $X "*) havecore "$X" && ! sh "$ES_DIR/cores.sh" failed own "$ROM" "$X" && GOOD="$GOOD $X" ;; esac ;; esac; done
-        for X in $CORES; do case " $GOOD " in *" $X "*) ;; *) REST_="$REST_ $X" ;; esac; done
-        if [ -n "$GOOD" ]; then say "continue: ${CORES%% *} often cannot go on where you left off:$GOOD first"; CORES="$(echo $GOOD $REST_)"
-        else say "continue: only ${CORES%% *} can run this game, and its saved points often do not work: it may start from the beginning"; fi ;;
-    esac; fi
     set -- $CORES; [ $# -le 3 ] || { CORES="$1 $2 $3"; }   # a game that three cores cannot start is not a core problem
     say "cores: $CORES"
     # your RetroArch (pandory/retroarch) when it is installed on the card, else the stock one

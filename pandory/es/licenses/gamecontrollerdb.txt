@@ -1,0 +1,1 @@
+gamecontrollerdb.txt: SDL_GameControllerDB (https://github.com/mdqinc/SDL_GameControllerDB), zlib licence: free to use, copy, change and pass on, without any warranty. Only its Linux entries are here.
