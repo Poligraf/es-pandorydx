@@ -1,14 +1,15 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
 v86
-  - USB pads: Back + Start now ends every game and emulator. Most end with it at once, as before; for the others keep both held for 3 seconds.
-    A game gets time to save, and one that hangs is stopped. Nestopia, Genesis Plus GX and Snes9x in their versions of 2027-01-02 also end with the
+  - USB pads: Back + Start now ends every game and emulator. Most end with it at once, as before; for the others keep both held for a second.
+    A game that has not ended 3 seconds later is stopped. Nestopia, Genesis Plus GX and Snes9x in their versions of 2027-01-02 also end with the
     cabinet's own buttons: hold Start and press button 4.
   - Keyboard encoders with MAME's keys (I-PAC and others): Ctrl chooses in the menu, Alt goes back. A game that is chosen with Ctrl gets the keys as the
     buttons of both players; Esc quits, Tab opens the menu. A keyboard is left alone in every other game.
   - One board for two players: hold a button of player 2 for 2 seconds in the menu, set it up, then SAVE AS PLAYER 2.
   - The 8BitDo Ultimate 2 no longer changes back and forth when it is plugged in. Pads that were used before work at once.
     (Ideas, and the search for the running game, by ArcadeLaoban.)
+  - Arcade games in RetroArch on a picture larger than 640x480 (HDMI): fewer holes in the sound. Games in heavy.txt run without rewind there.
 v85  (most of it from patches by ArcadeLaoban, for boxes on HDMI)
   - QUIT > shut down: these boxes cannot switch themselves off and only showed a black screen. Now everything is written, the card is made read-only and
     the screen says SAFE TO UNPLUG NOW. Start switches the box on again.

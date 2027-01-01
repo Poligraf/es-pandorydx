@@ -99,7 +99,7 @@ ev(ada, EV, 309, 1); ev(ada, EV, 309, 0); ok('... wins over the list', got(game)
 off(); on(); ev(ada, EV, 308, 1); off(); ev(ada, EV, 308, 0); got(game); ev(ada, EV, 308, 1); on(); ok('... Start held for GAME OPTIONS reaches the game', got(game), [(2, 1)]); ev(ada, EV, 308, 0); ok('... and is let go', got(game), [(2, 0)])
 # ---- games that do not know Start + button 4: Back + Start held ends them; the normal keys are not touched
 os.makedirs(W + '/g', exist_ok=True); open(W + '/g/launch.sh', 'w').write('sh "$(dirname "$0")/ra.sh" "$1"; echo "ended $?" > "$(dirname "$0")/end"\n'); open(W + '/g/ra.sh', 'w').write('python3 "$(dirname "$0")/game.py" "$1"; exit $?\n')
-open(W + '/g/game.py', 'w').write('import signal, sys, time\nif sys.argv[1] == "hangs": signal.signal(signal.SIGTERM, signal.SIG_IGN)\nif sys.argv[1] == "saves": signal.signal(signal.SIGTERM, lambda *a: (time.sleep(3), sys.exit(0)))\ntime.sleep(60)\n')
+open(W + '/g/game.py', 'w').write('import signal, sys, time\nif sys.argv[1] == "hangs": signal.signal(signal.SIGTERM, signal.SIG_IGN)\nif sys.argv[1] == "saves": signal.signal(signal.SIGTERM, lambda *a: (time.sleep(1.5), sys.exit(0)))\ntime.sleep(60)\n')
 other = subprocess.Popen(['python3', W + '/g/game.py', 'other'])
 def play(kind): (os.path.exists(W + '/g/end') and os.unlink(W + '/g/end')); return subprocess.Popen(['sh', W + '/g/launch.sh', kind])
 def ended(s):
@@ -109,10 +109,10 @@ def ended(s):
     return 'runs'
 def both(v): ev(two, EV, 296, v); ev(two, EV, 297, v)
 off(); ev(two, EV, 288, 1); ev(two, EV, 288, 0); on(); got(game)
-play('plain'); time.sleep(.5); both(1); time.sleep(1); both(0); ok('Back + Start, short: the game gets Start + button 4 and goes on', (got(game), ended(2)), ([(10, 1), (10, 0), (3, 1), (32, 1), (32, 0), (3, 0)] if False else [(23, 1), (23, 0), (2, 1), (32, 1), (32, 0), (2, 0)], 'runs'))
+play('plain'); time.sleep(.5); both(1); time.sleep(.5); both(0); ok('Back + Start, short: the game gets Start + button 4 and goes on', (got(game), ended(2)), ([(10, 1), (10, 0), (3, 1), (32, 1), (32, 0), (3, 0)] if False else [(23, 1), (23, 0), (2, 1), (32, 1), (32, 0), (2, 0)], 'runs'))
 both(1); ok('... held: it is asked to end', ended(4), 'ended 143'); both(0); got(game)
 play('saves'); time.sleep(.5); both(1); ok('a game that saves first has the time for it', ended(8), 'ended 0'); both(0); got(game)
-play('hangs'); time.sleep(.5); both(1); time.sleep(3); both(0); ok('a game that hangs is not stopped at once', ended(4), 'runs'); ok('... but 10 s later', ended(8), 'ended 137'); ok('other programs go on', other.poll(), None) if other.poll() is not None else ok('other programs go on', True); other.kill(); got(game)
+off(); on(); got(game); play('hangs'); time.sleep(.5); both(1); time.sleep(1.5); both(0); ok('a game that hangs is not stopped at once', ended(1), 'runs'); ok('... but 3 s after it was asked', ended(3), 'ended 137'); ok('other programs go on', other.poll(), None) if other.poll() is not None else ok('other programs go on', True); other.kill(); got(game)
 # ---- a board for two players on one plug
 off(); got(game); c = open(W + '/cfg').read().replace('name="start" type="button" id="4" value="1" />', 'name="start" type="button" id="4" value="1" />\n\t\t<input name="a#p2" type="button" id="20" value="1" />\n\t\t<input name="left#p2" type="button" id="21" value="1" />\n\t\t<input name="start#p2" type="button" id="22" value="1" />\n\t\t<input name="select#p2" type="button" id="23" value="1" />'); open(W + '/cfg', 'w').write(c)
 ev(ada, EV, 272, 1); ev(ada, EV, 272, 0); on(); got(game)

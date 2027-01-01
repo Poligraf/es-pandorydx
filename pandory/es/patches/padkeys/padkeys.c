@@ -7,7 +7,7 @@
       After SIGUSR2 (back in ES) the pads are free again.
       A single pad has no second Start, so it has shortcuts of its own in a game:  the middle button (Xbox, Home) = Start 1 + Start 2, the menu of
       RetroArch, MAME and many ports;  Back + Start together = Start held + button 4, which quits. A game that does not know that key is ended when
-      both are held for 2 s more: it is asked to (SIGTERM), and 10 s later stopped. (Ending any game from a pad: idea and search by ArcadeLaoban, padexit.)
+      both are held for a second: it is asked to (SIGTERM), and 3 s later stopped. (Ending any game from a pad: idea and search by ArcadeLaoban, padexit.)
    3. Keyboard encoders (I-PAC and others that send MAME's keys: arrows, Ctrl, Alt, Space, Shift, Z, X, 1, 5; player 2 R F D G, A S Q W I K, 2, 6): only in a
       game that was chosen with Ctrl ($PADKEYS_HOW says "keyboard"). Esc = quit, Tab = menu. Otherwise a keyboard is never touched. (Key table: ArcadeLaoban.)
    4. One board for two players: what ES saved as "a#p2" and so on is player 2.
@@ -441,8 +441,8 @@ static void look_for_quit(void)
     const double t = now_s();
     for (int i = 0; active && i < PADS; i++) {
         struct pad *p = &pads[i];
-        if (p->fd < 0 || !p->since || t - p->since < 2.5) continue;      /* 0.4 s of it are the shortcut itself */
-        p->since = 0; if (end_game(SIGTERM)) killat = t + 10;
+        if (p->fd < 0 || !p->since || t - p->since < 1) continue;
+        p->since = 0; if (end_game(SIGTERM)) killat = t + 3;
     }
     if (killat && t >= killat) { killat = 0; end_game(SIGKILL); }
 }
@@ -537,7 +537,8 @@ int main(int argc, char **argv)
         look_for_quit();
         struct pollfd f[PADS]; int n = 0, of[PADS];
         for (int i = 0; i < PADS; i++) if (pads[i].fd >= 0) { f[n].fd = pads[i].fd; f[n].events = POLLIN; f[n].revents = 0; of[n++] = i; }
-        if (poll(f, n, 500) <= 0) continue;
+        int wait = killat ? 100 : 500; for (int i = 0; i < PADS; i++) if (pads[i].fd >= 0 && pads[i].since) wait = 100;
+        if (poll(f, n, wait) <= 0) continue;
         for (int i = 0; i < n; i++) {
             if (!f[i].revents) continue;
             struct input_event e[32]; struct pad *p = &pads[of[i]];

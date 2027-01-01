@@ -34,8 +34,8 @@ fi
 DIR="$1"; CARD="$2"; ROM="$3"; WORK="$4"; shift 4
 RA="$CARD/pandory/retroarch"; ES_RA_SH="$CARD/pandory/es/ra.sh"
 say() { echo "retroarch: $*"; }
-HW_SCREENS=0; HW_SELECT=""; [ -f "$CARD/pandory/es/hardware.sh" ] && . "$CARD/pandory/es/hardware.sh"
-say "hardware: screens $HW_SCREENS, select on I and 9 ${HW_SELECT:-no}"
+HW_SCREENS=0; HW_BIG=""; HW_SELECT=""; [ -f "$CARD/pandory/es/hardware.sh" ] && . "$CARD/pandory/es/hardware.sh"
+say "hardware: screens $HW_SCREENS, large picture ${HW_BIG:-no}, select on I and 9 ${HW_SELECT:-no}"
 
 # the wrapper zzzredirect.sh installs, written to our work folder; one line added so it also takes our config
 RA_GAME_DIR="$RA" sh "$CARD/roms_pandory/scripts/zzzredirect.sh" wrapper "$WORK/ra_wrapper.sh" > /dev/null
@@ -53,8 +53,11 @@ printf 'system_directory = "%s"\nsystemfiles_in_content_dir = "false"\n' "$CARD/
 # PICTURE SHAPE (ES_SHAPE): keep = 22, the game's own shape; stretch = 24, the whole screen.
 # Every name stands in this file only once: RetroArch takes the first line of a name and ignores the others.
 SHAPE=""; ROTATE=""; TURN=""
+# Arcade games on a large picture (HDMI): more sound in reserve, and the game stays off core 0, where USB makes thousands of interrupts a second. Measured by
+# ArcadeLaoban on a Saga DX 2 Plus at 1280x720, ESPGaluda: 716 ms of holes in the sound before, 181 ms after. heavy.txt: games that do without rewind there.
+FAST=""; HEAVY=""; PIN=""
 case " $*" in *" fba"*|*" fbneo"*|*" mame"*)
-    ROTATE=1; SHAPE="$(cat "$RA/retroarch.cfg" "$RA/retroarch.overrides.cfg" 2>/dev/null | sed -n 's/^aspect_ratio_index = "\(.*\)"/\1/p' | tail -n 1)"
+    FAST="$HW_BIG"; ROTATE=1; SHAPE="$(cat "$RA/retroarch.cfg" "$RA/retroarch.overrides.cfg" 2>/dev/null | sed -n 's/^aspect_ratio_index = "\(.*\)"/\1/p' | tail -n 1)"
     case "$SHAPE" in ""|0) SHAPE=22 ;; esac ;;
 esac
 if [ "$DIR" = cw ] || [ "$DIR" = ccw ]; then
@@ -63,6 +66,12 @@ if [ "$DIR" = cw ] || [ "$DIR" = ccw ]; then
     if [ "$DIR" = cw ]; then ROT=3; else ROT=1; fi
 fi
 case "$ES_SHAPE" in keep) SHAPE=22 ;; stretch) SHAPE=24 ;; esac
+if [ -n "$FAST" ]; then
+    [ "$(grep -c ^processor /proc/cpuinfo)" = 4 ] && taskset e true 2>/dev/null && PIN="taskset e"
+    HN="${ROM##*/}"; HN="${HN%.*}"
+    [ ! -f "$CARD/pandory/es/heavy.txt" ] || while read -r H || [ -n "$H" ]; do H="${H%"$(printf '\r')"}"; case "$H" in ""|"#"*) ;; *) case "$HN" in $H) HEAVY=1 ;; esac ;; esac; done < "$CARD/pandory/es/heavy.txt"
+    say "large picture: more sound in reserve${PIN:+, off core 0}${HEAVY:+, no rewind (heavy.txt)}"
+fi
 RA_ES_SHADER=""
 if [ "$ES_EFFECT" = scanlines ]; then
     if grep -q 'RA_ES_SHADER' "$WORK/ra_wrapper.sh"; then RA_ES_SHADER="$CARD/pandory/es/shaders/scanlines.glslp"
@@ -75,6 +84,8 @@ export RA_ES_SHADER
     [ -z "$HW_SELECT" ] || printf 'input_player1_select = "i"\ninput_player2_select = "num9"\ninput_netplay_game_watch = "nul"\ninput_pause_toggle = "nul"\n'
     # a game's own saves go to the card while it runs, not only when it ends: people cut the power
     echo 'autosave_interval = "10"'
+    [ -z "$FAST" ] || echo 'audio_latency = "128"'
+    [ -z "$HEAVY" ] || echo 'rewind_enable = "false"'
     [ -z "$SHAPE" ] || echo "aspect_ratio_index = \"$SHAPE\""
     if [ -n "$TURN$ES_SHAPE" ]; then echo 'video_scale_integer = "false"'; echo 'video_aspect_ratio_auto = "false"'; fi
     [ "$ES_EFFECT" != smooth ] || echo 'video_smooth = "true"'
@@ -155,7 +166,7 @@ start1() {   # $1 = core, $2 = its file name
     T0=$(cut -d. -f1 /proc/uptime)
     ( cd "$CARD/pandory" && RA_TMP="$WORK/ra" RA_STOCKCOPY=/nonexistent RA_TATE_CFG="$RUNCFG" \
         RA_TATE_TURN="$TURN" RA_TATE_SH="$ES_RA_SH" RA_TATE_CORE="$1" RA_TATE_ROM="$ROM" RA_TATE_REMAPS="$WORK/remaps" \
-        sh "$WORK/ra_wrapper.sh" --fullscreen -L "$2" )
+        $PIN sh "$WORK/ra_wrapper.sh" --fullscreen -L "$2" )
     RC=$?
     T=$(( $(cut -d. -f1 /proc/uptime) - T0 ))
     say "core $1: exit $RC after $T s"

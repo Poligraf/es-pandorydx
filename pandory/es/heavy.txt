@@ -1,0 +1,2 @@
+# Arcade games that are too much for the box on a large screen (HDMI) when rewind is on: there they run without rewind. One rom name a line, * = anything.
+espgal*
