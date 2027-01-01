@@ -22,3 +22,4 @@ v78: then pandory-es-v78.patch (PICTURE SHAPE, PICTURE EFFECT, CONTINUE LAST GAM
 v79: then pandory-es-v79.patch (USE FOR in GAME OPTIONS, PICTURE SHAPE for ports).
 v80: then pandory-es-v80.patch (scraper: videos, account; pads; a WI-FI page that only shows when its files are on the card, which they are not in this package).
      padkeys/: USB pads as the cabinet's buttons, started by es.sh.
+v81: then pandory-es-v81.patch (WI-FI, RETROACHIEVEMENTS, NETPLAY, NETWORK AT START, NETWORK FOLDER).

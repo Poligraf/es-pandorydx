@@ -150,10 +150,67 @@ USB pads in games (no joystick and buttons needed on the cabinet)
   Xbox One and Series. pads.txt (next to this file) lists ports that read a pad themselves and get it untouched.
 
 Scraper: names, pictures and preview videos from the internet (Start > SCRAPER)
-  Needs a USB-Ethernet adapter. SCRAPE NOW, then START. About 10 seconds and 3 MB a game; you can stop and go on another day.
+  Needs the network (next part). SCRAPE NOW, then START. About 10 seconds and 3 MB a game; you can stop and go on another day.
   Videos go to movies/, named like the game. DOWNLOAD VIDEOS turns them off. Games and videos you have are never changed.
   SCREENSCRAPER ACCOUNT: your own name and password from screenscraper.fr. Not needed; members get more downloads a day.
   They are kept locked to this console. Games that ScreenScraper does not know by their file name are skipped.
+
+Network: USB Ethernet or Wi-Fi
+  USB ETHERNET: plug the adapter in, then Start > START NETWORK (USB ETHERNET). The better choice where a cable reaches.
+  WI-FI: plug a USB stick in, then Start > WI-FI > LOOK FOR NETWORKS, choose yours and type its password. YES, KEEP IT saves the
+  login locked to this console; the password itself is never written to the card.
+  - Sticks by chip. Drivers from Linux:  RTL8188CUS, RTL8192CU, MT7601U, RT2870, RT3070, RT5370, RT5572.
+    EXPERIMENTAL, the maker's own drivers:  RTL8811CU / 8821CU, RTL8811AU / 8821AU, RTL8812AU, RTL8812BU / 8822BU, RTL8188EU,
+    RTL8188FU, RTL8192EU. Examples: TP-Link Archer T2U, T3U, T4U, TL-WN725N, TL-WN823N (the maker may change the chip).
+    Only two were tried on a console: an RTL8192CU (D-Link DWA-131 B1, slow) and an RTL8821CU (fast). Please report others.
+  - Not: Wi-Fi 6 sticks, Bluetooth, and sticks that first show up as a CD drive. Two sticks plugged in: the first one found is used.
+  - The router must use WPA2 with AES, without TKIP. Networks with WPA3 only, without a password or with a company login are not used.
+  - A firewall is always active on Wi-Fi: nobody can connect to the console, unless you open one of the two doors below.
+  - Wi-Fi goes off when a game starts. WI-FI IN GAMES: ON leaves it on; RETROACHIEVEMENTS and NETPLAY do that by themselves.
+  NETWORK AT START: switches USB Ethernet or Wi-Fi (kept login) on by itself, some seconds after ES is up.
+
+RetroAchievements (Start > RETROACHIEVEMENTS)
+  Needs your own RetroArch (section 7g), the network and a free account from retroachievements.org. Type name and password once:
+  the password goes to the site and is then forgotten; what is kept (locked to this console) is the key the site gives for it.
+  From then on achievements are on for every game that runs in RetroArch while the network is there. Without a network the game
+  starts as usual. Hardcore mode is off, because it forbids rewind and saved states. The same menu turns it off or logs out.
+  Do not use "Save Current Configuration" in RetroArch's own menu meanwhile: it would write that key to the card in plain text.
+
+Netplay (Start > NETPLAY)
+  Play a RetroArch game with somebody else. Both need the same game file and the same core in the same version.
+  INTERNET (RELAY): through RetroArch's own server; nothing is opened on your console or router. Your game is shown in the public
+  list.   HOME NETWORK: the players are in the same network; the firewall lets them in while the game runs.
+  Then start the game, press Start 1 + Start 2 for RetroArch's menu, go back once (button 1), choose Netplay: one player chooses Host > Start
+  Netplay Host, the other one Refresh Netplay Host List and then the game. Light games (NES, SNES, Mega Drive) have the best chance to
+  run well: netplay works the console harder.
+
+Network folder (Start > NETWORK FOLDER)
+  Opens the card on your PC over the network, to copy games. Switch the network on first, then choose SHARE THE CARD. The screen
+  shows an address, a name and a password. The password stays the same until you choose NEW PASSWORD.
+
+  WINDOWS 10 AND 11
+    1. PC and console must be in the same home network (same router).
+    2. Open the File Explorer (Windows key + E). Click into the address line at the top, type the address from the console's
+       screen with two backslashes in front, and press Enter. Example:   \\192.168.1.20\card
+    3. Windows asks for a name and a password. Type both as on the console's screen. If Windows suggests your own name, choose
+       "More choices" > "Use a different account" first. Tick "Remember my credentials" if you like.
+    4. The card opens like a USB stick. Copy games into their folders (section 6 lists them), then in ES choose
+       Start > QUIT > RESTART EMULATIONSTATION to see them.
+    As a drive letter: right-click "This PC" > "Map network drive", type the same address, tick "Connect using different
+    credentials". The address can change after a restart of the console or router; then use the new one.
+    The console does not show up by itself under "Network". That is normal: type the address.
+    If it does not work:
+    - "Windows cannot access": is NETWORK FOLDER still ON? It ends when a game starts. Is the address the one on the screen now?
+      A PC on a guest Wi-Fi or in a VPN does not reach the console.
+    - The password is refused again and again: Windows may remember an old one. Start > "Credential Manager" > "Windows
+      Credentials" > remove the entry with the console's address, then try again.
+    - Windows 7 and 8 can not open it: they do not know the encryption it asks for (SMB 3).
+  MAC: Finder > Go > Connect to Server, type  smb://192.168.1.20/card  .   LINUX: the same address in the file manager.
+
+  - Only from your own network, only with the password, always encrypted.
+  - It ends when a game starts or ES ends. Copying is slower than in a card reader: use it for some games, not for a whole collection.
+  - Before you switch the console off, wait until the copying is finished.
+  - Your saved logins on the card are hidden from it. Everything else can be changed or deleted from the PC, so keep the password to yourself.
 
 TATE mode (turned screen), per game
   On an Arcade or MAME 2010 game: start it, hold Start, set TATE (THIS GAME) to 90 RIGHT or 90 LEFT, then START. The
@@ -215,7 +272,8 @@ USB audio
  - Names/pictures wrong: names.txt (names), movies/ (pictures, videos).
  - Reset ES settings: delete home/.emulationstation/es_settings.cfg.
  - No network at start (net.log "no lease") is normal without a USB-Ethernet
-   adapter; it only matters for the scraper.
+   adapter; it only matters for the scraper, achievements, netplay and the network folder.
+ - Wi-Fi connects but nothing loads: es/wifi/last.log shows where it stops. It holds no password.
 
 Picture and sound problems
   ES uses the screen's own resolution (checked on a PC at 640x480, 1280x720 and 320x240). If

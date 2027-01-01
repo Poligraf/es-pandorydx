@@ -169,3 +169,13 @@ behind ES and shown at its next start. ES is never restarted while in use. Sound
      begins; games without a video are left out. es.log: "es attract: N of M games have a video".
    Built-in games (es/games/retroarch/*.core) are listed in Ports but keep the rule of their own line "ragames": launch.sh finds it by the folder.
    Tests: tests/picture_test.sh WORKDIR (all of the scripts' part, about a minute).
+
+15. NETWORK (v81)
+   wifi.sh + wifi/: drivers from the card into memory only. wifiguard.ko is the firewall (the console's kernel has none): it drops everything that is not an
+   answer to the console. TCP: only connections the console opened. UDP: only from the address and port it has sent to within a minute. Its parameter
+   "doors" (root only) opens two things for the own network: 1 = TCP and UDP 55435 (ra.sh, home netplay, until the game ends), 2 = TCP 445 (share.sh).
+   Ethernet has no firewall. Login and address programs run without root's rights (wifi/jail).
+   netstart.txt (ethernet, wifi), netplay.txt (internet, home), wifi/ingames, home/.emulationstation/achievements.on: the choices; no file = off.
+   RetroAchievements: "es --achievements" prints RetroArch's login lines from retroachievements.key; ra.sh puts them into the run's settings file in /tmp.
+   share.sh + share/: Samba with its settings and password file in /tmp/es-share. Key files (*.key, hostkey, authorized_keys) are hidden.
+   Tests: tests/net_menu_test.sh, share_test.sh, and the tests of the Wi-Fi sources (wpa2_test.sh: real logins and attacks in a small virtual Linux).

@@ -81,6 +81,27 @@ export RA_ES_SHADER
     fi
 } >> "$CFG"
 
+# RETROACHIEVEMENTS (Start menu of ES): the player's login, which ES keeps locked to this box, only goes into this file in memory, and only when there is
+# a network: without one RetroArch would complain at every game. RetroArch does not write it to retroarch.cfg, because the run's settings are not saved.
+chmod 600 "$CFG"
+if [ -e "$CARD/pandory/es/home/.emulationstation/achievements.on" ]; then
+    if route -n 2>/dev/null | grep -q '^0\.0\.0\.0 '; then
+        if LD_LIBRARY_PATH="$CARD/pandory/mpv/libs" HOME="$CARD/pandory/es/home" "$CARD/pandory/es/es" --achievements >> "$CFG" 2> /dev/null; then
+            say "retroachievements: on"; grep -q '^config_save_on_exit' "$CFG" || echo 'config_save_on_exit = "false"' >> "$CFG"
+        else say "retroachievements: no login for this box"; fi
+    else say "retroachievements: no network, left out"; fi
+fi
+
+# NETPLAY (Start menu of ES; netplay.txt): internet = through RetroArch's relay server, nothing is opened here or in the router; home = players in the same
+# network find and join this box directly: for that the Wi-Fi firewall opens RetroArch's own port, only for the own network and only until the game ends.
+NP=""; [ -s "$CARD/pandory/es/netplay.txt" ] && read -r NP < "$CARD/pandory/es/netplay.txt"; NP="${NP%"$(printf '\r')"}"
+door() { D="${ES_DOORS:-/sys/module/wifiguard/parameters/doors}"; if [ -e "$D" ]; then echo "$1" > "$D"; fi; }
+trap 'door 0; rm -f "$CFG" "$WORK/es-run.cfg"' EXIT      # the door is shut and no login is left in memory
+case "$NP" in
+    internet) printf 'netplay_use_mitm_server = "true"\nnetplay_public_announce = "true"\nnetplay_nat_traversal = "false"\n' >> "$CFG"; say "netplay: internet, through the relay server" ;;
+    home) printf 'netplay_use_mitm_server = "false"\nnetplay_public_announce = "false"\nnetplay_nat_traversal = "false"\n' >> "$CFG"; say "netplay: home network"; door 1 ;;
+esac
+
 # CONTINUE WHERE YOU LEFT OFF (ES_CONTINUE): RetroArch saves the game when you quit it and loads that at the next start. It names the file after
 # the game only (states/<game>.state.auto), but a state fits only the core that wrote it, and two consoles can have a game of the same name.
 # So <game>.state.auto.owner says whose it is; the state of another core or game is put aside under its own name and comes back with it.
@@ -106,7 +127,7 @@ N=$#; while [ "$N" -gt 0 ]; do C="$1"; shift; [ "$C" = genesisplusgx ] && C=gene
 RC=1; RUNCFG="$CFG"
 start() {   # $1 = core, $2 = its file name
     if [ -n "$ES_CONTINUE" ]; then
-        RUNCFG="$WORK/es-run.cfg"
+        RUNCFG="$WORK/es-run.cfg"; : > "$RUNCFG"; chmod 600 "$RUNCFG"
         { cat "$CFG"; echo 'savestate_auto_save = "true"'; echo "savestate_auto_load = \"$([ -n "$LOAD" ] && echo true || echo false)\""; echo 'savestate_file_compression = "true"'; } > "$RUNCFG"
     fi
     T0=$(cut -d. -f1 /proc/uptime)

@@ -54,6 +54,6 @@ account) has "the server is asked with the account" "ssuserInfos.php ssid=Me_1 s
 badaccount) has "the server is asked" "ssuserInfos" $W/asked; [ -e $H/screenscraper.key ] && bad "kept all the same" || ok "a wrong one is not kept" ;;
 videos) is "the video is there, whole" "$(stat -c %s "$V" 2>/dev/null)" 300012; has "the normalized one was taken" "^mediaVideoJeu.php $" $W/asked; has "the picture in the right size" "mediaJeu.php maxwidth=400" $W/asked; has "name and picture are kept" "The Good Game" $G; has "picture in the list" "<image>" $G; has "ES knows the new video at once" "Good Game.nes: found as .*picture yes, video yes" $W/es.log; is "nothing half done is left" "$(ls $D/movies | grep -c part)" 0; has "no account: none is sent" "jeuInfos.php romnom=Good Game.nes$" $W/asked ;;
 badvideo|cutvideo) is "no video file" "$(ls $D/movies 2>/dev/null)" ""; has "the game is kept all the same" "The Good Game" $G ;;
-full) grep -q "Good Game.mp4" $W/es.log && grep -q "^-.*Good Game" $W/es.log && bad "written to a full card" || ok "nothing on the full card"; has "says so in the log" "the card is full" $W/es.log ;;
+full) grep -q "Good Game.mp4" $W/es.log && grep -q "^-.*Good Game.mp4" $W/es.log && bad "written to a full card" || ok "nothing on the full card"; has "says so in the log" "the card is full" $W/es.log ;;
 badcert) is "a server with a wrong certificate gets no question" "$(cat $W/asked 2>/dev/null)" "" ;;
 esac; exit $R

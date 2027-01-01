@@ -1,5 +1,14 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
+v81
+  - WI-FI with a USB stick (Start > WI-FI): RTL8188CUS/8192CU, MT7601U, RT2870/3070/5370/5572, and as an experiment newer
+    Realtek chips (8811/8821 AU and CU, 8812AU, 8812BU/8822BU, 8188EU, 8188FU, 8192EU). Only WPA2 with AES.
+    The login is kept locked to this console if you want. A firewall of its own is always active on Wi-Fi, because the console's system has none.
+  - RETROACHIEVEMENTS in the Start menu: log in once, then they are on for games in RetroArch while there is a network.
+  - NETPLAY in the Start menu, for games in RetroArch: over the internet (relay server) or in the home network.
+  - NETWORK FOLDER in the Start menu: a PC in your network opens the card, to copy games. Name and password are shown on the screen.
+  - USB pads: a button or direction that is held down stays down in games. Before, the console let go of it at once, so holding counted as a tap.
+  - NETWORK AT START: USB Ethernet or Wi-Fi comes on by itself. Off until you choose it.
 v80
   - SCRAPER downloads the preview videos too (ScreenScraper's "normalized" ones, about 3 MB and 10 seconds a game) into movies/, named like the
     game. DOWNLOAD VIDEOS in the SCRAPER menu turns it off. A video that is there already is never replaced; a download that breaks off leaves

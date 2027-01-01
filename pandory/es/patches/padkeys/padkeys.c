@@ -5,6 +5,7 @@
    2. After SIGUSR1 (a game starts that was chosen with a pad) pad presses are written into the cabinet's own button device (gpio-keys), which every
       port, RetroArch and MAME read: the pad used last is player 1, the next one player 2. The pads are then ours alone, so no game sees a press twice.
       After SIGUSR2 (back in ES) the pads are free again.
+   Without the module padhold (padhold/) a held button only counts as a tap on most consoles.
    Build: arm-linux-gnueabihf-gcc -O2 -s -o padkeys padkeys.c      padkeys [PIDFILE]      Test: tests/padkeys_test.sh */
 #include <dirent.h>
 #include <errno.h>
@@ -39,8 +40,19 @@ static int target = -1, active, last = -1;
 static volatile sig_atomic_t want, quit;
 static void on_signal(int s) { if (s == SIGUSR1) want = 1; else if (s == SIGUSR2) want = 0; else quit = 1; }
 
+/* The cabinet's driver lets go of every key whose real contact is open, 100 times a second. With the module padhold (es.sh loads it) a pad can hold a key. */
+static int hold(int code, int value)
+{
+    const char *file = getenv("PADKEYS_HOLD") ? getenv("PADKEYS_HOLD") : "/sys/module/padhold/parameters/key";
+    char text[24]; int n = snprintf(text, sizeof text, "%d %d\n", code, value), fd = open(file, O_WRONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+    const int ok = write(fd, text, n) == n;
+    close(fd);
+    return ok;
+}
 static void key(int code, int value)
 {
+    if (hold(code, value)) return;
     struct input_event e[2];
     memset(e, 0, sizeof e);
     e[0].type = EV_KEY; e[0].code = code; e[0].value = value;      /* e[1] = SYN_REPORT */

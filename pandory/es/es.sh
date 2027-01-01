@@ -151,6 +151,7 @@ fi
 # USB pads (padkeys): XInput pads this old kernel does not know get their driver, and in a game that was chosen with a pad, pads press the
 # cabinet's buttons (players 1 and 2). A game chosen with the cabinet's buttons finds the pads as before (players 3 and 4). pads.txt: ports that are left alone.
 PADPID=/tmp/es-padkeys.pid; rm -f "$PADPID" /tmp/es-pad
+if [ -f "$ES_DIR/padhold.ko" ] && [ ! -d /sys/module/padhold ]; then insmod "$ES_DIR/padhold.ko" >> "$LOG" 2>&1 || echo "padkeys: padhold.ko does not fit this console: held buttons count as taps" >> "$LOG"; fi
 [ -x "$ES_DIR/padkeys" ] && { "$ES_DIR/padkeys" "$PADPID" >> "$LOG" 2>&1 & }
 pads() { read -r PP 2>/dev/null < "$PADPID" && kill "-$1" "$PP" 2>/dev/null; }
 pads_game() {      # $1 = the game, $2 = it was started by START AT BOOT: then what counted for the last chosen game
@@ -160,8 +161,23 @@ pads_game() {      # $1 = the game, $2 = it was started by START AT BOOT: then w
     grep -qxF "$(basename "$1")" "$ES_DIR/pads.txt" 2>/dev/null && { echo "pads: left to the port" >> "$LOG"; return; }
     pads USR1
 }
-# Wi-Fi (menu WI-FI, wifi.sh) is only on while ES is: off before a game and when ES is left. Costs nothing when it was never used.
-wifi_off() { [ -d /tmp/es-wifi ] && [ -f "$ES_DIR/wifi.sh" ] && sh "$ES_DIR/wifi.sh" stop > /dev/null 2>&1; }
+# Wi-Fi (menu WI-FI, wifi.sh): off before a game and when ES is left. It stays on in a game only when the player wants it: WI-FI IN GAMES
+# (wifi/ingames), RETROACHIEVEMENTS (achievements.on) or NETPLAY (netplay.txt). Costs nothing when it was never used.
+wifi_off() {
+    [ -f "$ES_DIR/pending" ] && { [ -e "$ES_DIR/wifi/ingames" ] || [ -e "$ES_DIR/$HE/achievements.on" ] || [ -s "$ES_DIR/netplay.txt" ]; } && return
+    [ -d /tmp/es-wifi ] && [ -f "$ES_DIR/wifi.sh" ] && sh "$ES_DIR/wifi.sh" stop > /dev/null 2>&1
+}
+# NETWORK AT START (Start menu; netstart.txt = ethernet or wifi): once per switch-on, a while after the list is up, so that it costs no start time.
+net_at_start() {
+    [ -s "$ES_DIR/netstart.txt" ] && [ ! -e /tmp/es-netstart.done ] || return
+    : > /tmp/es-netstart.done; read -r NS < "$ES_DIR/netstart.txt"; NS="${NS%"$(printf '\r')"}"
+    sleep "${NETSTART_WAIT:-8}"; [ -f "$ES_DIR/es.pid" ] || { rm -f /tmp/es-netstart.done; return; }      # a game was quicker: after it
+    echo "network at start: $NS" >> "$LOG"
+    case "$NS" in
+        wifi) [ -f "$ES_DIR/wifi.sh" ] && [ -s "$ES_DIR/wifi/login.key" ] && [ ! -e /tmp/es-wifi/state ] && sh "$ES_DIR/wifi.sh" saved ;;
+        ethernet) [ -f "$ES_DIR/drivers/usbnet.ko" ] && [ ! -e /tmp/es-net.running ] && { : > /tmp/es-net.running; sh "$ES_DIR/net.sh"; rm -f /tmp/es-net.running; } ;;
+    esac > /dev/null 2>&1
+}
 while :; do
     if [ -n "$BOOTGAME" ]; then
         BOOTGAME=""; ATBOOT=1; read -r UP REST < /proc/uptime; echo "starting the boot game at uptime $UP s" >> "$LOG"
@@ -170,6 +186,7 @@ while :; do
         ./es --no-splash $RESARG >> "$LOG" 2>&1 &
         ESPID=$!
         echo "$ESPID" > "$ES_DIR/es.pid"
+        net_at_start &
         # memory of the front end 12 s after start, for the log
         ( sleep 12; echo "es memory: $(grep -E 'VmRSS|VmHWM' /proc/$ESPID/status 2>/dev/null | tr -s ' \n' ' ') $(grep MemAvailable /proc/meminfo)" >> "$LOG" ) &
         SAMPLER=$!
@@ -180,7 +197,8 @@ while :; do
         kill $SAMPLER 2>/dev/null; sleep 1
         rm -f "$ES_DIR/es.pid"
         echo "es exit code: $CODE, $(grep MemAvailable /proc/meminfo)" >> "$LOG"
-        [ -f /tmp/es-restart ] && [ ! -f "$ES_DIR/pending" ] || wifi_off
+        # the network folder is only there while ES is (a game needs the memory)
+        [ -f /tmp/es-restart ] && [ ! -f "$ES_DIR/pending" ] || { [ -d /tmp/es-share ] && sh "$ES_DIR/share.sh" stop > /dev/null 2>&1; wifi_off; }
         # QUIT menu: restart the front end / reboot / switch off (ES leaves a file in /tmp; the box has no "sudo")
         if [ -f /tmp/es-restart ]; then rm -f /tmp/es-restart; [ -f "$ES_DIR/pending" ] || { echo "restart of the front end" >> "$LOG"; continue; }; fi
         if [ -f /tmp/es-sysrestart ]; then rm -f /tmp/es-sysrestart; echo "reboot chosen" >> "$LOG"; sync; reboot; exit 0; fi

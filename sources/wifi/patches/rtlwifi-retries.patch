@@ -1,0 +1,33 @@
+--- a/drivers/net/wireless/realtek/rtlwifi/core.c
++++ b/drivers/net/wireless/realtek/rtlwifi/core.c
+@@ -33,8 +33,13 @@
+ #include "btcoexist/rtl_btc.h"
+ #include <linux/firmware.h>
+ #include <linux/export.h>
++#include <linux/moduleparam.h>
+ #include <net/cfg80211.h>
+ 
++static unsigned int retries = 48;
++module_param(retries, uint, 0444);
++MODULE_PARM_DESC(retries, "tries for each packet, 0 = as mac80211 says");
++
+ void rtl_addr_delay(u32 addr)
+ {
+ 	if (addr == 0xfe)
+@@ -649,10 +654,12 @@
+ 		RT_TRACE(rtlpriv, COMP_MAC80211, DBG_LOUD,
+ 			 "IEEE80211_CONF_CHANGE_RETRY_LIMITS %x\n",
+ 			 hw->conf.long_frame_max_tx_count);
+-		mac->retry_long = hw->conf.long_frame_max_tx_count;
+-		mac->retry_short = hw->conf.long_frame_max_tx_count;
+-		rtlpriv->cfg->ops->set_hw_reg(hw, HW_VAR_RETRY_LIMIT,
+-				(u8 *)(&hw->conf.long_frame_max_tx_count));
++		/* mac80211's general limit (4) loses packets on these chips, which step down in speed from try to try */
++		u8 tries = retries ? retries : hw->conf.long_frame_max_tx_count;
++
++		mac->retry_long = tries;
++		mac->retry_short = tries;
++		rtlpriv->cfg->ops->set_hw_reg(hw, HW_VAR_RETRY_LIMIT, &tries);
+ 	}
+ 
+ 	if (changed & IEEE80211_CONF_CHANGE_CHANNEL &&
