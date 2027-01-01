@@ -122,6 +122,9 @@ start_sound() {
     [ -e "$ES_DIR/debug" ] && sh "$ES_DIR/audio-debug.sh" "$ES_DIR" "ES start, after sound setup"
 }
 rm -f /tmp/es-restart /tmp/es-sysrestart /tmp/es-shutdown /tmp/es-net.started /tmp/es-net.running
+# the power can be cut at any time: nothing waits longer than about 5 s in memory (the box's own value is 30 s), and after a game everything is written
+{ echo 300 > /proc/sys/vm/dirty_expire_centisecs; echo 200 > /proc/sys/vm/dirty_writeback_centisecs; } 2>/dev/null
+CRASHES=0
 # diagnostics: while the file pandory/es/debug exists, screen and controller details go to pandory/es/es-debug.log
 [ -e "$ES_DIR/debug" ] && sh "$ES_DIR/debug.sh" "$ES_DIR" > /dev/null 2>&1 &
 # START AT BOOT (GAME OPTIONS of a game): bootgame.txt names a game that runs before ES does, once per switch-on. It takes the same way
@@ -203,8 +206,20 @@ while :; do
         [ -f /tmp/es-restart ] && [ ! -f "$ES_DIR/pending" ] || { [ -d /tmp/es-share ] && sh "$ES_DIR/share.sh" stop > /dev/null 2>&1; wifi_off; }
         # QUIT menu: restart the front end / reboot / switch off (ES leaves a file in /tmp; the box has no "sudo")
         if [ -f /tmp/es-restart ]; then rm -f /tmp/es-restart; [ -f "$ES_DIR/pending" ] || { echo "restart of the front end" >> "$LOG"; continue; }; fi
-        if [ -f /tmp/es-sysrestart ]; then rm -f /tmp/es-sysrestart; echo "reboot chosen" >> "$LOG"; sync; reboot; exit 0; fi
-        if [ -f /tmp/es-shutdown ]; then rm -f /tmp/es-shutdown; echo "power off chosen" >> "$LOG"; sync; poweroff; exit 0; fi
+        if [ -f /tmp/es-sysrestart ]; then rm -f /tmp/es-sysrestart; echo "reboot chosen" >> "$LOG"; sync; reboot; sleep 60; exit 0; fi
+        if [ -f /tmp/es-shutdown ]; then rm -f /tmp/es-shutdown; echo "power off chosen" >> "$LOG"; sync
+            # These boxes do not switch themselves off: say when the plug can be pulled. The card can only be read by then. Start = on again.
+            if cp "$ES_DIR/unplug" /tmp/unplug 2>/dev/null && chmod 755 /tmp/unplug; then
+                cd /; echo u > /proc/sysrq-trigger; sleep 1; /tmp/unplug 2>/dev/null && { reboot; sleep 60; exit 0; }
+            fi
+            poweroff; sleep 60; exit 0
+        fi
+        # a menu that crashed is started again, at most three times in a row
+        case "$CODE" in
+            132|134|135|136|139) if [ ! -f "$ES_DIR/pending" ] && [ "$CRASHES" -lt 3 ]; then
+                CRASHES=$((CRASHES + 1)); cat "$LOG" > "$ES_DIR/es-crash.log"; echo "the menu crashed (es-crash.log): started again" >> "$LOG"; sync; sleep 2; continue
+            fi ;;
+        esac
         [ -f "$ES_DIR/pending" ] || { sh "$ES_DIR/report.sh" "es ended, exit code $CODE" > /dev/null 2>&1 & break; }
     fi
     GAME="$(cat "$ES_DIR/pending")"; rm -f "$ES_DIR/pending"
@@ -233,7 +248,7 @@ while :; do
     rm -f /tmp/es-newlist   # a list made ready during the game is the one ES opens with now
     [ -e "$ES_DIR/nosound" ] || : > /tmp/es-sound.ready   # launch.sh freed the card and set the sound up
     [ -f "$ES_DIR/hooks/onend.sh" ] && sh "$ES_DIR/hooks/onend.sh" "$SYS" "$GAME" "$GAMERC" >> "$LOG" 2>&1
-    echo "game finished, $(grep MemAvailable /proc/meminfo)" >> "$LOG"
+    echo "game finished, $(grep MemAvailable /proc/meminfo)" >> "$LOG"; sync; CRASHES=0
 done
 pads TERM
 [ -n "$OLDGOV" ] && for G in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo "$OLDGOV" > "$G" 2>/dev/null; done

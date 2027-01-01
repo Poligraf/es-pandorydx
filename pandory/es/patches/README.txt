@@ -26,3 +26,5 @@ v81: then pandory-es-v81.patch (WI-FI, RETROACHIEVEMENTS, NETPLAY, NETWORK AT ST
 v82: then pandory-es-v82.patch (a key the console reports as held no longer hides the pad).
 v83: then pandory-es-v83.patch (SET UP THE CONTROLLER for unknown USB pads, padkeys reads it).
 v84: then pandory-es-v84.patch (scraper: pictures, videos or both; keeps favorites and play counts).
+v85: then pandory-es-v85.patch (a USB pad that vanishes while it is opened). unplug/: the screen after shut down, by ArcadeLaoban, started by es.sh.
+     Build: arm-linux-gnueabihf-gcc -std=gnu11 -O2 -static -s -o unplug unplug.c

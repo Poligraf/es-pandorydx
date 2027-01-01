@@ -35,7 +35,9 @@ if ! has_ip; then
     MODS="$ES_DIR/drivers"
     if [ ! -f "$MODS/usbnet.ko" ]; then echo "no usbnet.ko in $MODS: no network" >> "$LOG"; exit 0; fi
     alive || exit 0
+    NEWRTL=; sh "$ES_DIR/rtl8153.sh" "$MODS" >> "$LOG" 2>&1 && NEWRTL=1   # a newer Realtek chip than r8152 knows: only its own drivers
     for m in mii libphy usbnet cdc_ether cdc_ncm rndis_host asix ax88179_178a r8152 dm9601 sr9700 mcs7830 rtl8150 smsc95xx; do
+        [ -z "$NEWRTL" ] || break
         [ -f "$MODS/$m.ko" ] || continue
         lsmod | grep -q "^$m " && continue
         insmod "$MODS/$m.ko" >> "$LOG" 2>&1 || echo "insmod $m failed" >> "$LOG"

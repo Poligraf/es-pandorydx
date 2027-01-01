@@ -14,3 +14,5 @@ pandory/es/arcade.idx
 pandory/es/startheld
 # built from patches/padkeys/padkeys.c
 pandory/es/padkeys
+# built from patches/unplug/unplug.c
+pandory/es/unplug

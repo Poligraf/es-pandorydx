@@ -1,0 +1,48 @@
+--- a/es-core/src/InputManager.cpp
++++ b/es-core/src/InputManager.cpp
+@@ -95,12 +95,18 @@
+ 
+ void InputManager::addJoystickByDeviceIndex(int id)
+ {
+-	assert(id > -1);
+-	assert(id < SDL_NumJoysticks());
+-
+-	// open joystick & add to our list
+-	SDL_Joystick* joy = SDL_JoystickOpen(id);
+-	assert(joy);
++	// open joystick & add to our list. Pandory: it can be gone again by now (pulled out, or a pad that changes its kind); that used to end the menu
++	SDL_Joystick* joy = id > -1 && id < SDL_NumJoysticks() ? SDL_JoystickOpen(id) : NULL;
++	if(!joy)
++	{
++		fprintf(stderr, "es input: a controller was gone before it could be opened\n");
++		return;
++	}
++	if(mJoysticks.count(SDL_JoystickInstanceID(joy)))      // SDL reports the ones that are there from the start once more
++	{
++		SDL_JoystickClose(joy);
++		return;
++	}
+ 
+ 	// add it to our list so we can close it again later
+ 	SDL_JoystickID joyId = SDL_JoystickInstanceID(joy);
+@@ -138,7 +144,8 @@
+ 
+ void InputManager::removeJoystickByJoystickID(SDL_JoystickID joyId)
+ {
+-	assert(joyId != -1);
++	if(!mJoysticks.count(joyId))      // it was never opened
++		return;
+ 
+ 	// delete old prevAxisValues
+ 	auto axisIt = mPrevAxisValues.find(joyId);
+@@ -335,6 +342,10 @@
+ 
+ bool InputManager::parseEvent(const SDL_Event& ev, Window* window)
+ {
++	// Pandory: nothing of a controller that is not open (any more)
++	if((ev.type == SDL_JOYAXISMOTION && !mJoysticks.count(ev.jaxis.which)) || (ev.type == SDL_JOYHATMOTION && !mJoysticks.count(ev.jhat.which)) ||
++		((ev.type == SDL_JOYBUTTONDOWN || ev.type == SDL_JOYBUTTONUP) && !mJoysticks.count(ev.jbutton.which)))
++		return false;
+ 	logInput(ev);
+ 	notePad(ev);
+ 	if(defaultPad(ev, window) || keyAlias(ev, window))

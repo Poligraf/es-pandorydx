@@ -34,6 +34,8 @@ fi
 DIR="$1"; CARD="$2"; ROM="$3"; WORK="$4"; shift 4
 RA="$CARD/pandory/retroarch"; ES_RA_SH="$CARD/pandory/es/ra.sh"
 say() { echo "retroarch: $*"; }
+HW_SCREENS=0; HW_SELECT=""; [ -f "$CARD/pandory/es/hardware.sh" ] && . "$CARD/pandory/es/hardware.sh"
+say "hardware: screens $HW_SCREENS, select on I and 9 ${HW_SELECT:-no}"
 
 # the wrapper zzzredirect.sh installs, written to our work folder; one line added so it also takes our config
 RA_GAME_DIR="$RA" sh "$CARD/roms_pandory/scripts/zzzredirect.sh" wrapper "$WORK/ra_wrapper.sh" > /dev/null
@@ -69,6 +71,10 @@ fi
 export RA_ES_SHADER
 {
     [ -z "$ROTATE" ] || echo 'video_allow_rotate = "true"'
+    # Select: the box's retroarch.cfg waits for the keys 5 and 6, but these Select buttons (and USB pads) press I and 9, which were hotkeys (netplay, pause)
+    [ -z "$HW_SELECT" ] || printf 'input_player1_select = "i"\ninput_player2_select = "num9"\ninput_netplay_game_watch = "nul"\ninput_pause_toggle = "nul"\n'
+    # a game's own saves go to the card while it runs, not only when it ends: people cut the power
+    echo 'autosave_interval = "10"'
     [ -z "$SHAPE" ] || echo "aspect_ratio_index = \"$SHAPE\""
     if [ -n "$TURN$ES_SHAPE" ]; then echo 'video_scale_integer = "false"'; echo 'video_aspect_ratio_auto = "false"'; fi
     [ "$ES_EFFECT" != smooth ] || echo 'video_smooth = "true"'
@@ -125,7 +131,23 @@ mkdir -p "$WORK/ra"; printf '%s\n' "$ROM" > "$WORK/ra/pandory_rom"
 # a few cores have another name in the stock menu's lists
 N=$#; while [ "$N" -gt 0 ]; do C="$1"; shift; [ "$C" = genesisplusgx ] && C=genesis_plus_gx; set -- "$@" "$C"; N=$((N - 1)); done
 RC=1; RUNCFG="$CFG"
-start() {   # $1 = core, $2 = its file name
+# RetroArch takes the first screen that says "connected"; the built-in output of these boxes always does, also while HDMI is in use, and RetroArch then
+# ends with 1. With two connected screens the other one is tried, and the one that works is remembered. With one screen nothing is named, except when
+# RetroArch has saved another number in its settings (it does when a game ends): that screen is not there any more.
+MONFILE="$RA/monitor_index"; MON=1
+[ "$HW_SCREENS" -ge 2 ] && [ -s "$MONFILE" ] && read -r MON < "$MONFILE"
+case "$MON" in 1|2) ;; *) MON=1 ;; esac
+setmon() {
+    M="$MON"; [ "$HW_SCREENS" -ge 2 ] || { grep -q '^video_monitor_index = "[1-9]' "$RA/retroarch.cfg" 2>/dev/null || return 0; M=0; }
+    ( umask 077; grep -v "^video_monitor_index = " "$CFG" > "$CFG.mon" ); echo "video_monitor_index = \"$M\"" >> "$CFG.mon"; cat "$CFG.mon" > "$CFG"; rm -f "$CFG.mon"
+}
+start() {   # as start1, on the other screen too when there are two and the game ended at once with 1
+    setmon; start1 "$@"
+    [ "$HW_SCREENS" -ge 2 ] && [ "$RC" = 1 ] && [ "$T" -lt 20 ] || return 0
+    WAS="$MON"; MON=$((3 - MON)); say "$HW_SCREENS screens are connected: the same core again on screen $MON"; setmon; start1 "$@"
+    if [ "$RC" = 1 ] && [ "$T" -lt 20 ]; then MON="$WAS"; else echo "$MON" > "$MONFILE"; say "screen $MON works, remembered in retroarch/monitor_index"; fi
+}
+start1() {   # $1 = core, $2 = its file name
     if [ -n "$ES_CONTINUE" ]; then
         RUNCFG="$WORK/es-run.cfg"; : > "$RUNCFG"; chmod 600 "$RUNCFG"
         { cat "$CFG"; echo 'savestate_auto_save = "true"'; echo "savestate_auto_load = \"$([ -n "$LOAD" ] && echo true || echo false)\""; echo 'savestate_file_compression = "true"'; } > "$RUNCFG"

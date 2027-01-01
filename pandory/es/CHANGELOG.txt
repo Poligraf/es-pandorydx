@@ -1,5 +1,14 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
+v85  (most of it from patches by ArcadeLaoban, for boxes on HDMI)
+  - QUIT > shut down: these boxes cannot switch themselves off and only showed a black screen. Now everything is written, the card is made read-only and
+    the screen says SAFE TO UNPLUG NOW. Start switches the box on again.
+  - The power can be cut with less risk: settings are on the card within 5 s, everything after each game, and a game's own saves every 10 s (RetroArch).
+  - HDMI: the menu could hang when a game was chosen, because the box's sound program held the HDMI output. It is asked to let go of every output.
+  - HDMI: RetroArch opened the built-in screen and ended at once. With two connected screens the other one is tried, and the one that works is remembered.
+  - Select works in RetroArch on boxes whose Select buttons (and USB pads) send I and 9. hardware.txt can overrule what ES finds (see hardware.sh).
+  - Newer USB network adapters with the chip RTL8153B work.
+  - The menu no longer ends when a USB pad vanishes while it is being opened. Should it crash all the same, it starts again.
 v84
   - SCRAPER: DOWNLOAD offers PICTURES AND VIDEOS, ONLY PICTURES or ONLY VIDEOS (videos: ScreenScraper only). SCRAPE NOW can pick the games without a video.
   - Scraping changes only what it found. Before, it removed favorite marks and play counts from the games it found.

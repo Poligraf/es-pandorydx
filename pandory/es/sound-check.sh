@@ -3,7 +3,7 @@
 # Prints one line; when another program holds the card, the details go to sound.log. Usage: sound-check.sh ES_DIR LABEL
 DIR="$1"; LABEL="$2"; LOG="$DIR/sound.log"
 PROC="${SND_PROC:-/proc}"
-for F in "$PROC"/asound/card0/pcm0p/sub*/status; do
+for F in "$PROC"/asound/card0/pcm*p/sub*/status; do
     O="$(sed -n 's/^owner_pid *: *//p' "$F" 2>/dev/null)"
     [ -n "$O" ] || continue
     C="$(cat "$PROC/$O/comm" 2>/dev/null)"

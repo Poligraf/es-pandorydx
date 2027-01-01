@@ -5,8 +5,8 @@
 # sent it, and ES and every game were silent. snd_test must keep running (never end it: the stock menu needs it); it opens
 # the card again when the stock menu starts. Prints a line only when there was something to do.
 PROC="${SND_PROC:-/proc}"; BOX="${SND_BOX:-/tmp/pipes}"
-holds() {   # does snd_test have the cabinet's card open?
-    for F in "$PROC"/asound/card0/pcm0p/sub*/status; do
+holds() {   # does snd_test have the cabinet's card open? Any output counts: on HDMI boxes it can hold pcm1p, which shares the clock, and then ES hangs
+    for F in "$PROC"/asound/card0/pcm*p/sub*/status; do
         O="$(sed -n 's/^owner_pid *: *//p' "$F" 2>/dev/null)"
         [ -n "$O" ] && [ "$(cat "$PROC/$O/comm" 2>/dev/null)" = snd_test ] && return 0
     done

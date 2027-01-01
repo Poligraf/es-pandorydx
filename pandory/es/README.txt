@@ -241,7 +241,7 @@ PICTURE EFFECT
 
 CONTINUE LAST GAME
   On: quit the game (hold Start + button 4) and it goes on at that point the next time.
-  - Switching the console off at the power saves nothing: quit the game first.
+  - Switching the console off at the power does not save this point: quit the game first.
   - Off again: the game starts from the beginning, and the saved point is not used any more.
   - Every core has its own saved point. Not every core can do it (launch.log says so).
   - If a game does not start with its saved point, ES starts it from the beginning by itself.

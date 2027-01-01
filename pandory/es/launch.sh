@@ -35,7 +35,7 @@ if [ -z "$OPTIONS" ]; then
 say "env: LD=$LD_LIBRARY_PATH HOME=$HOME SDLV=$SDL_VIDEODRIVER SDLA=$SDL_AUDIODRIVER"
 say "memory before: $(grep MemAvailable /proc/meminfo)"
 # which programs hold the sound card right now (a busy card means no sound in the game)
-sndusers() { for P in /proc/[0-9]*; do ls -l "$P/fd" 2>/dev/null | grep -q '/dev/snd/pcm' && echo "$(cat "$P/comm" 2>/dev/null)($(basename "$P"))"; done | tr '\n' ' '; }
+sndusers() { for P in /proc/[0-9]*; do ls -l "$P/fd" 2>/dev/null | grep -q -E '/dev/(snd/pcm|dsp)' && echo "$(cat "$P/comm" 2>/dev/null)($(basename "$P"))"; done | tr '\n' ' '; }
 say "sound card used by: $(sndusers)"
 FREED="$(sh "$ES_DIR/sound-release.sh" 2>&1)"; [ -n "$FREED" ] && say "$FREED"
 # sound set-up of the stock menu: before EVERY game (cheap, and the stock menu may have changed it since), then what the mixer says
