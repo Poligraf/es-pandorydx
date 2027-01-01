@@ -50,16 +50,18 @@
  	std::map<std::string, Input> mNameMap;
 --- a/es-core/src/InputManager.cpp
 +++ b/es-core/src/InputManager.cpp
-@@ -259,6 +259,8 @@
+@@ -259,6 +259,10 @@
  	case SDLK_l: return "b";
  	case SDLK_2: return "start";
  	case SDLK_9: case SDLK_5: case SDLK_6: return "select";
 +	case SDLK_LCTRL: return "a";      // keyboard encoders with MAME's keys (I-PAC): buttons 1 and 2
 +	case SDLK_LALT: return "b";
++	case SDLK_RETURN: return "a";
++	case SDLK_ESCAPE: return "b";
  	default: return NULL;
  	}
  }
-@@ -333,11 +335,13 @@
+@@ -333,11 +337,13 @@
  	// A DX 5000 reports one key (J) as held from switch-on, and the console repeats a held key until another one is pressed: only real presses count
  	if(ev.type == SDL_KEYDOWN && ev.key.repeat) return;
  	static int last = -1;
@@ -75,3 +77,12 @@
  }
  
  bool InputManager::parseEvent(const SDL_Event& ev, Window* window)
+@@ -496,7 +502,7 @@
+ 	if(open)
+ 		openSetup(id, button, layout, window);
+ 	else
+-		window->setInfoPopup(new GuiInfoPopup(window, "THIS BUTTON IS NOT SET UP. ANOTHER CONTROLLER? HOLD IT FOR 2 SECONDS.", 4000));
++		window->setInfoPopup(new GuiInfoPopup(window, "THIS BUTTON IS NOT SET UP. ANOTHER CONTROLLER? HOLD IT FOR 1 SECOND.", 4000));
+ 	return true;
+ }
+ 

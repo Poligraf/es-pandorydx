@@ -4,9 +4,9 @@ v86
   - USB pads: Back + Start now ends every game and emulator. Most end with it at once, as before; for the others keep both held for a second.
     A game that has not ended 3 seconds later is stopped. Nestopia, Genesis Plus GX and Snes9x in their versions of 2027-01-02 also end with the
     cabinet's own buttons: hold Start and press button 4.
-  - Keyboard encoders with MAME's keys (I-PAC and others): Ctrl chooses in the menu, Alt goes back. A game that is chosen with Ctrl gets the keys as the
+  - Keyboard encoders with MAME's keys (I-PAC and others): Ctrl or Enter chooses in the menu, Alt or Esc goes back. A game that is chosen with Ctrl gets the keys as the
     buttons of both players; Esc quits, Tab opens the menu. A keyboard is left alone in every other game.
-  - One board for two players: hold a button of player 2 for 2 seconds in the menu, set it up, then SAVE AS PLAYER 2.
+  - One board for two players: hold a button of player 2 for a second in the menu, set it up, then SAVE AS PLAYER 2.
   - The 8BitDo Ultimate 2 no longer changes back and forth when it is plugged in. Pads that were used before work at once.
     (Ideas, and the search for the running game, by ArcadeLaoban.)
   - Arcade games in RetroArch on a picture larger than 640x480 (HDMI): fewer holes in the sound. Games in heavy.txt run without rewind there.
@@ -26,7 +26,7 @@ v83
   - USB controllers that ES does not know (adapters for old consoles, retro pads): the first button opens SET UP THE CONTROLLER, which asks for the
     12 buttons of the cabinet. They count in ES and in every game. Button 2 of the cabinet cancels. Before, such an adapter moved the menu, but
     nothing started a game. CONFIGURE INPUT opens the same setup again.
-  - Several controllers on one adapter: hold a button of the next one for 2 seconds and it is set up too, besides the first.
+  - Several controllers on one adapter: hold a button of the next one for a second and it is set up too, besides the first.
   - The public list of known pads (SDL) is included: several hundred need no setup.
   - A pad that is plugged in right after another one was pulled out is found.
 v82

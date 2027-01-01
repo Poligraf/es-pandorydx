@@ -124,7 +124,7 @@ ev(ada, EV, 326, 1); ev(ada, EV, 327, 1); time.sleep(.6); ok('... player 2 can q
 KB = list(range(1, 89)) + [97, 100] + list(range(102, 110)); enc = dev('I-PAC 2', KB, product=7); ekey = node('I-PAC 2'); time.sleep(2.3); off(); got(game); got(ekey)
 ev(two, EV, 288, 1); ev(two, EV, 288, 0); on(); ev(enc, EV, 29, 1); ev(enc, EV, 29, 0); ok('a keyboard in a game that was chosen with a pad: left alone', (got(game), got(ekey)), ([], [(29, 1), (29, 0)])); off(); got(game)
 open(W + '/how', 'w').write('keyboard\n'); on(); got(ekey)
-for a, b in {103: 103, 106: 106, 29: 30, 56: 48, 57: 46, 42: 32, 44: 18, 45: 33, 2: 2, 6: 23, 19: 104, 34: 107, 30: 37, 31: 38, 16: 50, 17: 49, 23: 24, 37: 25, 3: 3, 7: 10}.items(): ev(enc, EV, a, 1); ev(enc, EV, a, 0); ok(f'chosen with Ctrl: key {a} = key {b}', got(game), [(b, 1), (b, 0)])
+for a, b in {103: 103, 106: 106, 29: 30, 56: 48, 57: 46, 42: 32, 44: 18, 45: 33, 2: 2, 28: 2, 6: 23, 19: 104, 34: 107, 30: 37, 31: 38, 16: 50, 17: 49, 23: 24, 37: 25, 3: 3, 7: 10}.items(): ev(enc, EV, a, 1); ev(enc, EV, a, 0); ok(f'chosen with Ctrl: key {a} = key {b}', got(game), [(b, 1), (b, 0)])
 ok('... the game does not see the keyboard itself', got(ekey), []); ev(two, EV, 288, 1); ev(two, EV, 288, 0); ok('... a pad beside it is player 2', got(game), [(37, 1), (37, 0)])
 ev(enc, EV, 1, 1); time.sleep(.6); ev(enc, EV, 1, 0); ok('... Esc = quit', got(game), [(2, 1), (32, 1), (32, 0), (2, 0)]); ev(enc, EV, 15, 1); time.sleep(.6); ev(enc, EV, 15, 0); ok('... Tab = menu', got(game), [(2, 1), (3, 1), (3, 0), (2, 0)])
 off(); got(game); ev(enc, EV, 29, 1); ev(enc, EV, 29, 0); ok('back in ES: the keyboard is free', (got(game), got(ekey)), ([], [(29, 1), (29, 0)])); os.unlink(W + '/how'); fcntl.ioctl(enc, 0x5502); os.close(enc)

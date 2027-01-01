@@ -27,6 +27,13 @@ if [ ! -f "$LIBS/libavcodec.so.58" ]; then
     exit 1
 fi
 
+# X-input pads the kernel does not know by name, at once: an 8BitDo that no driver takes within about 1.5 s goes away and comes back as a Nintendo pad, again and
+# again. This one and those seen before (xinput.ids); padkeys looks for new ones every second. (ArcadeLaoban)
+if [ -w /sys/bus/usb/drivers/xpad/new_id ]; then
+    for K in 2dc8:310b $(tr -d '\r' < home/.emulationstation/xinput.ids 2>/dev/null); do
+        case "$K" in [0-9a-f][0-9a-f][0-9a-f][0-9a-f]:[0-9a-f][0-9a-f][0-9a-f][0-9a-f]) echo "${K%:*} ${K#*:} ff" > /sys/bus/usb/drivers/xpad/new_id ;; esac
+    done 2>/dev/null
+fi
 # a new card or a new part: settings, folders and RetroArch's settings are created when missing (setup.sh runs only then)
 HE=home/.emulationstation; RA="$CARD/pandory/retroarch"; NEED=""
 for F in "$HE/es_settings.cfg" "$HE/es_input.cfg" "$HE/collections.done"; do [ -f "$F" ] || NEED=1; done
@@ -215,9 +222,9 @@ while :; do
             fi
             poweroff; sleep 60; exit 0
         fi
-        # a menu that crashed is started again, at most three times in a row
+        # a menu that crashed is started again: three starts in all
         case "$CODE" in
-            132|134|135|136|139) if [ ! -f "$ES_DIR/pending" ] && [ "$CRASHES" -lt 3 ]; then
+            13[0-9]|14[0-2]|[2-9]*) if [ ! -f "$ES_DIR/pending" ] && [ "$CRASHES" -lt 2 ]; then
                 CRASHES=$((CRASHES + 1)); cat "$LOG" > "$ES_DIR/es-crash.log"; echo "the menu crashed (es-crash.log): started again" >> "$LOG"; sync; sleep 2; continue
             fi ;;
         esac
@@ -249,7 +256,7 @@ while :; do
     rm -f /tmp/es-newlist   # a list made ready during the game is the one ES opens with now
     [ -e "$ES_DIR/nosound" ] || : > /tmp/es-sound.ready   # launch.sh freed the card and set the sound up
     [ -f "$ES_DIR/hooks/onend.sh" ] && sh "$ES_DIR/hooks/onend.sh" "$SYS" "$GAME" "$GAMERC" >> "$LOG" 2>&1
-    echo "game finished, $(grep MemAvailable /proc/meminfo)" >> "$LOG"; sync; CRASHES=0
+    echo "game finished, $(grep MemAvailable /proc/meminfo)" >> "$LOG"; sync
 done
 pads TERM
 [ -n "$OLDGOV" ] && for G in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo "$OLDGOV" > "$G" 2>/dev/null; done

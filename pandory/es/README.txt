@@ -142,7 +142,7 @@ Controls in the menu
   Start while a game is starting opens its options (section 2). Player 2's keys work too. A joystick or gamepad works without setting it up:
   first stick or d-pad, A/B, Start, Select. CONFIGURE INPUT changes that. A controller with many buttons (adapters for old consoles) is asked for
   its buttons at the first press (SET UP THE CONTROLLER, button 2 of the cabinet cancels); the same setup counts in every game.
-  Another controller on the same adapter: hold one of its buttons for 2 seconds. For the second half of a board for two players: the same, then
+  Another controller on the same adapter: hold one of its buttons for a second. For the second half of a board for two players: the same, then
   SAVE AS PLAYER 2. Keyboard encoders (I-PAC ...) work without setup: Ctrl = button 1, Alt = button 2, in games MAME's keys for both players.
 
 USB pads in games (no joystick and buttons needed on the cabinet)

@@ -323,7 +323,7 @@ static void open_pad(int node)
 /* MAME's keys, which I-PAC and GP2040-CE boards send. Esc = Start + Select = quit */
 static const struct { short code, player, button; } arcade[] = {
     { KEY_UP, 0, UP }, { KEY_DOWN, 0, DOWN }, { KEY_LEFT, 0, LEFT }, { KEY_RIGHT, 0, RIGHT }, { KEY_LEFTCTRL, 0, B1 }, { KEY_LEFTALT, 0, B2 }, { KEY_SPACE, 0, B3 },
-    { KEY_LEFTSHIFT, 0, B4 }, { KEY_Z, 0, B5 }, { KEY_X, 0, B6 }, { KEY_1, 0, START }, { KEY_5, 0, SELECT }, { KEY_ESC, 0, START }, { KEY_ESC, 0, SELECT }, { KEY_TAB, 0, MENU },
+    { KEY_LEFTSHIFT, 0, B4 }, { KEY_Z, 0, B5 }, { KEY_X, 0, B6 }, { KEY_1, 0, START }, { KEY_ENTER, 0, START }, { KEY_5, 0, SELECT }, { KEY_ESC, 0, START }, { KEY_ESC, 0, SELECT }, { KEY_TAB, 0, MENU },
     { KEY_R, 1, UP }, { KEY_F, 1, DOWN }, { KEY_D, 1, LEFT }, { KEY_G, 1, RIGHT }, { KEY_A, 1, B1 }, { KEY_S, 1, B2 }, { KEY_Q, 1, B3 },
     { KEY_W, 1, B4 }, { KEY_I, 1, B5 }, { KEY_K, 1, B6 }, { KEY_2, 1, START }, { KEY_6, 1, SELECT } };
 static void open_keyboards(void)
@@ -532,7 +532,7 @@ int main(int argc, char **argv)
     if (argc > 1) { FILE *f = fopen(argv[1], "w"); if (f) { fprintf(f, "%d\n", (int)getpid()); fclose(f); } }      /* from here on signals are understood */
     for (time_t next = 0; !quit; ) {
         struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
-        if (t.tv_sec >= next) { adopt(); look_for_pads(); next = t.tv_sec + 2; }
+        if (t.tv_sec >= next) { adopt(); look_for_pads(); next = t.tv_sec + 1; }
         if (want != active) change();
         look_for_quit();
         struct pollfd f[PADS]; int n = 0, of[PADS];

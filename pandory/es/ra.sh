@@ -54,7 +54,7 @@ printf 'system_directory = "%s"\nsystemfiles_in_content_dir = "false"\n' "$CARD/
 # Every name stands in this file only once: RetroArch takes the first line of a name and ignores the others.
 SHAPE=""; ROTATE=""; TURN=""
 # Arcade games on a large picture (HDMI): more sound in reserve, and the game stays off core 0, where USB makes thousands of interrupts a second. Measured by
-# ArcadeLaoban on a Saga DX 2 Plus at 1280x720, ESPGaluda: 716 ms of holes in the sound before, 181 ms after. heavy.txt: games that do without rewind there.
+# ArcadeLaoban on a Saga DX 2 Plus at 1280x720, ESPGaluda: 716 ms of holes in the sound before, 181 ms after. The resampler stays CC. heavy.txt: games that do without rewind there.
 FAST=""; HEAVY=""; PIN=""
 case " $*" in *" fba"*|*" fbneo"*|*" mame"*)
     FAST="$HW_BIG"; ROTATE=1; SHAPE="$(cat "$RA/retroarch.cfg" "$RA/retroarch.overrides.cfg" 2>/dev/null | sed -n 's/^aspect_ratio_index = "\(.*\)"/\1/p' | tail -n 1)"
