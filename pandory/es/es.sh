@@ -156,12 +156,13 @@ fi
 PADPID=/tmp/es-padkeys.pid; rm -f "$PADPID" /tmp/es-pad
 if [ -f "$ES_DIR/padhold.ko" ] && [ ! -d /sys/module/padhold ]; then insmod "$ES_DIR/padhold.ko" >> "$LOG" 2>&1 || echo "padkeys: padhold.ko does not fit this console: held buttons count as taps" >> "$LOG"; fi
 # which button is which: CONFIGURE INPUT (es_input.cfg), else the list of known pads
-PADKEYS_CFG="$ES_DIR/$HE/es_input.cfg"; PADKEYS_DB="$ES_DIR/gamecontrollerdb.txt"; export PADKEYS_CFG PADKEYS_DB
+PADKEYS_CFG="$ES_DIR/$HE/es_input.cfg"; PADKEYS_DB="$ES_DIR/gamecontrollerdb.txt"; 
+PADKEYS_HOW="$ES_DIR/$HE/padplayer"; PADKEYS_IDS="$ES_DIR/$HE/xinput.ids"; export PADKEYS_CFG PADKEYS_DB PADKEYS_HOW PADKEYS_IDS
 [ -x "$ES_DIR/padkeys" ] && { "$ES_DIR/padkeys" "$PADPID" >> "$LOG" 2>&1 & }
 pads() { read -r PP 2>/dev/null < "$PADPID" && kill "-$1" "$PP" 2>/dev/null; }
 pads_game() {      # $1 = the game, $2 = it was started by START AT BOOT: then what counted for the last chosen game
     F="$ES_DIR/$HE/padplayer"
-    if [ -z "$2" ]; then if [ -e /tmp/es-pad ]; then [ -e "$F" ] || : > "$F"; elif [ -e "$F" ]; then rm -f "$F"; fi; fi
+    if [ -z "$2" ]; then if [ -e /tmp/es-pad ]; then cmp -s /tmp/es-pad "$F" || cat /tmp/es-pad > "$F"; elif [ -e "$F" ]; then rm -f "$F"; fi; fi
     [ -e "$F" ] || return
     grep -qxF "$(basename "$1")" "$ES_DIR/pads.txt" 2>/dev/null && { echo "pads: left to the port" >> "$LOG"; return; }
     pads USR1

@@ -43,8 +43,8 @@ for d, v, p, c, s, r, drv in (('1-1', '2dc8', '310a', 'ff', '5d', '01', 0), ('1-
     open(i + '/bInterfaceNumber', 'w').write('00\n'); [os.mkdir(f'{i}/{x}') for x in ('ep_02', 'ep_82')]; os.makedirs(W + '/bus/001', exist_ok=True); open(f'{W}/bus/001/{int(d[-1] + "0"):03d}', 'w')
     if drv: os.mkdir(i + '/driver')
 os.makedirs(U + '/drivers/xpad'); os.mkfifo(U + '/drivers/xpad/new_id'); ids = os.open(U + '/drivers/xpad/new_id', os.O_RDWR | os.O_NONBLOCK)
-log = open(W + '/padkeys.log', 'w'); h = subprocess.Popen([P, '/tmp/pid'], stderr=log, env=dict(os.environ, PADKEYS_USB=U, PADKEYS_BUS=W + '/bus', PADKEYS_DB=W + '/db', PADKEYS_CFG=W + '/cfg', LD_PRELOAD=sys.argv[3], USBLOG=W + '/usblog')); time.sleep(1)
-ok('unknown XInput pads are given to the driver, nothing else is', sorted(os.read(ids, 200).decode().split('\n')[:-1]), ['045e 0b12', '2dc8 310a']); calls = open(W + '/usblog').read().split('\n'); want_ = lambda n, extra: [f'{n} disconnect 0', f'{n} claim 0', f'{n} send ep 2: 05 20 00 01 00'] + extra + [f'{n} release 0', f'{n} connect 0']
+open(W + '/ids', 'w').write('rubbish\n1234:abcd\n'); log = open(W + '/padkeys.log', 'w'); h = subprocess.Popen([P, '/tmp/pid'], stderr=log, env=dict(os.environ, PADKEYS_USB=U, PADKEYS_BUS=W + '/bus', PADKEYS_DB=W + '/db', PADKEYS_CFG=W + '/cfg', PADKEYS_IDS=W + '/ids', PADKEYS_HOW=W + '/how', LD_PRELOAD=sys.argv[3], USBLOG=W + '/usblog')); time.sleep(1)
+ok('unknown XInput pads are given to the driver, nothing else is', sorted(os.read(ids, 200).decode().split('\n')[:-1]), ['045e 0b12 ff', '1234 abcd ff', '2dc8 310a ff', '2dc8 310b ff']); ok('... and the new ones are remembered', sorted(open(W + '/ids').read().split()), ['045e:0b12', '1234:abcd', '2dc8:310a', 'rubbish']); calls = open(W + '/usblog').read().split('\n'); want_ = lambda n, extra: [f'{n} disconnect 0', f'{n} claim 0', f'{n} send ep 2: 05 20 00 01 00'] + extra + [f'{n} release 0', f'{n} connect 0']
 for n, what, extra in (('040', 'Series pad', []), ('050', 'One S pad', ['050 send ep 2: 05 20 01 0f 06'])): ok(f'{what}: taken, woken up, given back, once', [c for c in calls if c.startswith(n)], want_(n, extra))
 ok('360 pads and other sticks are left alone', [c for c in calls if c[:3] in ('010', '020', '030')], [])
 ok('its pid file', open('/tmp/pid').read().strip(), str(h.pid))
@@ -97,6 +97,37 @@ off(); got(game); cfg = open(W + '/cfg', 'w'); cfg.write(f"""<?xml version="1.0"
 for a, b in {272: 30, 335: 106, 308: 2}.items(): ev(ada, EV, a, 1); ev(ada, EV, a, 0); ok(f'set up in ES: button {a} = key {b}', got(game), [(b, 1), (b, 0)])
 ev(ada, EV, 309, 1); ev(ada, EV, 309, 0); ok('... wins over the list', got(game), []); ev(ada, ABS, 1, 0); ev(ada, ABS, 1, 128); ok('... up', got(game), [(103, 1), (103, 0)])
 off(); on(); ev(ada, EV, 308, 1); off(); ev(ada, EV, 308, 0); got(game); ev(ada, EV, 308, 1); on(); ok('... Start held for GAME OPTIONS reaches the game', got(game), [(2, 1)]); ev(ada, EV, 308, 0); ok('... and is let go', got(game), [(2, 0)])
+# ---- games that do not know Start + button 4: Back + Start held ends them; the normal keys are not touched
+os.makedirs(W + '/g', exist_ok=True); open(W + '/g/launch.sh', 'w').write('sh "$(dirname "$0")/ra.sh" "$1"; echo "ended $?" > "$(dirname "$0")/end"\n'); open(W + '/g/ra.sh', 'w').write('python3 "$(dirname "$0")/game.py" "$1"; exit $?\n')
+open(W + '/g/game.py', 'w').write('import signal, sys, time\nif sys.argv[1] == "hangs": signal.signal(signal.SIGTERM, signal.SIG_IGN)\nif sys.argv[1] == "saves": signal.signal(signal.SIGTERM, lambda *a: (time.sleep(3), sys.exit(0)))\ntime.sleep(60)\n')
+other = subprocess.Popen(['python3', W + '/g/game.py', 'other'])
+def play(kind): (os.path.exists(W + '/g/end') and os.unlink(W + '/g/end')); return subprocess.Popen(['sh', W + '/g/launch.sh', kind])
+def ended(s):
+    for _ in range(int(s * 10)):
+        if os.path.exists(W + '/g/end'): time.sleep(.05); return open(W + '/g/end').read().strip()
+        time.sleep(.1)
+    return 'runs'
+def both(v): ev(two, EV, 296, v); ev(two, EV, 297, v)
+off(); ev(two, EV, 288, 1); ev(two, EV, 288, 0); on(); got(game)
+play('plain'); time.sleep(.5); both(1); time.sleep(1); both(0); ok('Back + Start, short: the game gets Start + button 4 and goes on', (got(game), ended(2)), ([(10, 1), (10, 0), (3, 1), (32, 1), (32, 0), (3, 0)] if False else [(23, 1), (23, 0), (2, 1), (32, 1), (32, 0), (2, 0)], 'runs'))
+both(1); ok('... held: it is asked to end', ended(4), 'ended 143'); both(0); got(game)
+play('saves'); time.sleep(.5); both(1); ok('a game that saves first has the time for it', ended(8), 'ended 0'); both(0); got(game)
+play('hangs'); time.sleep(.5); both(1); time.sleep(3); both(0); ok('a game that hangs is not stopped at once', ended(4), 'runs'); ok('... but 10 s later', ended(8), 'ended 137'); ok('other programs go on', other.poll(), None) if other.poll() is not None else ok('other programs go on', True); other.kill(); got(game)
+# ---- a board for two players on one plug
+off(); got(game); c = open(W + '/cfg').read().replace('name="start" type="button" id="4" value="1" />', 'name="start" type="button" id="4" value="1" />\n\t\t<input name="a#p2" type="button" id="20" value="1" />\n\t\t<input name="left#p2" type="button" id="21" value="1" />\n\t\t<input name="start#p2" type="button" id="22" value="1" />\n\t\t<input name="select#p2" type="button" id="23" value="1" />'); open(W + '/cfg', 'w').write(c)
+ev(ada, EV, 272, 1); ev(ada, EV, 272, 0); on(); got(game)
+for a, b in {272: 30, 324: 37, 325: 102, 326: 3, 327: 10}.items(): ev(ada, EV, a, 1); ev(ada, EV, a, 0); ok(f'board for two: button {a} = key {b}', got(game), [(b, 1), (b, 0)])
+ev(ada, EV, 272, 1); ev(ada, EV, 324, 1); ev(ada, EV, 272, 0); ok('board for two: both at once', got(game), [(30, 1), (37, 1), (30, 0)]); ev(ada, EV, 324, 0); got(game)
+ev(two, EV, 288, 1); ev(two, EV, 288, 0); ok('... no third player beside it', got(game), [])
+ev(ada, EV, 326, 1); ev(ada, EV, 327, 1); time.sleep(.6); ok('... player 2 can quit too', got(game)[-4:], [(2, 1), (32, 1), (32, 0), (2, 0)]); ev(ada, EV, 326, 0); ev(ada, EV, 327, 0); got(game)
+# ---- keyboard encoders
+KB = list(range(1, 89)) + [97, 100] + list(range(102, 110)); enc = dev('I-PAC 2', KB, product=7); ekey = node('I-PAC 2'); time.sleep(2.3); off(); got(game); got(ekey)
+ev(two, EV, 288, 1); ev(two, EV, 288, 0); on(); ev(enc, EV, 29, 1); ev(enc, EV, 29, 0); ok('a keyboard in a game that was chosen with a pad: left alone', (got(game), got(ekey)), ([], [(29, 1), (29, 0)])); off(); got(game)
+open(W + '/how', 'w').write('keyboard\n'); on(); got(ekey)
+for a, b in {103: 103, 106: 106, 29: 30, 56: 48, 57: 46, 42: 32, 44: 18, 45: 33, 2: 2, 6: 23, 19: 104, 34: 107, 30: 37, 31: 38, 16: 50, 17: 49, 23: 24, 37: 25, 3: 3, 7: 10}.items(): ev(enc, EV, a, 1); ev(enc, EV, a, 0); ok(f'chosen with Ctrl: key {a} = key {b}', got(game), [(b, 1), (b, 0)])
+ok('... the game does not see the keyboard itself', got(ekey), []); ev(two, EV, 288, 1); ev(two, EV, 288, 0); ok('... a pad beside it is player 2', got(game), [(37, 1), (37, 0)])
+ev(enc, EV, 1, 1); time.sleep(.6); ev(enc, EV, 1, 0); ok('... Esc = quit', got(game), [(2, 1), (32, 1), (32, 0), (2, 0)]); ev(enc, EV, 15, 1); time.sleep(.6); ev(enc, EV, 15, 0); ok('... Tab = menu', got(game), [(2, 1), (3, 1), (3, 0), (2, 0)])
+off(); got(game); ev(enc, EV, 29, 1); ev(enc, EV, 29, 0); ok('back in ES: the keyboard is free', (got(game), got(ekey)), ([], [(29, 1), (29, 0)])); os.unlink(W + '/how'); fcntl.ioctl(enc, 0x5502); os.close(enc)
 fcntl.ioctl(ada, 0x5502); os.close(ada); time.sleep(.3); off(); got(game); ev(two, EV, 288, 1); ev(two, EV, 288, 0); on(); got(game)
 ev(two, EV, 288, 1); got(game); h.terminate(); ok('ends at once', h.wait(3), 0); ok('... and leaves nothing pressed', got(game), [(30, 0)]); ok('pid file gone', not os.path.exists('/tmp/pid'))
 ok('no error of the sanitizer', 'runtime error' not in open(W + '/padkeys.log').read())
@@ -127,5 +158,5 @@ cat > $W/init.sh <<X
 #!/bin/bash
 export PATH=/usr/bin:/usr/sbin; mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs d /dev; mount -t tmpfs t /tmp; mkdir -p $W/out; mount -t tmpfs t2 $W/out; python3 $W/t.py $W/out $P $W/usb.so 2>&1; sed 's/^/LOG /' $W/out/padkeys.log; echo o > /proc/sysrq-trigger; sleep 5
 X
-mkdir -p $W/out; chmod 755 $W/init.sh; timeout 55 $UML mem=256M root=/dev/root rootfstype=hostfs rootflags=/ ro init=$W/init.sh con=null con0=fd:0,fd:1 quiet < /dev/null > $W/run.txt 2>&1
+mkdir -p $W/out; chmod 755 $W/init.sh; timeout 100 $UML mem=256M root=/dev/root rootfstype=hostfs rootflags=/ ro init=$W/init.sh con=null con0=fd:0,fd:1 quiet < /dev/null > $W/run.txt 2>&1
 grep -E "RESULT|Traceback|Error" $W/run.txt | sed 's/^RESULT //'; grep -q "RESULT ok .*pid file gone" $W/run.txt && ! grep -qE "RESULT FAIL|Traceback" $W/run.txt

@@ -1,0 +1,77 @@
+--- a/es-core/src/guis/GuiInputConfig.cpp
++++ b/es-core/src/guis/GuiInputConfig.cpp
+@@ -180,6 +180,20 @@
+ 	buttons.push_back(std::make_shared<ButtonComponent>(mWindow, "SAVE", "save", [okFunction] {
+ 		okFunction();
+ 	}));
++	// another layout on the same plug: one more pad of player 1, or the other half of a board for two players
++	Input second;
++	if(!mSuffix.empty() && !target->getInputByName("a#p2", &second))
++		buttons.push_back(std::make_shared<ButtonComponent>(mWindow, "SAVE AS PLAYER 2", "save", [this, okFunction] {
++			for(int i = 0; i < inputCount; i++)
++			{
++				const std::string name = GUI_INPUT_CONFIG_LIST[i].name;
++				Input in;
++				if(!mTargetConfig->getInputByName(name + mSuffix, &in)) continue;
++				mTargetConfig->unmapInput(name + mSuffix);
++				mTargetConfig->mapInput(name + "#p2", in);
++			}
++			okFunction();
++		}));
+ 	mButtonGrid = makeButtonGrid(mWindow, buttons);
+ 	mGrid.setEntry(mButtonGrid, Vector2i(0, 6), true, false);
+ 
+--- a/es-core/src/InputConfig.cpp
++++ b/es-core/src/InputConfig.cpp
+@@ -83,9 +83,13 @@
+ bool InputConfig::isMappedTo(const std::string& name, Input input)
+ {
+ 	if(name.find('#') == std::string::npos)
++	{
++		if(isMappedTo(name + "#p2", input))
++			return true;
+ 		for(int i = 2; i <= LAYOUTS; i++)
+ 			if(isMappedTo(name + "#" + std::to_string(i), input))
+ 				return true;
++	}
+ 
+ 	Input comp;
+ 	if(!getInputByName(name, &comp))
+--- a/es-core/src/InputConfig.h
++++ b/es-core/src/InputConfig.h
+@@ -126,7 +126,7 @@
+ 	void writeToXML(pugi::xml_node& parent);
+ 
+ 	bool isConfigured();
+-	static const int LAYOUTS = 4;   // Pandory: an adapter can have several pads: "a", "a#2", "a#3", "a#4"
++	static const int LAYOUTS = 4;   // Pandory: an adapter can have several pads: "a", "a#2", "a#3", "a#4"; "a#p2" = player 2 of a board for two
+ 
+ private:
+ 	std::map<std::string, Input> mNameMap;
+--- a/es-core/src/InputManager.cpp
++++ b/es-core/src/InputManager.cpp
+@@ -259,6 +259,8 @@
+ 	case SDLK_l: return "b";
+ 	case SDLK_2: return "start";
+ 	case SDLK_9: case SDLK_5: case SDLK_6: return "select";
++	case SDLK_LCTRL: return "a";      // keyboard encoders with MAME's keys (I-PAC): buttons 1 and 2
++	case SDLK_LALT: return "b";
+ 	default: return NULL;
+ 	}
+ }
+@@ -333,11 +335,13 @@
+ 	// A DX 5000 reports one key (J) as held from switch-on, and the console repeats a held key until another one is pressed: only real presses count
+ 	if(ev.type == SDL_KEYDOWN && ev.key.repeat) return;
+ 	static int last = -1;
+-	const int pad = ev.type == SDL_JOYBUTTONDOWN || ev.type == SDL_CONTROLLERBUTTONDOWN ? 1 : ev.type == SDL_KEYDOWN ? 0 : last;
++	// 2 = an arcade key of a keyboard encoder: then the game gets its keys as the cabinet's buttons (padkeys)
++	const int pad = ev.type == SDL_JOYBUTTONDOWN || ev.type == SDL_CONTROLLERBUTTONDOWN ? 1 : ev.type == SDL_KEYDOWN ?
++		(ev.key.keysym.sym == SDLK_LCTRL || ev.key.keysym.sym == SDLK_LALT ? 2 : 0) : last;
+ 	if(pad == last) return;
+ 	last = pad;
+ 	if(!pad) unlink("/tmp/es-pad");
+-	else if(FILE* f = fopen("/tmp/es-pad", "w")) fclose(f);
++	else if(FILE* f = fopen("/tmp/es-pad", "w")) { fputs(pad == 2 ? "keyboard\n" : "pad\n", f); fclose(f); }
+ }
+ 
+ bool InputManager::parseEvent(const SDL_Event& ev, Window* window)

@@ -142,12 +142,14 @@ Controls in the menu
   Start while a game is starting opens its options (section 2). Player 2's keys work too. A joystick or gamepad works without setting it up:
   first stick or d-pad, A/B, Start, Select. CONFIGURE INPUT changes that. A controller with many buttons (adapters for old consoles) is asked for
   its buttons at the first press (SET UP THE CONTROLLER, button 2 of the cabinet cancels); the same setup counts in every game.
-  Another controller on the same adapter: hold one of its buttons for 2 seconds.
+  Another controller on the same adapter: hold one of its buttons for 2 seconds. For the second half of a board for two players: the same, then
+  SAVE AS PLAYER 2. Keyboard encoders (I-PAC ...) work without setup: Ctrl = button 1, Alt = button 2, in games MAME's keys for both players.
 
 USB pads in games (no joystick and buttons needed on the cabinet)
   Choose the game WITH the pad: it is player 1, a second pad player 2. It presses the cabinet's buttons, so it works in every
   game and port:  cross or left stick = joystick,  A B X Y LB RB = buttons 1 to 6,  Start = Start,  Back = Select.
-  QUIT THE GAME: Back + Start together (the same as holding Start and pressing button 4).
+  QUIT THE GAME: Back + Start together (the same as holding Start and pressing button 4). If the game does not end, keep both
+  held for 3 seconds: that ends every game, except in the ports of pads.txt.
   MENU of RetroArch and MAME: the middle button (Xbox, Home), the same as Start 1 + Start 2. Ports with other keys for these do not react.
   Choose the game with the cabinet's buttons and the pads stay pads (players 3 and 4 in the games that have them).
   Xbox 360, Xbox One, Xbox Series and other XInput pads (8BitDo ...) on a USB cable. Not: Bluetooth, the wireless adapter of
