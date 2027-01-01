@@ -7,6 +7,8 @@
       After SIGUSR2 (back in ES) the pads are free again.
       A single pad has no second Start, so it has shortcuts of its own in a game:  the middle button (Xbox, Home) = Start 1 + Start 2, the menu of
       RetroArch, MAME and many ports;  Back + Start together = Start held + button 4, which quits.
+   Which button is which: first what was set up in ES (CONFIGURE INPUT, es_input.cfg: $PADKEYS_CFG), then the list of known pads (gamecontrollerdb.txt:
+   $PADKEYS_DB), else the usual order of USB pads. Both files count buttons the way SDL 2.0.7 does.
    Without the module padhold (padhold/) a held button only counts as a tap on most consoles.
    Build: arm-linux-gnueabihf-gcc -O2 -s -o padkeys padkeys.c      padkeys [PIDFILE]      Test: tests/padkeys_test.sh */
 #include <dirent.h>
@@ -26,7 +28,7 @@
 #define PADS 4
 #define BITS(n) ((n) / (8 * sizeof(long)) + 1)
 #define HAS(a, b) ((a)[(b) / (8 * sizeof(long))] >> ((b) % (8 * sizeof(long))) & 1)
-enum { UP, DOWN, LEFT, RIGHT, B1, B2, B3, B4, B5, B6, START, SELECT, NKEYS };
+enum { UP, DOWN, LEFT, RIGHT, B1, B2, B3, B4, B5, B6, START, SELECT, NKEYS, MENU = NKEYS };
 /* the cabinet's keys (linux/input.h codes): arrows, A-F, 1, I and for player 2 PageUp PageDown Home End, K-P, 2, 9 */
 static const unsigned short keys[2][NKEYS] = {
     { KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_A, KEY_B, KEY_C, KEY_D, KEY_E, KEY_F, KEY_1, KEY_I },
@@ -36,6 +38,8 @@ struct pad {
     int first, count;                           /* plain HID pads: code of button 1, how many; XInput pads: first = 0 */
     struct { int lo, hi; } axis[4];             /* ABS_X, ABS_Y, ABS_HAT0X, ABS_HAT0Y: below lo / above hi counts as pressed */
     unsigned stick, hat, dpad, buttons, sent;   /* bits of the enum above */
+    struct entry { int type, code, sign, what, lo, hi; } map[64];     /* from a file: EV_KEY or EV_ABS, its code, -1 or 1 for an axis, a value of the enum */
+    int maps; unsigned long long on;                    /* on: which entries are pressed */
     int dead;                                   /* after a shortcut: nothing counts until all buttons are let go */
 };
 static struct pad pads[PADS];
@@ -75,7 +79,10 @@ static void shortcut(struct pad *p, int first, int second)
     send_state(p, 0);
     nap(60); key(first, 1); nap(180); key(second, 1); nap(120); key(second, 0); nap(60); key(first, 0);
 }
-static unsigned state_of(const struct pad *p) { return p->stick | p->hat | p->dpad | p->buttons; }
+static unsigned mapped(const struct pad *p) { unsigned s = 0; for (int i = 0; i < p->maps; i++) if (p->on >> i & 1) s |= 1u << p->map[i].what; return s; }
+static unsigned state_of(const struct pad *p) { return (p->stick | p->hat | p->dpad | p->buttons | mapped(p)) & ~(1u << MENU); }
+/* all of the pad's buttons, without its directions */
+static unsigned pressed(const struct pad *p) { return (p->buttons | mapped(p)) & ~(1u << UP | 1u << DOWN | 1u << LEFT | 1u << RIGHT); }
 
 static int button_of(const struct pad *p, int code)      /* an enum value, or -1 */
 {
@@ -94,8 +101,19 @@ static int button_of(const struct pad *p, int code)      /* an enum value, or -1
 static unsigned axis_bits(const struct pad *p, int a, int v, int neg, int pos) { return v < p->axis[a].lo ? 1u << neg : v > p->axis[a].hi ? 1u << pos : 0; }
 static void event(struct pad *p, const struct input_event *e)
 {
-    if (e->type == EV_KEY) {
-        if (e->code == BTN_MODE && active && p->player >= 0) { if (e->value == 1) { shortcut(p, KEY_1, KEY_2); p->dead = p->buttons != 0; } return; }
+    int mine = 0;
+    for (int i = 0; i < p->maps; i++) {
+        const struct entry *m = &p->map[i];
+        if (m->type != e->type || m->code != e->code) continue;
+        mine = 1;
+        const int down = m->type == EV_KEY ? e->value != 0 : m->sign < 0 ? e->value < m->lo : e->value > m->hi, was = p->on >> i & 1;
+        p->on = down ? p->on | 1ull << i : p->on & ~(1ull << i);
+        if (m->what == MENU && down && !was && active && p->player >= 0) { shortcut(p, KEY_1, KEY_2); p->dead = 1; return; }
+    }
+    if (mine) {}
+    else if (e->type == EV_KEY) {
+        if (p->maps && e->code != BTN_MODE && !(e->code >= BTN_DPAD_UP && e->code <= BTN_DPAD_RIGHT)) return;      /* a button the file does not name does nothing */
+        if (e->code == BTN_MODE && active && p->player >= 0) { if (e->value == 1) { shortcut(p, KEY_1, KEY_2); p->dead = pressed(p) != 0; } return; }
         int b = button_of(p, e->code);
         if (b < 0 || e->value == 2) return;
         unsigned *w = b <= RIGHT ? &p->dpad : &p->buttons;
@@ -110,14 +128,16 @@ static void event(struct pad *p, const struct input_event *e)
         }
     } else return;
     const unsigned both = 1u << START | 1u << SELECT;
-    if (active && p->player >= 0 && !p->dead && (p->buttons & both) == both) { p->dead = 1; shortcut(p, KEY_1, KEY_D); return; }
-    if (p->dead) { if (p->buttons) return; p->dead = 0; }
+    if (active && p->player >= 0 && !p->dead && (pressed(p) & both) == both) { p->dead = 1; shortcut(p, KEY_1, KEY_D); return; }
+    if (p->dead) { if (pressed(p)) return; p->dead = 0; }
     if (!active) { if (state_of(p)) last = p - pads; }      /* in ES: the pad that is being used */
     else if (e->type == EV_KEY || state_of(p) != p->sent) send_state(p, state_of(p));
 }
 
+static unsigned char seen[256];      /* nodes looked at; forgotten when they are gone */
 static void drop(struct pad *p)
 {
+    seen[p->node & 255] = 0;      /* another pad that is plugged in at once gets the same number */
     send_state(p, 0);
     close(p->fd); p->fd = -1;
     if (last == p - pads) last = -1;
@@ -136,8 +156,118 @@ static void take(struct pad *p)      /* the pad becomes a player's buttons */
     if (ioctl(p->fd, EVIOCGRAB, 1) < 0) fprintf(stderr, "padkeys: event%d cannot be had alone: %s\n", p->node, strerror(errno));
     p->sent = 0;
     /* the press that chose the game does not reach it; only Start, held for GAME OPTIONS, does */
-    if (p->buttons >> START & 1) { key(keys[p->player][START], 1); p->sent = 1u << START; }
+    if (pressed(p) >> START & 1) { key(keys[p->player][START], 1); p->sent = 1u << START; }
     fprintf(stderr, "padkeys: event%d is player %d\n", p->node, p->player + 1);
+}
+/* ---- the files ---- */
+static int axis_range(int fd, int code, int *lo, int *hi)
+{
+    struct input_absinfo in = { 0 };
+    *lo = -(1 << 30); *hi = 1 << 30;
+    if (ioctl(fd, EVIOCGABS(code), &in) < 0 || in.maximum <= in.minimum) return 0;
+    const int range = in.maximum - in.minimum;
+    *lo = in.minimum + (range + 3) / 4; *hi = in.maximum - (range + 3) / 4;      /* a cross is -1, 0, 1 */
+    return 1;
+}
+/* the same pad? Newer SDLs put a checksum of the name into the bytes 2 and 3 */
+static int same_guid(const char *a, const char *b) { return !strncasecmp(a, b, 4) && strlen(a) >= 32 && !strncasecmp(a + 8, b + 8, 24); }
+struct device { unsigned long k[BITS(KEY_MAX)], a[BITS(ABS_MAX)]; char guid[33]; };
+/* SDL's numbers -> the kernel's codes, or -1. SDL counts the buttons from BTN_JOYSTICK on and then all below it, and the axes without the hats. */
+static int sdl_button(const struct device *d, int n)
+{
+    for (int c = BTN_JOYSTICK; c < KEY_MAX; c++) if (HAS(d->k, c) && n-- == 0) return c;
+    for (int c = 0; c < BTN_JOYSTICK; c++) if (HAS(d->k, c) && n-- == 0) return c;
+    return -1;
+}
+static int sdl_axis(const struct device *d, int n)
+{
+    for (int c = 0; c < ABS_MAX; c++) { if (c == ABS_HAT0X) { c = ABS_HAT3Y; continue; } if (HAS(d->a, c) && n-- == 0) return c; }
+    return -1;
+}
+static int sdl_hat(const struct device *d, int n)
+{
+    for (int c = ABS_HAT0X; c <= ABS_HAT3Y; c += 2) if ((HAS(d->a, c) || HAS(d->a, c + 1)) && n-- == 0) return c;
+    return -1;
+}
+static void add(struct pad *p, int type, int code, int sign, int what)
+{
+    if (code < 0 || p->maps == (int)(sizeof p->map / sizeof *p->map)) return;
+    struct entry *m = &p->map[p->maps];
+    m->type = type; m->code = code; m->sign = sign; m->what = what; m->lo = m->hi = 0;
+    if (type == EV_ABS && !axis_range(p->fd, code, &m->lo, &m->hi)) return;
+    p->maps++;
+}
+/* kind b, a, h; n = its number; v = the direction of an axis or the value of a hat (1 up, 2 right, 4 down, 8 left) */
+static void add_sdl(struct pad *p, const struct device *d, int kind, int n, int v, int what)
+{
+    if (kind == 'b') add(p, EV_KEY, sdl_button(d, n), 1, what);
+    else if (kind == 'a') add(p, EV_ABS, sdl_axis(d, n), v < 0 ? -1 : 1, what);
+    else if (kind == 'h') { const int c = sdl_hat(d, n); if (c >= 0) add(p, EV_ABS, v == 1 || v == 4 ? c + 1 : c, v == 1 || v == 8 ? -1 : 1, what); }
+}
+static int attribute(const char *line, const char *name, char *out, size_t size)
+{
+    char find[32]; snprintf(find, sizeof find, " %s=\"", name);
+    const char *s = strstr(line, find), *e;
+    if (!s || !(e = strchr(s += strlen(find), '"')) || (size_t)(e - s) >= size) return 0;
+    memcpy(out, s, e - s); out[e - s] = 0;
+    return 1;
+}
+static void from_es(struct pad *p, const struct device *d)      /* es_input.cfg: one element a line */
+{
+    static const struct { const char *name; int what; } names[] = { { "up", UP }, { "down", DOWN }, { "left", LEFT }, { "right", RIGHT }, { "start", START }, { "select", SELECT },
+        { "a", B1 }, { "b", B2 }, { "x", B3 }, { "y", B4 }, { "leftshoulder", B5 }, { "rightshoulder", B6 }, { "pageup", B5 }, { "pagedown", B6 },
+        { "leftanalogup", UP }, { "leftanalogdown", DOWN }, { "leftanalogleft", LEFT }, { "leftanalogright", RIGHT } };
+    const char *file = getenv("PADKEYS_CFG"); char line[512], v[64], name[32], type[16], id[16]; int in = 0;
+    FILE *f = file ? fopen(file, "r") : NULL;
+    while (f && fgets(line, sizeof line, f)) {
+        if (strstr(line, "<inputConfig")) in = attribute(line, "deviceGUID", v, sizeof v) && same_guid(v, d->guid);
+        else if (strstr(line, "</inputConfig")) in = 0;
+        else if (in && strstr(line, "<input ") && attribute(line, "name", name, sizeof name) && attribute(line, "type", type, sizeof type) && attribute(line, "id", id, sizeof id) && attribute(line, "value", v, sizeof v))
+            for (size_t i = (name[strcspn(name, "#")] = 0); i < sizeof names / sizeof *names; i++)      /* a#2 = a of another pad on the same adapter */
+                if (!strcmp(names[i].name, name)) add_sdl(p, d, !strcmp(type, "button") ? 'b' : !strcmp(type, "axis") ? 'a' : !strcmp(type, "hat") ? 'h' : 0, atoi(id), atoi(v), names[i].what);
+    }
+    if (f) fclose(f);
+}
+static void from_db(struct pad *p, const struct device *d)      /* GUID,name,a:b0,dpup:h0.1,leftx:a0,...,platform:Linux, */
+{
+    static const struct { const char *name; int what, other; } names[] = { { "a", B1, -1 }, { "b", B2, -1 }, { "x", B3, -1 }, { "y", B4, -1 }, { "leftshoulder", B5, -1 }, { "rightshoulder", B6, -1 },
+        { "start", START, -1 }, { "back", SELECT, -1 }, { "guide", MENU, -1 }, { "dpup", UP, -1 }, { "dpdown", DOWN, -1 }, { "dpleft", LEFT, -1 }, { "dpright", RIGHT, -1 },
+        { "leftx", LEFT, RIGHT }, { "lefty", UP, DOWN } };
+    const char *file = getenv("PADKEYS_DB"); char line[2048];
+    FILE *f = file ? fopen(file, "r") : NULL;
+    while (f && !p->maps && fgets(line, sizeof line, f)) {
+        if (!same_guid(line, d->guid) || line[32] != ',' || !(strstr(line, "platform:Linux") || !strstr(line, "platform:"))) continue;
+        char *save, *t = strtok_r(line, ",\r\n", &save); t = strtok_r(NULL, ",\r\n", &save);
+        while ((t = strtok_r(NULL, ",\r\n", &save))) {
+            char *v = strchr(t, ':'); int n = 0, h = 0, sign = 0;
+            if (!v) continue;
+            *v++ = 0;
+            if (*v == '+' || *v == '-') sign = *v++ == '-' ? -1 : 1;
+            const int kind = *v; if (sscanf(v + 1, "%d.%d", &n, &h) < 1) continue;
+            const int flip = strchr(v, '~') ? -1 : 1;
+            for (size_t i = 0; i < sizeof names / sizeof *names; i++) {
+                if (strcmp(names[i].name, t)) continue;
+                if (names[i].other >= 0) { if (kind == 'a' && !sign) { add_sdl(p, d, 'a', n, -flip, names[i].what); add_sdl(p, d, 'a', n, flip, names[i].other); } }
+                else add_sdl(p, d, kind, n, kind == 'h' ? h : (sign ? sign : 1) * flip, names[i].what);
+            }
+        }
+    }
+    if (f) fclose(f);
+}
+static void read_maps(struct pad *p, const char *name)
+{
+    struct device d; struct input_id id; const int had = p->maps; const unsigned long long on = p->on; struct entry old[64]; memcpy(old, p->map, sizeof old); memset(p->map, 0, sizeof p->map);
+    memset(&d, 0, sizeof d); memset(&id, 0, sizeof id);
+    ioctl(p->fd, EVIOCGBIT(EV_KEY, sizeof d.k), d.k); ioctl(p->fd, EVIOCGBIT(EV_ABS, sizeof d.a), d.a); ioctl(p->fd, EVIOCGID, &id);
+    const unsigned short w[8] = { id.bustype, 0, id.vendor, 0, id.product, 0, id.version, 0 };
+    if (id.vendor && id.product) for (int i = 0; i < 8; i++) sprintf(d.guid + i * 4, "%02x%02x", w[i] & 255, w[i] >> 8);
+    else { unsigned char b[16] = { 0 }; b[0] = id.bustype & 255; b[1] = id.bustype >> 8; strncpy((char *)b + 4, name, 11); for (int i = 0; i < 16; i++) sprintf(d.guid + i * 2, "%02x", b[i]); }
+    p->maps = 0; p->on = 0;
+    from_es(p, &d); const int es = p->maps;
+    /* XInput pads are known without a list */
+    if (!es && p->first) from_db(p, &d);
+    if (p->maps == had && !memcmp(old, p->map, sizeof old)) { p->on = on; return; }      /* read again, nothing new: what is held stays held */
+    fprintf(stderr, "padkeys: event%d: buttons %s (%s)\n", p->node, es ? "as set up in ES" : p->maps ? "from the list of known pads" : "in the usual order", d.guid);
 }
 static void open_pad(int node)
 {
@@ -159,16 +289,13 @@ static void open_pad(int node)
     p->first = gamepad && !HAS(k, BTN_C) ? 0 : gamepad ? BTN_GAMEPAD : BTN_JOYSTICK;
     for (int c = p->first; p->first && c < p->first + 16 && HAS(k, c); c++) p->count++;
     for (i = 0; i < 4; i++) {
-        struct input_absinfo in = { 0 };
         p->axis[i].lo = -(1 << 30); p->axis[i].hi = 1 << 30;
-        if (!HAS(a, axes[i]) || ioctl(fd, EVIOCGABS(axes[i]), &in) < 0 || in.maximum <= in.minimum) continue;
-        const int range = in.maximum - in.minimum;
-        p->axis[i].lo = in.minimum + (range + 3) / 4; p->axis[i].hi = in.maximum - (range + 3) / 4;      /* a cross is -1, 0, 1 */
+        if (HAS(a, axes[i])) axis_range(fd, axes[i], &p->axis[i].lo, &p->axis[i].hi);
     }
     fprintf(stderr, "padkeys: event%d is a pad: %s (%s)\n", node, name, p->first ? "plain USB" : "XInput");
+    read_maps(p, name);
     if (active) take(p);
 }
-static unsigned char seen[256];      /* nodes looked at; forgotten when they are gone */
 static void look_for_pads(void)
 {
     unsigned char now[256] = { 0 };
@@ -269,6 +396,8 @@ static void open_target(void)
 static void change(void)
 {
     active = want;
+    /* it may have been set up in ES since it was plugged in */
+    if (active) for (int i = 0; i < PADS; i++) if (pads[i].fd >= 0) { char name[80] = ""; ioctl(pads[i].fd, EVIOCGNAME(sizeof name - 1), name); read_maps(&pads[i], name); }
     if (active && last >= 0 && pads[last].fd >= 0) take(&pads[last]);
     for (int i = 0; i < PADS; i++) {
         struct pad *p = &pads[i];

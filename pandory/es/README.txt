@@ -140,7 +140,8 @@ CONTENTS
 Controls in the menu
   Arrows move, button 1 (A) chooses, button 2 (B) goes back, Start (1) opens the menu. Holding
   Start while a game is starting opens its options (section 2). Player 2's keys work too. A joystick or gamepad works without setting it up:
-  first stick or d-pad, A/B, Start, Select. CONFIGURE INPUT changes that.
+  first stick or d-pad, A/B, Start, Select. CONFIGURE INPUT changes that. A controller with many buttons (adapters for old consoles) is asked for
+  its buttons at the first press (SET UP THE CONTROLLER, button 2 of the cabinet cancels); the same setup counts in every game.
 
 USB pads in games (no joystick and buttons needed on the cabinet)
   Choose the game WITH the pad: it is player 1, a second pad player 2. It presses the cabinet's buttons, so it works in every
@@ -243,6 +244,7 @@ CONTINUE LAST GAME
   - Off again: the game starts from the beginning, and the saved point is not used any more.
   - Every core has its own saved point. Not every core can do it (launch.log says so).
   - If a game does not start with its saved point, ES starts it from the beginning by itself.
+  - MAME 2003 loads the saved point but most games still start over: with CONTINUE on, FB Alpha / FBNeo play the game when they have all its files.
   - It does not touch your own quicksaves (Start + button 1 / button 2).
 
   These three need your own RetroArch (section 7g). MAME 2010 has PICTURE SHAPE only.

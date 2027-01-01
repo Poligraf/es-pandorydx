@@ -152,6 +152,8 @@ fi
 # cabinet's buttons (players 1 and 2). A game chosen with the cabinet's buttons finds the pads as before (players 3 and 4). pads.txt: ports that are left alone.
 PADPID=/tmp/es-padkeys.pid; rm -f "$PADPID" /tmp/es-pad
 if [ -f "$ES_DIR/padhold.ko" ] && [ ! -d /sys/module/padhold ]; then insmod "$ES_DIR/padhold.ko" >> "$LOG" 2>&1 || echo "padkeys: padhold.ko does not fit this console: held buttons count as taps" >> "$LOG"; fi
+# which button is which: CONFIGURE INPUT (es_input.cfg), else the list of known pads
+PADKEYS_CFG="$ES_DIR/$HE/es_input.cfg"; PADKEYS_DB="$ES_DIR/gamecontrollerdb.txt"; export PADKEYS_CFG PADKEYS_DB
 [ -x "$ES_DIR/padkeys" ] && { "$ES_DIR/padkeys" "$PADPID" >> "$LOG" 2>&1 & }
 pads() { read -r PP 2>/dev/null < "$PADPID" && kill "-$1" "$PP" 2>/dev/null; }
 pads_game() {      # $1 = the game, $2 = it was started by START AT BOOT: then what counted for the last chosen game

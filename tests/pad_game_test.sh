@@ -17,7 +17,7 @@ sed -n '/^import/,/^def ok/p' "$HERE/tests/padkeys_test.sh" | sed 's/^W, P = .*/
 cat > $W/game.py <<X
 import sys; sys.path.insert(0, '$W')
 from lib import *
-g = node('gpio-keys'); open('/tmp/game', 'w').close(); got(g); time.sleep(2); f = open('/tmp/r', 'w'); f.write(repr(got(g))); f.close(); os.rename('/tmp/r', '/tmp/result')
+g = node('gpio-keys'); open('/tmp/game', 'w').close(); got(g); time.sleep(3); f = open('/tmp/r', 'w'); f.write(repr(got(g))); f.close(); os.rename('/tmp/r', '/tmp/result')
 X
 chmod -R 755 $D
 cat > $W/play.py <<X
@@ -48,7 +48,34 @@ def play(f, btn, what, expect):
         if os.path.exists('/tmp/result'): break
         time.sleep(.25)
     ok(what, open('/tmp/result').read() if os.path.exists('/tmp/result') else 'nothing', repr(expect))
-if sys.argv[1] == 'pad': play(pad, 304, "chosen with the pad: the pad presses the cabinet's buttons", [(30, 1), (30, 0), (106, 1), (106, 0)])
+if sys.argv[1] == 'setup':
+    fcntl.ioctl(pad, 0x5502); os.close(pad); CFG = '/mnt/usb0/pandory/es/home/.emulationstation/es_input.cfg'
+    pad = dev('Nobody knows this', list(range(288, 304)) + list(range(704, 720)), [(0, 0, 255), (1, 0, 255)], 9); ev(pad, ABS, 0, 128); ev(pad, ABS, 1, 128); up(); time.sleep(3)
+    def tap(c): ev(pad, EV, c, 1); time.sleep(.15); ev(pad, EV, c, 0); time.sleep(.25)
+    def way(a, v): ev(pad, ABS, a, v); time.sleep(.15); ev(pad, ABS, a, 128); time.sleep(.25)
+    tap(705); time.sleep(.6)                                   # its first button opens the setup
+    way(1, 0); way(1, 255); way(0, 0); way(0, 255)
+    for c in (705, 704, 707, 706, 708, 303, 711, 710): tap(c)   # buttons 1-6, Start, Select
+    tap(705); time.sleep(1); ok('the setup is saved', open(CFG).read().count('deviceName="Nobody knows this"') == 1)
+    tap(713); time.sleep(.6); way(1, 0); way(1, 255); way(0, 0); way(0, 255)      # another pad on the same adapter: its own buttons, the same directions
+    for c in (713, 714, 715): tap(c)
+    for c in range(5): ev(pad, EV, 716, 1); time.sleep(1.3); ev(pad, EV, 716, 0); time.sleep(.2)      # it has three buttons: the others are skipped
+    tap(713); time.sleep(1); ok('the second pad of the adapter is saved, the first one kept', [open(CFG).read().count(x) for x in ('name="a"', 'name="a#2"', 'name="up#2"', 'name="x#2"', 'name="y#2"', 'name="start#2"')], [2, 1, 1, 1, 0, 0])
+    print('LOG ' + open(CFG).read().replace('\n', '\nLOG '))
+    for x in ('/tmp/game', '/tmp/result'):
+        if os.path.exists(x): os.unlink(x)
+    for t in range(4):
+        tap(705); time.sleep(1.2)
+        if os.path.exists('/mnt/usb0/pandory/es/pending') or os.path.exists('/tmp/game'): break
+    for _ in range(100):
+        if os.path.exists('/tmp/game'): break
+        time.sleep(.2)
+    ok('the pad that was set up starts a game', os.path.exists('/tmp/game')); time.sleep(.4); tap(705); tap(303); tap(715); ev(pad, ABS, 0, 255); ev(pad, ABS, 0, 128)
+    for _ in range(20):
+        if os.path.exists('/tmp/result'): break
+        time.sleep(.25)
+    ok('the game gets the buttons as they were set up', open('/tmp/result').read() if os.path.exists('/tmp/result') else 'nothing', repr([(30, 1), (30, 0), (33, 1), (33, 0), (46, 1), (46, 0), (106, 1), (106, 0)]))
+elif sys.argv[1] == 'pad': play(pad, 304, "chosen with the pad: the pad presses the cabinet's buttons", [(30, 1), (30, 0), (106, 1), (106, 0)])
 else: play(pad, 310, "chosen with a cabinet button: the pad stays a pad", [])
 ok('END', True)
 X
@@ -58,5 +85,5 @@ cat > $W/init.sh <<X
 mkdir /tmp/bin; printf '#!/bin/sh\\necho "  : values=3"\\n' > /tmp/bin/amixer; chmod 755 /tmp/bin/amixer; PATH=/tmp/bin:\$PATH python3 $W/play.py \$1 2>&1; sed 's/^/LOG /' /mnt/usb0/pandory/es/es.log /tmp/es.out; sed 's/^/LAUNCH /' /mnt/usb0/pandory/es/launch.log; echo o > /proc/sysrq-trigger; sleep 5
 X
 chmod 755 $W/init.sh
-for w in pad cab; do timeout 58 $UML mem=600M root=/dev/root rootfstype=hostfs rootflags=/ ro init=$W/init.sh WHO=$w con=null con0=fd:0,fd:1 quiet < /dev/null > $W/$w.txt 2>&1 & done; wait
-R=0; for w in pad cab; do grep -E "RESULT|Traceback|Error:" $W/$w.txt | sed 's/^RESULT //'; grep -q "RESULT ok .*END" $W/$w.txt && ! grep -qE "RESULT FAIL|Traceback" $W/$w.txt || R=1; done; exit $R
+for w in pad cab setup; do timeout 58 $UML mem=600M root=/dev/root rootfstype=hostfs rootflags=/ ro init=$W/init.sh WHO=$w con=null con0=fd:0,fd:1 quiet < /dev/null > $W/$w.txt 2>&1 & done; wait
+R=0; for w in pad cab setup; do grep -E "RESULT|Traceback|Error:" $W/$w.txt | sed 's/^RESULT //'; grep -q "RESULT ok .*END" $W/$w.txt && ! grep -qE "RESULT FAIL|Traceback" $W/$w.txt || R=1; done; exit $R

@@ -5,13 +5,13 @@ W=$1; P=$(readlink -f "$2"); mkdir -p "$W"; W=$(cd "$W" && pwd); UML=/opt/pandor
 cat > $W/t.py <<'X'
 import ctypes, fcntl, os, signal, struct, subprocess, sys, time, select
 W, P = sys.argv[1:3]; EV, ABS = 1, 3; SZ = struct.calcsize('llHHi')
-def dev(name, keys, axes=()):
+def dev(name, keys, axes=(), product=1):
     f = os.open('/dev/uinput', os.O_RDWR); io = lambda r, v: fcntl.ioctl(f, r, v)
     io(0x40045564, EV); [io(0x40045565, k) for k in keys]
     mx, mn = [0] * 64, [0] * 64
     if axes: io(0x40045564, ABS)
     for c, lo, hi in axes: io(0x40045567, c); mn[c], mx[c] = lo, hi
-    os.write(f, struct.pack('80sHHHHi', name.encode(), 3, 1, 1, 1, 0) + struct.pack('64i64i64i64i', *mx, *mn, *[0] * 128)); io(0x5501, 0); time.sleep(.3); return f
+    os.write(f, struct.pack('80sHHHHi', name.encode(), 3, 1, product, 1, 0) + struct.pack('64i64i64i64i', *mx, *mn, *[0] * 128)); io(0x5501, 0); time.sleep(.3); return f
 def ev(f, t, c, v): os.write(f, struct.pack('llHHi', 0, 0, t, c, v) + struct.pack('llHHi', 0, 0, 0, 0, 0)); time.sleep(.03)
 def node(name):
     for n in range(32):
@@ -43,7 +43,7 @@ for d, v, p, c, s, r, drv in (('1-1', '2dc8', '310a', 'ff', '5d', '01', 0), ('1-
     open(i + '/bInterfaceNumber', 'w').write('00\n'); [os.mkdir(f'{i}/{x}') for x in ('ep_02', 'ep_82')]; os.makedirs(W + '/bus/001', exist_ok=True); open(f'{W}/bus/001/{int(d[-1] + "0"):03d}', 'w')
     if drv: os.mkdir(i + '/driver')
 os.makedirs(U + '/drivers/xpad'); os.mkfifo(U + '/drivers/xpad/new_id'); ids = os.open(U + '/drivers/xpad/new_id', os.O_RDWR | os.O_NONBLOCK)
-log = open(W + '/padkeys.log', 'w'); h = subprocess.Popen([P, '/tmp/pid'], stderr=log, env=dict(os.environ, PADKEYS_USB=U, PADKEYS_BUS=W + '/bus', LD_PRELOAD=sys.argv[3], USBLOG=W + '/usblog')); time.sleep(1)
+log = open(W + '/padkeys.log', 'w'); h = subprocess.Popen([P, '/tmp/pid'], stderr=log, env=dict(os.environ, PADKEYS_USB=U, PADKEYS_BUS=W + '/bus', PADKEYS_DB=W + '/db', PADKEYS_CFG=W + '/cfg', LD_PRELOAD=sys.argv[3], USBLOG=W + '/usblog')); time.sleep(1)
 ok('unknown XInput pads are given to the driver, nothing else is', sorted(os.read(ids, 200).decode().split('\n')[:-1]), ['045e 0b12', '2dc8 310a']); calls = open(W + '/usblog').read().split('\n'); want_ = lambda n, extra: [f'{n} disconnect 0', f'{n} claim 0', f'{n} send ep 2: 05 20 00 01 00'] + extra + [f'{n} release 0', f'{n} connect 0']
 for n, what, extra in (('040', 'Series pad', []), ('050', 'One S pad', ['050 send ep 2: 05 20 01 0f 06'])): ok(f'{what}: taken, woken up, given back, once', [c for c in calls if c.startswith(n)], want_(n, extra))
 ok('360 pads and other sticks are left alone', [c for c in calls if c[:3] in ('010', '020', '030')], [])
@@ -72,7 +72,33 @@ ev(pad, EV, 305, 1); ev(pad, EV, 305, 0); ok('back in ES: the pad is free again'
 ev(two, EV, 288, 1); ev(two, EV, 288, 0); on(); ev(two, EV, 288, 1); ev(two, EV, 288, 0); ok('the pad that was used last in ES is player 1', got(game), [(30, 1), (30, 0)]); off(); got(game)
 ev(pad, EV, 315, 1); on(); ok('Start held while the game starts reaches it (GAME OPTIONS)', got(game), [(2, 1)]); ev(pad, EV, 315, 0); ok('... and is let go', got(game), [(2, 0)])
 ev(pad, EV, 304, 1); got(game); fcntl.ioctl(pad, 0x5502); os.close(pad); time.sleep(.3); ok('pad pulled out with a button held: let go', got(game), [(30, 0)])
-ev(two, EV, 288, 1); got(game); h.terminate(); ok('ends at once', h.wait(3), 0); ok('... and leaves nothing pressed', got(game), [(37, 0)]); ok('pid file gone', not os.path.exists('/tmp/pid'))
+ADAPT = [272, 273] + list(range(304, 336)); off(); got(game); ada = dev('Old controller adapter', ADAPT, [(0, 0, 255), (1, 0, 255)], 2); ev(ada, ABS, 0, 128); ev(ada, ABS, 1, 128); time.sleep(2.6)
+G = '03000000010000000200000001000000'; db = open(W + '/db', 'w'); db.write(f'{G},Other system,a:b0,platform:Windows,\n{G},Old adapter,a:b5,b:b4,x:b7,y:b6,leftshoulder:b8,rightshoulder:b9,back:b10,start:b11,guide:b12,dpup:-a1,dpdown:+a1,leftx:a0,platform:Linux,\n'); db.close()
+ev(ada, EV, 309, 1); ev(ada, EV, 309, 0); on()
+for a, b in {309: 30, 308: 48, 311: 46, 310: 32, 312: 18, 313: 33, 314: 23, 315: 2}.items(): ev(ada, EV, a, 1); ev(ada, EV, a, 0); ok(f'list of known pads: button {a} = key {b}', got(game), [(b, 1), (b, 0)])
+for a in (304, 305, 272, 320): ev(ada, EV, a, 1); ev(ada, EV, a, 0)
+ok('... a button that is not in the list does nothing', got(game), [])
+for c, v, k in ((1, 0, 103), (1, 255, 108), (0, 0, 105), (0, 255, 106)): ev(ada, ABS, c, v); ev(ada, ABS, c, 128); ok(f'... axis {c} at {v} = key {k}', got(game), [(k, 1), (k, 0)])
+ev(ada, EV, 316, 1); ev(ada, EV, 316, 0); time.sleep(.6); ok('... its middle button opens the menu', got(game), [(2, 1), (3, 1), (3, 0), (2, 0)])
+ev(ada, EV, 315, 1); ev(ada, EV, 314, 1); time.sleep(.6); ok('... Start + Select quit', got(game), [(2, 1), (2, 0), (2, 1), (32, 1), (32, 0), (2, 0)]); ev(ada, EV, 314, 0); ev(ada, EV, 315, 0); got(game)
+off(); got(game); cfg = open(W + '/cfg', 'w'); cfg.write(f"""<?xml version="1.0"?>
+<inputList>
+	<inputConfig type="keyboard" deviceName="Keyboard" deviceGUID="-1">
+		<input name="a" type="key" id="97" value="1" />
+	</inputConfig>
+	<inputConfig type="joystick" deviceName="Old" deviceGUID="0300abcd{G[8:]}">
+		<input name="a" type="button" id="32" value="1" />
+		<input name="up" type="axis" id="1" value="-1" />
+		<input name="right" type="button" id="31" value="1" />
+		<input name="start" type="button" id="4" value="1" />
+	</inputConfig>
+</inputList>
+"""); cfg.close(); ev(ada, EV, 308, 1); on(); ok('set up in ES: counts at the next game; Start held goes into it', got(game), []); ev(ada, EV, 308, 0); got(game)
+for a, b in {272: 30, 335: 106, 308: 2}.items(): ev(ada, EV, a, 1); ev(ada, EV, a, 0); ok(f'set up in ES: button {a} = key {b}', got(game), [(b, 1), (b, 0)])
+ev(ada, EV, 309, 1); ev(ada, EV, 309, 0); ok('... wins over the list', got(game), []); ev(ada, ABS, 1, 0); ev(ada, ABS, 1, 128); ok('... up', got(game), [(103, 1), (103, 0)])
+off(); on(); ev(ada, EV, 308, 1); off(); ev(ada, EV, 308, 0); got(game); ev(ada, EV, 308, 1); on(); ok('... Start held for GAME OPTIONS reaches the game', got(game), [(2, 1)]); ev(ada, EV, 308, 0); ok('... and is let go', got(game), [(2, 0)])
+fcntl.ioctl(ada, 0x5502); os.close(ada); time.sleep(.3); off(); got(game); ev(two, EV, 288, 1); ev(two, EV, 288, 0); on(); got(game)
+ev(two, EV, 288, 1); got(game); h.terminate(); ok('ends at once', h.wait(3), 0); ok('... and leaves nothing pressed', got(game), [(30, 0)]); ok('pid file gone', not os.path.exists('/tmp/pid'))
 ok('no error of the sanitizer', 'runtime error' not in open(W + '/padkeys.log').read())
 X
 cat > $W/usb.c <<'X'

@@ -1,5 +1,11 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
+v83
+  - USB pads ES does not know (retro adapters, old pads): the first button press opens SET UP THE CONTROLLER. The buttons you press there count in ES
+    and in every game. Button 2 of the cabinet cancels it. An adapter with several pads asks again for the next pad that is new. Known pads (a list of 443)
+    need no setup. Before, such adapters moved the menu but had no Start or A, and games got nothing.
+  - CONTINUE LAST GAME: the MAME 2003 cores load the saved point but most games start over all the same. With CONTINUE on, FB Alpha and FBNeo now
+    come first for a game they have all files for (they really go on). Only MAME can run it: launch.log says it may start from the beginning.
 v82
   - USB pads: in the first game after switching on, the pad could be ignored as player 1: Start only put in coins, and the game could not be left. Fixed.
   - USB pads have their own shortcuts in games: the middle button (Xbox, Home) opens the menu of RetroArch and MAME, Back + Start together quits.
