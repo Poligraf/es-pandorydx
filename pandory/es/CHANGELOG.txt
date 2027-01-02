@@ -1,5 +1,7 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
+v88
+  - GAME OPTIONS choices (emulator, core, picture) now count for games whose file name starts or ends with a space. Before, they were saved but not used.
 v87
   - USB pads, and the cabinet's own buttons in the emulators outside RetroArch (Nestopia, Genesis Plus GX, Snes9x, Geolith, MAME, VICE, OpenBOR, in their
     versions of 2027-01-02): Select + Start = menu, Select + button 4 = quit. On a pad the Xbox button is the menu too. Back + Start no longer quits.

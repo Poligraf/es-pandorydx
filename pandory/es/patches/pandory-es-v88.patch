@@ -1,0 +1,40 @@
+diff --git a/pandory/es/launch.sh b/pandory/es/launch.sh
+index f51c044..7d27ff8 100755
+--- a/pandory/es/launch.sh
++++ b/pandory/es/launch.sh
+@@ -44,6 +44,8 @@ say "sound: Playback Path value $(amixer cget name='Playback Path' 2>/dev/null |
+ say "sound: pcm names in /etc/asound.conf: $(grep -o '^pcm\.[!A-Za-z0-9_]*' /etc/asound.conf 2>/dev/null | tr '\n' ' ')"
+ fi
+ ROMNAME="$(basename "$ROM")"
++# the keys of choose.txt / choices.txt are read without the spaces around them: a file name that starts or ends with one is compared the same way
++KEYNAME="$(printf '%s' "$ROMNAME" | sed 's/^ *//; s/ *$//')"
+ REL_FULL="${ROM#$CARD/}"                 # roms_mame2003/mame2003/x.zip
+ RELDIR="$(dirname "$REL_FULL")"          # roms_mame2003/mame2003
+ FOLDER="${REL_FULL%%/*}"                 # roms_mame2003
+@@ -208,7 +210,7 @@ corepref() {
+             CK="$(echo "${CL%%=*}" | sed 's/^ *//; s/ *$//')"; CV="$(echo "${CL#*=}" | sed 's/^ *//; s/ *$//')"
+             case "$CK" in *" core") ;; *) continue ;; esac
+             CK="$(echo "${CK% core}" | sed 's/ *$//')"
+-            if [ "$CK" = "$ROMNAME" ]; then CPG="$CV"; continue; fi
++            if [ "$CK" = "$KEYNAME" ]; then CPG="$CV"; continue; fi
+             [ "$1" = game ] && continue
+             [ -n "$ESSYS" ] && [ "$CK" = "$ESSYS" ] && CPL="$CV"
+             for CM in $SYSN $FOLDER ${FOLDER#roms_} ${FOLDER##*/}; do [ "$CK" = "$CM" ] && CPS="$CV"; done
+@@ -227,7 +229,7 @@ corepref() {
+ # One awk for all four: this runs before every game. Prints four words, "-" = nothing set.
+ gameprefs() {
+     for F in "$ES_DIR/choose.txt" "$ES_DIR/choices.txt"; do echo "#=file"; [ -f "$F" ] && tr '\t\r' '  ' < "$F"; echo; done |
+-    PE="emulator $1" PG="$ROMNAME" PL="$ESSYS" PF=" $SYSN $FOLDER ${FOLDER#roms_} ${FOLDER##*/} " awk '
++    PE="emulator $1" PG="$KEYNAME" PL="$ESSYS" PF=" $SYSN $FOLDER ${FOLDER#roms_} ${FOLDER##*/} " awk '
+         function t(s) { sub(/^ +/, "", s); sub(/ +$/, "", s); return s }
+         $0 == "#=file" { file++; next }
+         /^ *#/ { next }
+@@ -261,7 +263,7 @@ if [ -n "$RULESA" ] || [ -n "$EMUS" ]; then
+             CL="${CL%"$CR"}"
+             case "$CL" in \#*|"") continue ;; esac
+             CK="$(echo "${CL%%=*}" | sed 's/^ *//; s/ *$//')"; CV="$(echo "${CL#*=}" | sed 's/^ *//; s/ *$//')"
+-            if [ "$CK" = "$ROMNAME" ]; then GSET=1; GPICK="$CV"; continue; fi
++            if [ "$CK" = "$KEYNAME" ]; then GSET=1; GPICK="$CV"; continue; fi
+             if [ "$CHF" = "$ES_DIR/choices.txt" ]; then KEYS="$SYSN"; else KEYS="$SYSN $ALIAS $FOLDER ${FOLDER#roms_} ${FOLDER##*/} $RULESA"; fi
+             [ -n "$ESSYS" ] && [ "$CK" = "$ESSYS" ] && FL="$CV"
+             for CM in $KEYS; do [ "$CK" = "$CM" ] && FS="$CV"; done
