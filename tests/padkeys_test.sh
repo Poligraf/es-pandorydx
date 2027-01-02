@@ -53,9 +53,13 @@ on = lambda: (h.send_signal(signal.SIGUSR1), time.sleep(.2)); off = lambda: (h.s
 on(); M = {304: 30, 305: 48, 307: 46, 308: 32, 310: 18, 311: 33, 315: 2, 314: 23}
 for a, b in M.items(): ev(pad, EV, a, 1); ev(pad, EV, a, 0); ok(f'player 1: pad {a} = key {b}', got(game), [(b, 1), (b, 0)])
 ev(pad, EV, 316, 1); ev(pad, EV, 316, 0); time.sleep(.6); ok('the middle button = Start 1 + Start 2 (menu)', got(game), [(2, 1), (3, 1), (3, 0), (2, 0)])
-ev(pad, EV, 315, 1); ev(pad, EV, 314, 1); time.sleep(.6); ok('Start, then Back = Start held + button 4 (quit)', got(game), [(2, 1), (2, 0), (2, 1), (32, 1), (32, 0), (2, 0)])
+ev(pad, EV, 315, 1); ev(pad, EV, 314, 1); time.sleep(.6); ok('Start, then Back = Start 1 stays down, and Start 2 (menu)', got(game), [(2, 1), (3, 1), (3, 0), (2, 0)])
 ev(pad, EV, 314, 0); ev(pad, EV, 314, 1); ev(pad, EV, 314, 0); ev(pad, EV, 315, 0); ok('... once, and nothing more until all is let go', got(game), [])
-ev(pad, EV, 314, 1); ev(pad, EV, 315, 1); time.sleep(.6); ok('Back, then Start: the same', got(game), [(23, 1), (23, 0), (2, 1), (32, 1), (32, 0), (2, 0)]); ev(pad, EV, 315, 0); ev(pad, EV, 314, 0)
+ev(pad, EV, 314, 1); ev(pad, EV, 315, 1); time.sleep(.6); ok('Back, then Start: the menu too', got(game), [(23, 1), (23, 0), (2, 1), (3, 1), (3, 0), (2, 0)]); ev(pad, EV, 315, 0); ev(pad, EV, 314, 0)
+QUIT = [(23, 1), (32, 1), (23, 0), (32, 0), (2, 1), (32, 1), (32, 0), (2, 0)]
+ev(pad, EV, 314, 1); ev(pad, EV, 308, 1); time.sleep(.8); k = got(game); ok('Back, then button 4 = Select + button 4, then Start + button 4 (quit)', (k[:2], sorted(k[2:4]), k[4:]), (QUIT[:2], [(23, 0), (32, 0)], QUIT[4:])); ev(pad, EV, 308, 0); ev(pad, EV, 308, 1); ok('... once', got(game), []); ev(pad, EV, 308, 0); ev(pad, EV, 314, 0)
+ev(pad, EV, 308, 1); ev(pad, EV, 314, 1); time.sleep(.9); k = got(game); ok('button 4, then Back: Select is down first there too', (k[0], sorted(k[1:3]), k[3], k[-4:]), ((32, 1), [(23, 1), (32, 0)], (32, 1), QUIT[4:])); ev(pad, EV, 314, 0); ev(pad, EV, 308, 0)
+ev(pad, EV, 314, 1); ev(pad, EV, 308, 1); off(); time.sleep(.6); k = got(game); ok('a game that is over after Select + button 4 gets no Start', (k[:2], sorted(k[2:])), (QUIT[:2], [(23, 0), (32, 0)])); ev(pad, EV, 308, 0); ev(pad, EV, 314, 0); on(); got(game); got(own)
 ev(pad, EV, 304, 1); ev(pad, EV, 304, 0); ok('... and the buttons count again', got(game), [(30, 1), (30, 0)])
 for c, v, k in ((17, -1, 103), (17, 1, 108), (16, -1, 105), (16, 1, 106), (1, -32768, 103), (1, 32767, 108), (0, -32768, 105), (0, 32767, 106)):
     ev(pad, ABS, c, v); ev(pad, ABS, c, 0); ok(f'player 1: axis {c} at {v} = key {k}', got(game), [(k, 1), (k, 0)])
@@ -80,7 +84,7 @@ for a in (304, 305, 272, 320): ev(ada, EV, a, 1); ev(ada, EV, a, 0)
 ok('... a button that is not in the list does nothing', got(game), [])
 for c, v, k in ((1, 0, 103), (1, 255, 108), (0, 0, 105), (0, 255, 106)): ev(ada, ABS, c, v); ev(ada, ABS, c, 128); ok(f'... axis {c} at {v} = key {k}', got(game), [(k, 1), (k, 0)])
 ev(ada, EV, 316, 1); ev(ada, EV, 316, 0); time.sleep(.6); ok('... its middle button opens the menu', got(game), [(2, 1), (3, 1), (3, 0), (2, 0)])
-ev(ada, EV, 315, 1); ev(ada, EV, 314, 1); time.sleep(.6); ok('... Start + Select quit', got(game), [(2, 1), (2, 0), (2, 1), (32, 1), (32, 0), (2, 0)]); ev(ada, EV, 314, 0); ev(ada, EV, 315, 0); got(game)
+ev(ada, EV, 315, 1); ev(ada, EV, 314, 1); time.sleep(.6); ok('... Start + Select open it too', got(game), [(2, 1), (3, 1), (3, 0), (2, 0)]); ev(ada, EV, 314, 0); ev(ada, EV, 315, 0); got(game)
 off(); got(game); cfg = open(W + '/cfg', 'w'); cfg.write(f"""<?xml version="1.0"?>
 <inputList>
 	<inputConfig type="keyboard" deviceName="Keyboard" deviceGUID="-1">
@@ -97,7 +101,7 @@ off(); got(game); cfg = open(W + '/cfg', 'w'); cfg.write(f"""<?xml version="1.0"
 for a, b in {272: 30, 335: 106, 308: 2}.items(): ev(ada, EV, a, 1); ev(ada, EV, a, 0); ok(f'set up in ES: button {a} = key {b}', got(game), [(b, 1), (b, 0)])
 ev(ada, EV, 309, 1); ev(ada, EV, 309, 0); ok('... wins over the list', got(game), []); ev(ada, ABS, 1, 0); ev(ada, ABS, 1, 128); ok('... up', got(game), [(103, 1), (103, 0)])
 off(); on(); ev(ada, EV, 308, 1); off(); ev(ada, EV, 308, 0); got(game); ev(ada, EV, 308, 1); on(); ok('... Start held for GAME OPTIONS reaches the game', got(game), [(2, 1)]); ev(ada, EV, 308, 0); ok('... and is let go', got(game), [(2, 0)])
-# ---- games that do not know Start + button 4: Back + Start held ends them; the normal keys are not touched
+# ---- games that know neither Select nor Start + button 4: Back + button 4 held ends them; the normal keys are not touched
 os.makedirs(W + '/g', exist_ok=True); open(W + '/g/launch.sh', 'w').write('sh "$(dirname "$0")/ra.sh" "$1"; echo "ended $?" > "$(dirname "$0")/end"\n'); open(W + '/g/ra.sh', 'w').write('python3 "$(dirname "$0")/game.py" "$1"; exit $?\n')
 open(W + '/g/game.py', 'w').write('import signal, sys, time\nif sys.argv[1] == "hangs": signal.signal(signal.SIGTERM, signal.SIG_IGN)\nif sys.argv[1] == "saves": signal.signal(signal.SIGTERM, lambda *a: (time.sleep(1.5), sys.exit(0)))\ntime.sleep(60)\n')
 other = subprocess.Popen(['python3', W + '/g/game.py', 'other'])
@@ -107,9 +111,10 @@ def ended(s):
         if os.path.exists(W + '/g/end'): time.sleep(.05); return open(W + '/g/end').read().strip()
         time.sleep(.1)
     return 'runs'
-def both(v): ev(two, EV, 296, v); ev(two, EV, 297, v)
+def both(v): ev(two, EV, 296, v); ev(two, EV, 291, v)
 off(); ev(two, EV, 288, 1); ev(two, EV, 288, 0); on(); got(game)
-play('plain'); time.sleep(.5); both(1); time.sleep(.5); both(0); ok('Back + Start, short: the game gets Start + button 4 and goes on', (got(game), ended(2)), ([(10, 1), (10, 0), (3, 1), (32, 1), (32, 0), (3, 0)] if False else [(23, 1), (23, 0), (2, 1), (32, 1), (32, 0), (2, 0)], 'runs'))
+play('plain'); time.sleep(.5); both(1); time.sleep(.5); both(0); ok('Back + button 4, short: the game gets its keys and goes on', (sorted(got(game)), ended(2)), (sorted(QUIT), 'runs'))
+ev(two, EV, 296, 1); ev(two, EV, 297, 1); ok('... Back + Start held ends nothing', ended(3), 'runs'); ev(two, EV, 296, 0); ev(two, EV, 297, 0); got(game)
 both(1); ok('... held: it is asked to end', ended(4), 'ended 143'); both(0); got(game)
 play('saves'); time.sleep(.5); both(1); ok('a game that saves first has the time for it', ended(8), 'ended 0'); both(0); got(game)
 off(); on(); got(game); play('hangs'); time.sleep(.5); both(1); time.sleep(1.5); both(0); ok('a game that hangs is not stopped at once', ended(1), 'runs'); ok('... but 3 s after it was asked', ended(3), 'ended 137'); ok('other programs go on', other.poll(), None) if other.poll() is not None else ok('other programs go on', True); other.kill(); got(game)
@@ -119,14 +124,14 @@ ev(ada, EV, 272, 1); ev(ada, EV, 272, 0); on(); got(game)
 for a, b in {272: 30, 324: 37, 325: 102, 326: 3, 327: 10}.items(): ev(ada, EV, a, 1); ev(ada, EV, a, 0); ok(f'board for two: button {a} = key {b}', got(game), [(b, 1), (b, 0)])
 ev(ada, EV, 272, 1); ev(ada, EV, 324, 1); ev(ada, EV, 272, 0); ok('board for two: both at once', got(game), [(30, 1), (37, 1), (30, 0)]); ev(ada, EV, 324, 0); got(game)
 ev(two, EV, 288, 1); ev(two, EV, 288, 0); ok('... no third player beside it', got(game), [])
-ev(ada, EV, 326, 1); ev(ada, EV, 327, 1); time.sleep(.6); ok('... player 2 can quit too', got(game)[-4:], [(2, 1), (32, 1), (32, 0), (2, 0)]); ev(ada, EV, 326, 0); ev(ada, EV, 327, 0); got(game)
+ev(ada, EV, 326, 1); ev(ada, EV, 327, 1); time.sleep(.6); ok('... player 2 can open the menu too', got(game)[-4:], [(2, 1), (3, 1), (3, 0), (2, 0)]); ev(ada, EV, 326, 0); ev(ada, EV, 327, 0); got(game)
 # ---- keyboard encoders
 KB = list(range(1, 89)) + [97, 100] + list(range(102, 110)); enc = dev('I-PAC 2', KB, product=7); ekey = node('I-PAC 2'); time.sleep(2.3); off(); got(game); got(ekey)
 ev(two, EV, 288, 1); ev(two, EV, 288, 0); on(); ev(enc, EV, 29, 1); ev(enc, EV, 29, 0); ok('a keyboard in a game that was chosen with a pad: left alone', (got(game), got(ekey)), ([], [(29, 1), (29, 0)])); off(); got(game)
 open(W + '/how', 'w').write('keyboard\n'); on(); got(ekey)
 for a, b in {103: 103, 106: 106, 29: 30, 56: 48, 57: 46, 42: 32, 44: 18, 45: 33, 2: 2, 28: 2, 6: 23, 19: 104, 34: 107, 30: 37, 31: 38, 16: 50, 17: 49, 23: 24, 37: 25, 3: 3, 7: 10}.items(): ev(enc, EV, a, 1); ev(enc, EV, a, 0); ok(f'chosen with Ctrl: key {a} = key {b}', got(game), [(b, 1), (b, 0)])
 ok('... the game does not see the keyboard itself', got(ekey), []); ev(two, EV, 288, 1); ev(two, EV, 288, 0); ok('... a pad beside it is player 2', got(game), [(37, 1), (37, 0)])
-ev(enc, EV, 1, 1); time.sleep(.6); ev(enc, EV, 1, 0); ok('... Esc = quit', got(game), [(2, 1), (32, 1), (32, 0), (2, 0)]); ev(enc, EV, 15, 1); time.sleep(.6); ev(enc, EV, 15, 0); ok('... Tab = menu', got(game), [(2, 1), (3, 1), (3, 0), (2, 0)])
+ev(enc, EV, 1, 1); time.sleep(.8); ev(enc, EV, 1, 0); ok('... Esc = quit', sorted(got(game)), sorted(QUIT)); ev(enc, EV, 15, 1); time.sleep(.6); ev(enc, EV, 15, 0); ok('... Tab = menu', got(game), [(2, 1), (3, 1), (3, 0), (2, 0)])
 off(); got(game); ev(enc, EV, 29, 1); ev(enc, EV, 29, 0); ok('back in ES: the keyboard is free', (got(game), got(ekey)), ([], [(29, 1), (29, 0)])); os.unlink(W + '/how'); fcntl.ioctl(enc, 0x5502); os.close(enc)
 fcntl.ioctl(ada, 0x5502); os.close(ada); time.sleep(.3); off(); got(game); ev(two, EV, 288, 1); ev(two, EV, 288, 0); on(); got(game)
 ev(two, EV, 288, 1); got(game); h.terminate(); ok('ends at once', h.wait(3), 0); ok('... and leaves nothing pressed', got(game), [(30, 0)]); ok('pid file gone', not os.path.exists('/tmp/pid'))

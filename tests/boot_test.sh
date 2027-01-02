@@ -1,7 +1,7 @@
 #!/bin/bash
 # boot_test.sh WORKDIR [ES_SH]: es.sh at switch-on, with the console's own shell (as cores_test.sh). ES is a stand-in that stays up 22 s, then quits.
 # ES must be started ONCE, also when ports or settings changed, and the sound must become ready behind it.
-ROOT=${BOXROOT:-/opt/pandorydx/ports/cfw/firmware/dx-1.4-jamma-k6392-20210720/root}; HERE=$(cd "$(dirname "$0")/.." && pwd); W=$1; L=${2:-$HERE/pandory/es/es.sh}
+ROOT=${BOXROOT:-/opt/pandorydx/ports/cfw/firmware/dx-1.4-jamma-k6392-20210720/root}; HERE=$(cd "$(dirname "$0")/.." && pwd); mkdir -p "$1" || exit 1; W=$(cd "$1" && pwd); L=${2:-$HERE/pandory/es/es.sh}
 card() {
     D=$W/$1; mkdir -p $D/{pandory/mpv/libs,roms_pandory/scripts,roms_pandory/bios,roms,roms_md,tmp,x}; cp -r $HERE/pandory/es $D/pandory/; cp "$L" $D/pandory/es/es.sh; : > $D/pandory/mpv/libs/libavcodec.so.58
     cp $HERE/roms_pandory/scripts/*.sh $D/roms_pandory/scripts/; echo x > $D/roms_md/a.md
@@ -21,4 +21,4 @@ unchanged() { first $FUNCNAME; run $FUNCNAME 12; starts $FUNCNAME 1; says $FUNCN
 newport() { first $FUNCNAME; cp $W/$FUNCNAME/roms_pandory/scripts/mame.sh $W/$FUNCNAME/roms_pandory/scripts/newport.sh; run $FUNCNAME; starts $FUNCNAME 1; grep -q " 1$" $W/$FUNCNAME/starts && echo "ok    $FUNCNAME: in the list at once" || echo "FAIL  $FUNCNAME: not in the first list"; }
 changed() { first $FUNCNAME; echo "# edited" >> $W/$FUNCNAME/pandory/es/systems.txt; run $FUNCNAME; starts $FUNCNAME 1; [ -e $W/$FUNCNAME/tmp/es-newlist ] && echo "ok    $FUNCNAME: ES is told" || echo "FAIL  $FUNCNAME: ES is not told"; }
 nosound() { first $FUNCNAME; : > $W/$FUNCNAME/pandory/es/nosound; run $FUNCNAME 6; [ -e $W/$FUNCNAME/tmp/es-sound.ready ] && echo "FAIL  $FUNCNAME: sound opened" || echo "ok    $FUNCNAME: card left alone"; }
-T="unchanged newport changed nosound"; for F in $T; do $F > $W/$F.res 2>&1 & done; wait; for F in $T; do cat $W/$F.res; done; ! grep -q FAIL $W/*.res
+T="unchanged newport changed nosound"; for F in $T; do $F > $W/$F.res 2>&1 & done; wait; for F in $T; do cat $W/$F.res; done; for F in $T; do grep -q "^ok" $W/$F.res || { echo "FAIL  $F: no result"; exit 1; }; done; ! grep -q FAIL $W/*.res

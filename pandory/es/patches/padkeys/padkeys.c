@@ -5,9 +5,9 @@
    2. After SIGUSR1 (a game starts that was chosen with a pad) pad presses are written into the cabinet's own button device (gpio-keys), which every
       port, RetroArch and MAME read: the pad used last is player 1, the next one player 2. The pads are then ours alone, so no game sees a press twice.
       After SIGUSR2 (back in ES) the pads are free again.
-      A single pad has no second Start, so it has shortcuts of its own in a game:  the middle button (Xbox, Home) = Start 1 + Start 2, the menu of
-      RetroArch, MAME and many ports;  Back + Start together = Start held + button 4, which quits. A game that does not know that key is ended when
-      both are held for a second: it is asked to (SIGTERM), and 3 s later stopped. (Ending any game from a pad: idea and search by ArcadeLaoban, padexit.)
+      A single pad has no second Start, so it has shortcuts of its own in a game:  the middle button (Xbox, Home), or Back + Start = Start 1 + Start 2,
+      the menu of RetroArch, MAME, the other emulators and many ports;  Back + button 4 = the same on the cabinet (Select + button 4) and then
+      Start + button 4, one of which quits. A game that knows neither is ended when both are held for a second: it is asked to (SIGTERM), and 3 s later stopped. (Ending any game from a pad: idea and search by ArcadeLaoban, padexit.)
    3. Keyboard encoders (I-PAC and others that send MAME's keys: arrows, Ctrl, Alt, Space, Shift, Z, X, 1, 5; player 2 R F D G, A S Q W I K, 2, 6): only in a
       game that was chosen with Ctrl ($PADKEYS_HOW says "keyboard"). Esc = quit, Tab = menu. Otherwise a keyboard is never touched. (Key table: ArcadeLaoban.)
    4. One board for two players: what ES saved as "a#p2" and so on is player 2.
@@ -46,7 +46,7 @@ struct pad {
     struct entry { int type, code, sign, what, lo, hi, player; } map[64];     /* from a file: EV_KEY or EV_ABS, its code, -1 or 1 for an axis, a value of the enum */
     int maps; unsigned long long on;                    /* on: which entries are pressed */
     int keyboard, two; unsigned sent2;          /* two: it has buttons of a second player; sent2: as sent, for that one */
-    double since;                               /* Back + Start are held since then */
+    double since;                               /* Back + button 4 are held since then */
     int dead;                                   /* after a shortcut: nothing counts until all buttons are let go */
 };
 static struct pad pads[PADS];
@@ -93,6 +93,22 @@ static void shortcut(struct pad *p, int first, int second)
     send_state(p, 0); send_second(p, 0);
     nap(60); key(first, 1); nap(180); key(second, 1); nap(120); key(second, 0); nap(60); key(first, 0);
 }
+/* Menu: Start 1 + Start 2. A Start the game already has stays down, so that it is not a tap of Start for the game. */
+static void menu_keys(struct pad *p)
+{
+    if (!(p->sent & 1u << START)) { shortcut(p, KEY_1, KEY_2); return; }
+    const int other = keys[p->player ? 0 : 1][START];
+    send_second(p, 0); send_state(p, 1u << START);
+    nap(60); key(other, 1); nap(120); key(other, 0); nap(60); send_state(p, 0);
+}
+/* Quit: Select + button 4, then, for RetroArch and older programs, Start + button 4 - unless the game is over by then. */
+static void quit_keys(struct pad *p)
+{
+    send_second(p, 0);
+    if (!(p->sent & 1u << SELECT) || p->sent & 1u << B4) { send_state(p, 1u << SELECT); nap(60); }
+    send_state(p, 1u << SELECT | 1u << B4); nap(120);
+    if (want) shortcut(p, KEY_1, KEY_D); else send_state(p, 0);
+}
 static unsigned mapped_of(const struct pad *p, int player) { unsigned s = 0; for (int i = 0; i < p->maps; i++) if (p->on >> i & 1 && p->map[i].player == player) s |= 1u << p->map[i].what; return s; }
 static unsigned state_of(const struct pad *p) { return (p->stick | p->hat | p->dpad | p->buttons | mapped_of(p, 0)) & ~(1u << MENU); }
 static unsigned second_of(const struct pad *p) { return mapped_of(p, 1) & ~(1u << MENU); }
@@ -113,9 +129,9 @@ static int button_of(const struct pad *p, int code)      /* an enum value, or -1
     if (n == 9 || (n == 7 && p->count < 10)) return START;
     return -1;
 }
-static int both_held(const struct pad *p)      /* Back + Start, of one player */
+static int both_held(const struct pad *p, int a, int b)      /* two buttons of one player */
 {
-    const unsigned both = 1u << START | 1u << SELECT;
+    const unsigned both = 1u << a | 1u << b;
     return (pressed(p) & both) == both || (second_of(p) & both) == both;
 }
 static double now_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
@@ -129,12 +145,12 @@ static void event(struct pad *p, const struct input_event *e)
         mine = 1;
         const int down = m->type == EV_KEY ? e->value != 0 : m->sign < 0 ? e->value < m->lo : e->value > m->hi, was = p->on >> i & 1;
         p->on = down ? p->on | 1ull << i : p->on & ~(1ull << i);
-        if (m->what == MENU && down && !was && active && p->player >= 0) { shortcut(p, KEY_1, KEY_2); p->dead = 1; return; }
+        if (m->what == MENU && down && !was && active && p->player >= 0) { menu_keys(p); p->dead = 1; return; }
     }
     if (mine) {}
     else if (e->type == EV_KEY) {
         if (p->maps && e->code != BTN_MODE && !(e->code >= BTN_DPAD_UP && e->code <= BTN_DPAD_RIGHT)) return;      /* a button the file does not name does nothing */
-        if (e->code == BTN_MODE && active && p->player >= 0) { if (e->value == 1) { shortcut(p, KEY_1, KEY_2); p->dead = pressed(p) != 0; } return; }
+        if (e->code == BTN_MODE && active && p->player >= 0) { if (e->value == 1) { menu_keys(p); p->dead = pressed(p) != 0; } return; }
         int b = button_of(p, e->code);
         if (b < 0 || e->value == 2) return;
         unsigned *w = b <= RIGHT ? &p->dpad : &p->buttons;
@@ -148,8 +164,9 @@ static void event(struct pad *p, const struct input_event *e)
         default: return;
         }
     } else return;
-    if (active && p->player >= 0 && !p->dead && both_held(p)) { p->dead = 1; p->since = now_s(); shortcut(p, KEY_1, KEY_D); return; }
-    if (!both_held(p)) p->since = 0;
+    if (active && p->player >= 0 && !p->dead && both_held(p, SELECT, B4)) { p->dead = 1; p->since = now_s(); quit_keys(p); return; }
+    if (active && p->player >= 0 && !p->dead && both_held(p, SELECT, START)) { p->dead = 1; menu_keys(p); return; }
+    if (!both_held(p, SELECT, B4)) p->since = 0;
     if (p->dead) { if (pressed(p) || second_of(p)) return; p->dead = 0; }
     if (!active) { if (state_of(p)) last = p - pads; }      /* in ES: the pad that is being used */
     else { if (e->type == EV_KEY || state_of(p) != p->sent) send_state(p, state_of(p)); send_second(p, second_of(p)); }
@@ -320,10 +337,10 @@ static void open_pad(int node)
     read_maps(p, name);
     if (active) take(p);
 }
-/* MAME's keys, which I-PAC and GP2040-CE boards send. Esc = Start + Select = quit */
+/* MAME's keys, which I-PAC and GP2040-CE boards send. Esc = Select + button 4 = quit */
 static const struct { short code, player, button; } arcade[] = {
     { KEY_UP, 0, UP }, { KEY_DOWN, 0, DOWN }, { KEY_LEFT, 0, LEFT }, { KEY_RIGHT, 0, RIGHT }, { KEY_LEFTCTRL, 0, B1 }, { KEY_LEFTALT, 0, B2 }, { KEY_SPACE, 0, B3 },
-    { KEY_LEFTSHIFT, 0, B4 }, { KEY_Z, 0, B5 }, { KEY_X, 0, B6 }, { KEY_1, 0, START }, { KEY_ENTER, 0, START }, { KEY_5, 0, SELECT }, { KEY_ESC, 0, START }, { KEY_ESC, 0, SELECT }, { KEY_TAB, 0, MENU },
+    { KEY_LEFTSHIFT, 0, B4 }, { KEY_Z, 0, B5 }, { KEY_X, 0, B6 }, { KEY_1, 0, START }, { KEY_ENTER, 0, START }, { KEY_5, 0, SELECT }, { KEY_ESC, 0, SELECT }, { KEY_ESC, 0, B4 }, { KEY_TAB, 0, MENU },
     { KEY_R, 1, UP }, { KEY_F, 1, DOWN }, { KEY_D, 1, LEFT }, { KEY_G, 1, RIGHT }, { KEY_A, 1, B1 }, { KEY_S, 1, B2 }, { KEY_Q, 1, B3 },
     { KEY_W, 1, B4 }, { KEY_I, 1, B5 }, { KEY_K, 1, B6 }, { KEY_2, 1, START }, { KEY_6, 1, SELECT } };
 static void open_keyboards(void)
@@ -431,7 +448,7 @@ static int end_game(int sig)
         snprintf(path, sizeof path, "/proc/%d/exe", pid[i]); const ssize_t r = readlink(path, b, sizeof b - 1); if (r <= 0) continue;
         b[r] = 0; const char *s = strrchr(b, '/'); s = s ? s + 1 : b;
         if (!strncmp(s, "busybox", 7) || !strcmp(s, "sh") || !strcmp(s, "bash") || !strcmp(s, "dash")) continue;
-        if (!kill(pid[i], sig)) { sent++; fprintf(stderr, "padkeys: Back + Start held: %s %s (%d)\n", sig == SIGTERM ? "asked to end:" : "stopped:", s, pid[i]); }
+        if (!kill(pid[i], sig)) { sent++; fprintf(stderr, "padkeys: Back + button 4 held: %s %s (%d)\n", sig == SIGTERM ? "asked to end:" : "stopped:", s, pid[i]); }
     }
     return sent;
 }

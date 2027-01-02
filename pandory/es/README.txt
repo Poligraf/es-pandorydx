@@ -48,13 +48,16 @@ CONTENTS
        PICTURE SHAPE          AUTO, KEEP or STRETCH (section 4)
        PICTURE EFFECT         OFF, SMOOTH or SCANLINES (section 4)
        CONTINUE LAST GAME     on = the game goes on where you quit it (section 4)
+       FREE PLAY              arcade games in RetroArch, MAME 2010 and Geolith. on = Start also puts in the coin.
+                              off = a coin button (Select) is needed, for cabinets that have one
        ADD TO FAVORITES       or REMOVE; goes back to the list without starting the game
        START AT BOOT          on = this game starts when you switch the console on (see below)
        EMULATOR               AUTO, or one of the emulators installed for this system
                               (only when there are two or more: FCEUX, NESTOPIA, RETROARCH ...)
        CORE                   AUTO or one of the RetroArch cores (only when there are two or more)
        USE FOR                THIS GAME, WHOLE SYSTEM (every game of this list), or WHOLE EMULATOR (every
-                              game this emulator plays; only for the three picture settings)
+                              game this emulator plays; only for the three picture settings
+                              and FREE PLAY)
   c. START plays the game with these settings. CANCEL or button 2 (B) goes back.
   A name behind a line, as in PICTURE SHAPE (RETROARCH), means: only that emulator can do it.
 
@@ -148,9 +151,11 @@ Controls in the menu
 USB pads in games (no joystick and buttons needed on the cabinet)
   Choose the game WITH the pad: it is player 1, a second pad player 2. It presses the cabinet's buttons, so it works in every
   game and port:  cross or left stick = joystick,  A B X Y LB RB = buttons 1 to 6,  Start = Start,  Back = Select.
-  QUIT THE GAME: Back + Start together (the same as holding Start and pressing button 4). If the game does not end, keep both
-  held for a second: that ends every game, except in the ports of pads.txt.
-  MENU of RetroArch and MAME: the middle button (Xbox, Home), the same as Start 1 + Start 2. Ports with other keys for these do not react.
+  MENU: the middle button (Xbox, Home), or Back + Start together: RetroArch, MAME, the other emulators and many ports.
+  QUIT THE GAME: hold Back and press button 4 (Y). If the game does not end, keep both held for a second: that ends every game,
+  except in the ports of pads.txt.
+  The cabinet's own buttons do the same in the emulators outside RetroArch: Select + Start = menu, Select + button 4 = quit. In RetroArch
+  they stay Start 1 + Start 2 = menu and hold Start + button 4 = quit, because Select is the coin there.
   Choose the game with the cabinet's buttons and the pads stay pads (players 3 and 4 in the games that have them).
   Xbox 360, Xbox One, Xbox Series and other XInput pads (8BitDo ...) on a USB cable. Not: Bluetooth, the wireless adapter of
   Xbox One and Series. pads.txt (next to this file) lists ports that read a pad themselves and get it untouched.

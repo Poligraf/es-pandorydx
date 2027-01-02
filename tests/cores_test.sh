@@ -2,7 +2,7 @@
 # cores_test.sh WORKDIR [LAUNCH_SH]: which core launch.sh starts, and when it stops trying. Runs the real scripts with the console's own
 # shell and tools (its root folder, read only, in bwrap; ARM programs through qemu/binfmt). RetroArch is a stand-in that prints and ends the
 # way the real one does. LAUNCH_SH = another launch.sh, e.g. an older one, which must FAIL here.
-ROOT=${BOXROOT:-/opt/pandorydx/ports/cfw/firmware/dx-1.4-jamma-k6392-20210720/root}; HERE=$(cd "$(dirname "$0")/.." && pwd); W=$1; L=${2:-$HERE/pandory/es/launch.sh}
+ROOT=${BOXROOT:-/opt/pandorydx/ports/cfw/firmware/dx-1.4-jamma-k6392-20210720/root}; HERE=$(cd "$(dirname "$0")/.." && pwd); mkdir -p "$1" || exit 1; W=$(cd "$1" && pwd); L=${2:-$HERE/pandory/es/launch.sh}
 WRAP=${ZZZ:-/opt/pandorydx/ports/retroarch/repo/redirect.sh}
 card() {   # $1 = name, $2 = own|stock
     D=$W/$1; mkdir -p $D/{pandory/es/defaults,roms_pandory/scripts,roms_md,roms,tmp,cores}
@@ -59,4 +59,4 @@ own_choice() { card $FUNCNAME own; for C in mame2003 fbalpha2012 fbneo; do how $
 stock_nochoice() { card $FUNCNAME stock; for C in fbneo mame2003 fbalpha2012; do how $FUNCNAME $C "1 0 shown"; done; echo "1942.zip core = fbneo" > $W/$FUNCNAME/pandory/es/choices.txt; run $FUNCNAME roms/1942.zip arcade; want $FUNCNAME fbalpha2012; }
 own_menu() { card $FUNCNAME own; run $FUNCNAME roms/1942.zip arcade --options | grep cores | cut -d' ' -f2- | tr ' ' '\n' > $W/$FUNCNAME/started; want $FUNCNAME "fbalpha2012 fbneo mame2003"; }
 T="stock_quitcrash stock_longcrash stock_quickquit stock_startcrash stock_learns stock_onlyreal stock_arcade stock_nochoice own_quitcrash own_quickquit own_learns own_arcade own_choice own_menu"
-for F in $T; do $F > $W/$F.res 2>&1 < /dev/null & done; wait; for F in $T; do cat $W/$F.res; done; ! grep -q FAIL $W/*.res
+for F in $T; do $F > $W/$F.res 2>&1 < /dev/null & done; wait; for F in $T; do cat $W/$F.res; done; for F in $T; do grep -q "^ok" $W/$F.res || { echo "FAIL  $F: no result"; exit 1; }; done; ! grep -q FAIL $W/*.res

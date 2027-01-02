@@ -173,6 +173,8 @@ shapevar() {
     fi
     case "$SV" in *[!A-Z0-9_]*) ;; *_SCALE) echo "$SV" ;; esac      # never another variable, e.g. PATH
 }
+# A launcher whose emulator can wait for a real coin says so with a line "#ES-FREEPLAY: NAME": NAME=0 is then set for FREE PLAY: OFF
+coinvar() { CV="$(sed -n 's/^#ES-FREEPLAY: *\([A-Z][A-Z0-9_]*\).*/\1/p' "$1" 2>/dev/null | head -n 1)"; case "$CV" in *_FREEPLAY) echo "$CV" ;; esac; }
 if [ -n "$OPTIONS" ]; then
     # line 1: "engines a b retroarch"; line 2 (only when a RetroArch rule lists two or more cores): "cores a b c"
     RA=""
@@ -183,10 +185,11 @@ if [ -n "$OPTIONS" ]; then
     ENG="$EMUS"; case "$RA" in retroarch\ *) ENG="${ENG:+$ENG }retroarch" ;; esac
     echo "engines $ENG"
     case "$RA" in retroarch\ *) RC="${RA#retroarch }"; RC="$(autocores $RC 2>/dev/null)"; set -- $RC; [ $# -ge 2 ] && echo "cores $RC" ;; esac
-    # line 3: the picture settings and which of the emulators can do them. The console's own RetroArch cannot: its settings are written anew at each start.
+    # line 3: the picture settings, free play (arcade games) and which of the emulators can do them. The console's own RetroArch cannot: its settings are written anew at each start.
     CAN=""
-    [ "$WHICHRA" = own ] && case "$RA" in retroarch\ *) CAN="shape:retroarch effect:retroarch continue:retroarch" ;; esac
-    case " $EMUS " in *" mame "*) CAN="$CAN shape:mame" ;; esac
+    [ "$WHICHRA" = own ] && case "$RA" in retroarch\ *) CAN="shape:retroarch effect:retroarch continue:retroarch"; case "$RC" in fba*|fbneo*|mame*) CAN="$CAN freeplay:retroarch" ;; esac ;; esac
+    case " $EMUS " in *" mame "*) CAN="$CAN shape:mame freeplay:mame" ;; esac
+    for E in $EMUS; do [ -n "$(coinvar "$SCRIPTS/$E.sh")" ] && CAN="$CAN freeplay:$E"; done
     for E in $EMUS; do [ "$E" != mame ] && [ -n "$(shapevar "$SCRIPTS/$E.sh")" ] && CAN="$CAN shape:$E"; done
     case "$ROM" in *.sh) [ -n "$(shapevar "$ROM")" ] && CAN="$CAN shape:${ROMNAME%.sh}" ;; esac
     [ -n "$CAN" ] && echo "can $CAN"
@@ -219,9 +222,9 @@ corepref() {
 }
 
 # Picture shape, picture effect and "continue where you left off" (GAME OPTIONS): lines "<system, folder or file name> shape = keep|stretch",
-# "... effect = smooth|scanlines", "... continue = on" in choose.txt and choices.txt. The file name wins, then choices.txt; "auto" = nothing set.
+# "... effect = smooth|scanlines", "... continue = on", "... freeplay = off" in choose.txt and choices.txt. The file name wins, then choices.txt; "auto" = nothing set.
 # "emulator <name> shape = ..." counts for every game this emulator runs (retroarch, mame, geolith ...), unless the game or its system says something.
-# One awk for all three: this runs before every game. Prints three words, "-" = nothing set.
+# One awk for all four: this runs before every game. Prints four words, "-" = nothing set.
 gameprefs() {
     for F in "$ES_DIR/choose.txt" "$ES_DIR/choices.txt"; do echo "#=file"; [ -f "$F" ] && tr '\t\r' '  ' < "$F"; echo; done |
     PE="emulator $1" PG="$ROMNAME" PL="$ESSYS" PF=" $SYSN $FOLDER ${FOLDER#roms_} ${FOLDER##*/} " awk '
@@ -230,12 +233,12 @@ gameprefs() {
         /^ *#/ { next }
         { i = index($0, "="); if (!i) next
           k = t(substr($0, 1, i - 1)); v = t(substr($0, i + 1))
-          if (k ~ / shape$/) o = "shape"; else if (k ~ / effect$/) o = "effect"; else if (k ~ / continue$/) o = "continue"; else next
+          if (k ~ / shape$/) o = "shape"; else if (k ~ / effect$/) o = "effect"; else if (k ~ / continue$/) o = "continue"; else if (k ~ / freeplay$/) o = "freeplay"; else next
           k = t(substr(k, 1, length(k) - length(o)))
           if (k == ENVIRON["PG"]) r = 100; else if (index(ENVIRON["PF"], " " k " ")) r = file * 10 + 2; else if (k == ENVIRON["PL"]) r = file * 10 + 1; else if (k == ENVIRON["PE"]) r = file; else next
           if (r >= rank[o] + 0) { rank[o] = r; val[o] = v } }
         function p(o) { if (val[o] ~ /^[a-z]+$/ && val[o] != "auto") return val[o]; return "-" }
-        END { print p("shape"), p("effect"), p("continue") }'
+        END { print p("shape"), p("effect"), p("continue"), p("freeplay") }'
 }
 
 # Which emulator: "standalone <script> [args] || <fallback rule>" uses the standalone one when installed, else the fallback; a
@@ -297,23 +300,30 @@ case "$ARC" in 1)
     done ;;
 esac
 case "$TATE" in cw|ccw) ;; *) TATE="" ;; esac
-ES_SHAPE=""; ES_EFFECT=""; ES_CONTINUE=""
+ES_SHAPE=""; ES_EFFECT=""; ES_CONTINUE=""; ES_FREEPLAY=""
 case "$KIND" in retroarch) EMUNAME=retroarch ;; *) EMUNAME="${SASCRIPT%.sh}" ;; esac
-read -r ES_SHAPE ES_EFFECT ES_CONTINUE <<EOF
+read -r ES_SHAPE ES_EFFECT ES_CONTINUE ES_FREEPLAY <<EOF
 $(gameprefs "${EMUNAME:--}")
 EOF
 case "$ES_SHAPE" in keep|stretch) ;; *) ES_SHAPE="" ;; esac
 case "$ES_EFFECT" in smooth|scanlines) ;; *) ES_EFFECT="" ;; esac
 case "$ES_CONTINUE" in on) ;; *) ES_CONTINUE="" ;; esac
-export ES_SHAPE ES_EFFECT ES_CONTINUE   # for ra.sh
+case "$ES_FREEPLAY" in off) say "free play: off, a coin is needed" ;; *) ES_FREEPLAY="" ;; esac
+export ES_SHAPE ES_EFFECT ES_CONTINUE ES_FREEPLAY   # for ra.sh
 [ -z "$ES_SHAPE$ES_EFFECT$ES_CONTINUE" ] || say "picture: shape ${ES_SHAPE:-auto}, effect ${ES_EFFECT:-off}, continue ${ES_CONTINUE:-off}"
 case "$KIND" in
 cmd)
     NAME="${ROMNAME%.*}"
     CMD="$(printf '%s' "$REST" | sed 's#%ROM%#"$ROM"#g; s#%NAME%#"$NAME"#g')"    # quoted, so names with spaces work
-    # standalone MAME turns the picture itself; its joystick ports are renamed so the stick turns with it
+    # standalone MAME turns the picture itself; its joystick ports are renamed so the stick turns with it. FREE PLAY: OFF: Start is no coin any more.
+    CTL="$CARD/pandory/mame/ctrlr/pandory.cfg"
+    if [ -n "$ES_FREEPLAY" ] && [ "$SASCRIPT" = mame.sh ]; then
+        if [ -f "$CTL" ] && mkdir -p "$WORK/ctrlr" && sed -e 's/KEYCODE_I OR KEYCODE_1\(.\{0,1\}\)$/KEYCODE_I OR KEYCODE_5\1/' -e 's/KEYCODE_9 OR KEYCODE_2\(.\{0,1\}\)$/KEYCODE_9 OR KEYCODE_6\1/' "$CTL" > "$WORK/ctrlr/coin.cfg"; then
+            CTL="$WORK/ctrlr/coin.cfg"; [ -n "$TATE" ] || CMD="$CMD -ctrlrpath \"$WORK/ctrlr\" -ctrlr coin"
+        else say "free play: $CTL not found: Start is still a coin"
+        fi
+    fi
     if [ -n "$TATE" ] && [ "$SASCRIPT" = mame.sh ]; then
-        CTL="$CARD/pandory/mame/ctrlr/pandory.cfg"
         if [ "$TATE" = cw ]; then ARG=-ror; SW='s/_UP"/_@L"/;s/_LEFT"/_@D"/;s/_DOWN"/_@R"/;s/_RIGHT"/_@U"/'
         else ARG=-rol; SW='s/_UP"/_@R"/;s/_RIGHT"/_@D"/;s/_DOWN"/_@L"/;s/_LEFT"/_@U"/'; fi
         if [ -f "$CTL" ] && mkdir -p "$WORK/ctrlr" && sed -e "/type=\"P[1-4]_JOYSTICK[A-Z]*_/{$SW;s/@L/LEFT/;s/@D/DOWN/;s/@R/RIGHT/;s/@U/UP/;}" "$CTL" > "$WORK/ctrlr/tate.cfg"; then
@@ -336,6 +346,7 @@ cmd)
         elif [ -n "$ES_SHAPE$ES_EFFECT$ES_CONTINUE" ]; then say "picture settings: not possible with this emulator"
         fi
     fi
+    case "$SASCRIPT" in ?*) CV="$(coinvar "$SCRIPTS/$SASCRIPT")"; if [ -n "$CV" ]; then unset "$CV"; [ -z "$ES_FREEPLAY" ] || export "$CV=0"; fi ;; esac
     say "cmd: $CMD"
     # clean start for every standalone port, as after a fresh boot: no leftover emulator from an earlier game
     # (a hung or muted one keeps the sound card busy), then the stock sound setup (internal card, path HP)

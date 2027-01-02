@@ -28,4 +28,5 @@ v83: then pandory-es-v83.patch (SET UP THE CONTROLLER for unknown USB pads, padk
 v84: then pandory-es-v84.patch (scraper: pictures, videos or both; keeps favorites and play counts).
 v85: then pandory-es-v85.patch (a USB pad that vanishes while it is opened). unplug/: the screen after shut down, by ArcadeLaoban, started by es.sh.
      v86: then pandory-es-v86.patch (keyboard encoders, SAVE AS PLAYER 2).
+     v87: then pandory-es-v87.patch (FREE PLAY in GAME OPTIONS).
      Build of unplug: arm-linux-gnueabihf-gcc -std=gnu11 -O2 -static -s -o unplug unplug.c

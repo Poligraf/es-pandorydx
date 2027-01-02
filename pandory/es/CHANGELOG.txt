@@ -1,5 +1,11 @@
 Pandory ES - change log and older notes (the current guide is README.txt)
 =====================================================================
+v87
+  - USB pads, and the cabinet's own buttons in the emulators outside RetroArch (Nestopia, Genesis Plus GX, Snes9x, Geolith, MAME, VICE, OpenBOR, in their
+    versions of 2027-01-02): Select + Start = menu, Select + button 4 = quit. On a pad the Xbox button is the menu too. Back + Start no longer quits.
+    The cabinet's buttons in RetroArch are as before: Start 1 + Start 2 = menu, hold Start + button 4 = quit.
+  - GAME OPTIONS: FREE PLAY on or off for arcade games in RetroArch, MAME 2010 and Geolith, for one game, a whole system or a whole emulator.
+    On, as before, unless it is switched off. Off: Start puts in no coin, the coin button (Select) does.
 v86
   - USB pads: Back + Start now ends every game and emulator. Most end with it at once, as before; for the others keep both held for a second.
     A game that has not ended 3 seconds later is stopped. Nestopia, Genesis Plus GX and Snes9x in their versions of 2027-01-02 also end with the

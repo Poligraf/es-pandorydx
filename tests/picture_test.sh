@@ -2,7 +2,7 @@
 # picture_test.sh WORKDIR [ES_DIR [CASE ...]]: PICTURE SHAPE, PICTURE EFFECT, CONTINUE LAST GAME and the built-in games. Runs the real launch.sh, ra.sh and
 # RetroArch wrapper with the console's own shell and tools (as cores_test.sh). RetroArch is a stand-in that keeps its arguments and settings and
 # saves / loads "states" the way the real one does. ES_DIR = another pandory/es, e.g. an older one or one broken on purpose, which must FAIL here.
-ROOT=${BOXROOT:-/opt/pandorydx/ports/cfw/firmware/dx-1.4-jamma-k6392-20210720/root}; HERE=$(cd "$(dirname "$0")/.." && pwd); W=$1; E=${2:-$HERE/pandory/es}
+ROOT=${BOXROOT:-/opt/pandorydx/ports/cfw/firmware/dx-1.4-jamma-k6392-20210720/root}; HERE=$(cd "$(dirname "$0")/.." && pwd); mkdir -p "$1" || exit 1; W=$(cd "$1" && pwd); E=${2:-$HERE/pandory/es}
 WRAP=${ZZZ:-/opt/pandorydx/ports/retroarch/repo/redirect.sh}
 card() {
     D=$W/$1; mkdir -p $D/{pandory/es/games/retroarch,roms_pandory/scripts,roms_pandory/gamegear,roms/mame2010,roms_md,roms,tmp,x}
@@ -121,13 +121,39 @@ portlist() {   # ports that were installed before ES knew this: named in shapes.
     G="$(tr '\n' ',' < $W/$F/port.args)"; [ "$G" = "sdlpop:stretch:none,ISSD:none:stretch,other:none:none,sdlpop:none:none,ISSD:none:fit," ] && ok "$F: $G" || bad "$F: $G"
     A="$(run $F roms_pandory/scripts/ISSD.sh ports --options | grep '^can' | tr -s ' ')"; [ "$A" = "can shape:ISSD" ] && ok "$F: the menu offers it: $A" || bad "$F: menu: $A"
 }
+free() {   # FREE PLAY in RetroArch: Start as coin and the game's own option
+    F=$FUNCNAME; card $F; R=$W/$F/pandory/retroarch; : > $R/redirect.log; printf 'fbalpha2012_dipswitch_old_Free_play = "Off"\nfbalpha2012_dipswitch_old_Lives = "3"\n' > $R/pandory-options.cfg; echo fbalpha2012_dipswitch_old_Free_play > $R/freeplay.done; echo z > $W/$F/roms/old.zip
+    sed -i 's/^#!.*/&\necho "$PANDORY_AUTOCREDIT" >> \/media\/usb0\/credit/' $R/retroarch
+    opt() { V="$(sed -n "s/^fbalpha2012_dipswitch_$1_Free_play = //p" $R/pandory-options.cfg)"; C="$(tail -n 1 $W/$F/credit)"; [ "$V" = "\"$2\"" ] && [ "$C" = $3 ] && ok "$F: $4: option $V, Start is a coin: $C" || bad "$F: $4: option $V (expected $2), Start is a coin: $C (expected $3)"; }
+    A='arcade core = fbalpha2012\n'; g() { set_ $F "$A$1"; run $F roms/$2.zip arcade; }
+    g '' 1942; opt 1942 On 1 "nothing set: free play"; g '1942.zip freeplay = off\n' 1942; opt 1942 Off 0 "OFF for the game"; g '1942.zip freeplay = off\n' 1942; opt 1942 Off 0 "OFF a second time"
+    g '' 1942; opt 1942 On 1 "ON again"; [ -s $R/freeplay.off ] && bad "$F: freeplay.off not empty" || ok "$F: nothing is left noted"
+    g '' old; opt old Off 1 "the player's own choice stays"; g 'arcade freeplay = off\n' old; g '' old; opt old Off 1 "... also after OFF and ON"
+    g 'arcade freeplay = off\n1942.zip freeplay = auto\n' 1942; opt 1942 On 1 "ON for one game of an OFF system"; g 'emulator retroarch freeplay = off\n' 1942; opt 1942 Off 0 "OFF for the whole emulator"; g 'emulator mame freeplay = off\n' 1942; opt 1942 On 1 "another emulator's OFF"
+    grep -q 'Lives = "3"' $R/pandory-options.cfg && ok "$F: other options are not touched" || bad "$F: other options"
+    set_ $F 'emulator retroarch freeplay = off\n'; run $F roms_md/sonic.md md; [ "$(tail -n 1 $W/$F/credit)" = 0 ] && ok "$F: a console game as before" || bad "$F: console"
+    rm $R/freeplay.done; printf '' > $R/pandory-options.cfg; echo > $R/pandory-options.cfg; g 'arcade freeplay = off\n' 1942; opt 1942 Off 0 "OFF at the very first start"; g '' 1942; opt 1942 On 1 "and ON later"
+}
+free2() {   # MAME 2010 and a launcher that says #ES-FREEPLAY (Geolith)
+    F=$FUNCNAME; card $F; mkdir -p $W/$F/pandory/mame/ctrlr $W/$F/roms_pandory/neogeo_neo $W/$F/pandory/es/home/.emulationstation; cp ${MAMECFG:-/opt/pandorydx/ports/mame0139/src/pandory/package/pandory.cfg} $W/$F/pandory/mame/ctrlr/pandory.cfg; echo n > $W/$F/roms_pandory/neogeo_neo/g.neo
+    printf '#!/bin/sh\necho "$*" >> /media/usb0/mame.args\ncp /tmp/es_launch/ctrlr/* /media/usb0/x/ 2>/dev/null\n' > $W/$F/roms_pandory/scripts/mame.sh
+    printf '#!/bin/sh\n#ES-EMULATOR: geolith\n#ES-FREEPLAY: GEOLITH_FREEPLAY\necho "${GEOLITH_FREEPLAY-none}" >> /media/usb0/geo.args\n' > $W/$F/roms_pandory/scripts/geolith.sh
+    m() { set_ $F "$1"; rm -f $W/$F/x/*.cfg; run $F roms/mame2010/dkong.zip mame2010; }; coin() { python3 -c "import re,sys;print(' '.join(sum((re.search('\"%s\">.*?standard\">(.*?)<'%p,open(sys.argv[1]).read(),re.S).group(1).split() for p in sys.argv[2:]),[])))" "$@" 2>&1 | tail -n 1; }
+    m ''; [ "$(tail -n 1 $W/$F/mame.args)" = dkong ] && ok "$F: MAME ON: nothing added" || bad "$F: MAME ON: $(tail -n 1 $W/$F/mame.args)"
+    m 'dkong.zip freeplay = off\n'; G="$(tail -n 1 $W/$F/mame.args)"; C="$(coin $W/$F/x/coin.cfg COIN1 COIN2 START1 START2)"; [ "$G" = "dkong -ctrlrpath /tmp/es_launch/ctrlr -ctrlr coin" ] && [ "$C" = "KEYCODE_I OR KEYCODE_5 KEYCODE_9 OR KEYCODE_6 KEYCODE_1 KEYCODE_2" ] && ok "$F: MAME OFF: $G, $C" || bad "$F: MAME OFF: $G, $C"
+    [ "$(diff $W/$F/pandory/mame/ctrlr/pandory.cfg $W/$F/x/coin.cfg | grep -c '^>')" = 2 ] && ok "$F: only the two coin lines differ" || bad "$F: more than the coins differs"
+    echo '<string name="Tate.mame2010.dkong.zip" value="cw" />' > $W/$F/pandory/es/home/.emulationstation/es_settings.cfg; m 'emulator mame freeplay = off\n'; G="$(tail -n 1 $W/$F/mame.args)"; C="$(coin $W/$F/x/tate.cfg COIN1 P1_JOYSTICK_UP)"; case "$G" in "dkong -ror -ctrlrpath /tmp/es_launch/ctrlr -ctrlr tate") [ "${C% KEYCODE*}" = "KEYCODE_I OR KEYCODE_5" ] && ok "$F: MAME OFF + TATE: $G, $C" || bad "$F: TATE: $C" ;; *) bad "$F: TATE: $G" ;; esac
+    for X in '' 'g.neo freeplay = off\n' 'emulator geolith freeplay = off\n' 'emulator geolith freeplay = off\ng.neo freeplay = auto\n'; do set_ $F "geolith = geolith\\n$X"; GEOLITH_FREEPLAY=left run $F roms_pandory/neogeo_neo/g.neo geolith; done; G="$(tr '\n' ',' < $W/$F/geo.args)"; [ "$G" = none,0,0,none, ] && ok "$F: Geolith: $G" || bad "$F: Geolith: $G"
+    A="$(run $F roms_pandory/neogeo_neo/g.neo geolith --options | grep '^can')"; case "$A" in *freeplay:geolith*) ok "$F: the menu offers it: $A" ;; *) bad "$F: menu: $A" ;; esac
+    A="$(run $F roms/1942.zip arcade --options | grep '^can')"; case "$A" in *freeplay:retroarch*) ok "$F: the menu offers it: $A" ;; *) bad "$F: menu: $A" ;; esac
+}
 menu() {
     F=$FUNCNAME; card $F; A="$(run $F roms_md/sonic.md md --options | grep '^can')"; [ "$A" = "can shape:retroarch effect:retroarch continue:retroarch" ] && ok "$F: Mega Drive: $A" || bad "$F: Mega Drive: $A"
-    A="$(run $F roms/mame2010/dkong.zip mame2010 --options | grep '^can' | tr -s ' ')"; [ "$A" = "can shape:mame" ] && ok "$F: MAME 2010: $A" || bad "$F: MAME 2010: $A"
+    A="$(run $F roms/mame2010/dkong.zip mame2010 --options | grep '^can' | tr -s ' ')"; [ "$A" = "can shape:mame freeplay:mame" ] && ok "$F: MAME 2010: $A" || bad "$F: MAME 2010: $A"
     A="$(run $F pandory/es/games/retroarch/2048.core ports --options)"; [ "$A" = "engines " ] && ok "$F: 2048 has none" || bad "$F: 2048: $A"
     rm $W/$F/pandory/retroarch/retroarch; A="$(run $F roms_md/sonic.md md --options | grep '^can')"; [ -z "$A" ] && ok "$F: stock RetroArch has none" || bad "$F: stock: $A"
 }
-if [ $# -gt 2 ]; then shift 2; else shift $#; fi; T="${*:-shape shape2 shape3 effect tate continue_ continue2 continue3 continue4 badstate userstate builtin_ mame ports_ emulator_ portlist menu}"
+if [ $# -gt 2 ]; then shift 2; else shift $#; fi; T="${*:-shape shape2 shape3 effect tate continue_ continue2 continue3 continue4 badstate userstate builtin_ mame ports_ emulator_ portlist free free2 menu}"
 # four at a time: every case runs some hundred ARM programs through qemu
 N=0; for F in $T; do $F > $W/$F.res 2>&1 < /dev/null & N=$((N + 1)); [ $((N % ${JOBS:-4})) = 0 ] && wait; done; wait
-for F in $T; do cat $W/$F.res; grep -q '^ok' $W/$F.res || echo "FAIL  $F: no result at all" | tee -a $W/$F.res; done; ! grep -q FAIL $W/*.res
+for F in $T; do cat $W/$F.res; grep -q '^ok' $W/$F.res || echo "FAIL  $F: no result at all" | tee -a $W/$F.res; done; for F in $T; do grep -q "^ok" $W/$F.res || { echo "FAIL  $F: no result"; exit 1; }; done; ! grep -q FAIL $W/*.res

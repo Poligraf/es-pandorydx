@@ -3,7 +3,7 @@
 #   ra.sh <off|cw|ccw> <card> <rom> <work folder> <core> [core ...]
 # The game goes through the RetroArch package's own wrapper (free play, saves, core options); ES adds one config for the run:
 # the BIOS folder of Pandory (roms_pandory/bios), upright vertical games and, for TATE, the turned picture and stick.
-# From launch.sh (GAME OPTIONS): ES_SHAPE = keep|stretch, ES_EFFECT = smooth|scanlines, ES_CONTINUE = on; empty = nothing is changed.
+# From launch.sh (GAME OPTIONS): ES_SHAPE = keep|stretch, ES_EFFECT = smooth|scanlines, ES_CONTINUE = on, ES_FREEPLAY = off; empty = nothing is changed.
 
 # ra.sh remap <cw|ccw> <RetroArch folder> <core> <rom> <new remap folder>: called by the wrapper before a TATE game starts.
 # The stick is turned with a RetroArch button remap, because a remap counts in the game only: the RetroArch menu is not turned
@@ -31,6 +31,20 @@ if [ "$1" = remap ]; then
     done
     exit 0
 fi
+# ra.sh coins <off|on> <RetroArch folder> <core> <rom>: called by the wrapper before every game, after it has switched on a new game's own free play.
+# FREE PLAY: OFF (GAME OPTIONS) switches that option off and notes it in freeplay.off; free play again switches on only what stands there, so a
+# "Free play" the player changed in RetroArch's menu stays.
+if [ "$1" = coins ]; then
+    O="$3/pandory-options.cfg"; N="${5##*/}"; N="${N%.*}"; K="$4_dipswitch_${N}_Free_play"; OFF="$3/freeplay.off"
+    case "$N" in ""|*[!A-Za-z0-9_-]*) exit 0 ;; esac
+    if [ "$2" = off ]; then
+        grep -q "^$K = \"On\"" "$O" 2>/dev/null || exit 0
+        { grep -qx "$K" "$OFF" 2>/dev/null || echo "$K" >> "$OFF"; } && sed -i "s/^$K = .*/$K = \"Off\"/" "$O" && echo "$K set to Off"
+    elif grep -qx "$K" "$OFF" 2>/dev/null; then
+        sed -i "s/^$K = .*/$K = \"On\"/" "$O" && sed -i "/^$K\$/d" "$OFF" && echo "$K set to On again"
+    fi
+    exit 0
+fi
 DIR="$1"; CARD="$2"; ROM="$3"; WORK="$4"; shift 4
 RA="$CARD/pandory/retroarch"; ES_RA_SH="$CARD/pandory/es/ra.sh"
 say() { echo "retroarch: $*"; }
@@ -40,6 +54,11 @@ say "hardware: screens $HW_SCREENS, large picture ${HW_BIG:-no}, select on I and
 # the wrapper zzzredirect.sh installs, written to our work folder; one line added so it also takes our config
 RA_GAME_DIR="$RA" sh "$CARD/roms_pandory/scripts/zzzredirect.sh" wrapper "$WORK/ra_wrapper.sh" > /dev/null
 sed -i '/^say "game=$GAME core=/i [ -n "$RA_TATE_CFG" ] \&\& APPEND="$APPEND|$RA_TATE_CFG"; [ -n "$RA_TATE_TURN" ] \&\& sh "$RA_TATE_SH" remap "$RA_TATE_TURN" "$GAME_DIR" "${USE_BASE:-$RA_TATE_CORE}" "$RA_TATE_ROM" "$RA_TATE_REMAPS"' "$WORK/ra_wrapper.sh"
+# FREE PLAY: OFF: Start does not put in a coin, and the game's own free play option is off
+if grep -q '^export PANDORY_AUTOCREDIT$' "$WORK/ra_wrapper.sh"; then
+    sed -i -e '/^export PANDORY_AUTOCREDIT$/i [ "$ES_FREEPLAY" != off ] || { PANDORY_AUTOCREDIT=0; say "auto credit: off (FREE PLAY in GAME OPTIONS)"; }' \
+           -e '/^say "game=$GAME core=/i FPS="$(sh "$RA_TATE_SH" coins "${ES_FREEPLAY:-on}" "$GAME_DIR" "$USE_BASE" "$GAME")"; [ -z "$FPS" ] || say "free play: $FPS"' "$WORK/ra_wrapper.sh"
+elif [ "$ES_FREEPLAY" = off ]; then say "free play: this zzzredirect.sh cannot switch it off"; fi
 # scanlines are a shader: RetroArch takes it on its command line only
 sed -i 's/^\( *\)-L "\$USE_CORE" "\$GAME"/\1${RA_ES_SHADER:+"--set-shader=$RA_ES_SHADER"} &/' "$WORK/ra_wrapper.sh"
 grep -q 'APPEND|$RA_TATE_CFG' "$WORK/ra_wrapper.sh" || { say "zzzredirect.sh is not a version this script knows: not started"; exit 1; }

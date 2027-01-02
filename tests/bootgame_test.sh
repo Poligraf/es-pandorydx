@@ -1,7 +1,7 @@
 #!/bin/bash
 # bootgame_test.sh WORKDIR [ES_SH]: START AT BOOT. The real es.sh, launch.sh and ra.sh with the console's own shell (as boot_test.sh); ES,
 # RetroArch and the port are stand-ins that write their name into "starts". An older es.sh must FAIL here.
-ROOT=${BOXROOT:-/opt/pandorydx/ports/cfw/firmware/dx-1.4-jamma-k6392-20210720/root}; HERE=$(cd "$(dirname "$0")/.." && pwd); W=$1; L=${2:-$HERE/pandory/es/es.sh}
+ROOT=${BOXROOT:-/opt/pandorydx/ports/cfw/firmware/dx-1.4-jamma-k6392-20210720/root}; HERE=$(cd "$(dirname "$0")/.." && pwd); mkdir -p "$1" || exit 1; W=$(cd "$1" && pwd); L=${2:-$HERE/pandory/es/es.sh}
 WRAP=${ZZZ:-/opt/pandorydx/ports/retroarch/repo/redirect.sh}
 card() {   # $1 = name, $2 = own|stock
     D=$W/$1; mkdir -p $D/{pandory/mpv/libs,roms_pandory/scripts,roms_pandory/bios,roms_md,tmp,x,cores}; cp -r $HERE/pandory/es $D/pandory/; cp "$L" $D/pandory/es/es.sh; : > $D/pandory/mpv/libs/libavcodec.so.58
@@ -40,4 +40,4 @@ empty() { card $FUNCNAME; : > $W/$FUNCNAME/pandory/es/bootgame.txt; run $FUNCNAM
 held() { card $FUNCNAME; boot $FUNCNAME roms_pandory/scripts/testport.sh ports ports; printf '#!/bin/sh\nexit 0\n' > $W/$FUNCNAME/pandory/es/startheld; run $FUNCNAME; want $FUNCNAME "ES "; }
 nohelper() { card $FUNCNAME; boot $FUNCNAME roms_pandory/scripts/testport.sh ports ports; rm $W/$FUNCNAME/pandory/es/startheld; run $FUNCNAME; want $FUNCNAME "port AUDIODEV=internal,ES ports"; }
 T="port port_crlf port_crash own_core own_auto stock_core second setlater nextboot missing empty held nohelper"
-for F in $T; do $F > $W/$F.res 2>&1 & done; wait; for F in $T; do cat $W/$F.res; done; ! grep -q FAIL $W/*.res
+for F in $T; do $F > $W/$F.res 2>&1 & done; wait; for F in $T; do cat $W/$F.res; done; for F in $T; do grep -q "^ok" $W/$F.res || { echo "FAIL  $F: no result"; exit 1; }; done; ! grep -q FAIL $W/*.res
