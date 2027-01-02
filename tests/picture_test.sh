@@ -53,6 +53,11 @@ shape3() {
     echo 'md shape = stretch' >> $W/$F/pandory/es/choose.txt; run $F roms_md/sonic.md md; cfg $F aspect_ratio_index 24 "choose.txt"
     set_ $F 'md shape = keep\n'; run $F roms_md/sonic.md md; cfg $F aspect_ratio_index 22 "choices.txt wins over choose.txt"
 }
+spaces() {   # a file name that starts with a space: what GAME OPTIONS saved for it counts (the menu writes the name as it is)
+    F=$FUNCNAME; card $F; echo x > "$W/$F/roms_md/ sor.md"
+    set_ $F ' sor.md shape = stretch\n sor.md core = picodrive\n'; run $F "roms_md/ sor.md" md; cfg $F aspect_ratio_index 24 "name with a leading space: STRETCH"
+    grep -q '^picodrive ' $W/$F/story && ok "$F: its chosen core" || bad "$F: its chosen core: $(cat $W/$F/story)"
+}
 effect() {
     F=$FUNCNAME; card $F; run $F roms_md/sonic.md md; grep -q set-shader "$(last $F args)" && bad "$F: shader without asking" || ok "$F: OFF has no shader"
     set_ $F 'sonic.md effect = scanlines\n'; run $F roms_md/sonic.md md; cfg $F video_shader_enable true SCANLINES
@@ -153,7 +158,7 @@ menu() {
     A="$(run $F pandory/es/games/retroarch/2048.core ports --options)"; [ "$A" = "engines " ] && ok "$F: 2048 has none" || bad "$F: 2048: $A"
     rm $W/$F/pandory/retroarch/retroarch; A="$(run $F roms_md/sonic.md md --options | grep '^can')"; [ -z "$A" ] && ok "$F: stock RetroArch has none" || bad "$F: stock: $A"
 }
-if [ $# -gt 2 ]; then shift 2; else shift $#; fi; T="${*:-shape shape2 shape3 effect tate continue_ continue2 continue3 continue4 badstate userstate builtin_ mame ports_ emulator_ portlist free free2 menu}"
+if [ $# -gt 2 ]; then shift 2; else shift $#; fi; T="${*:-shape shape2 shape3 spaces effect tate continue_ continue2 continue3 continue4 badstate userstate builtin_ mame ports_ emulator_ portlist free free2 menu}"
 # four at a time: every case runs some hundred ARM programs through qemu
 N=0; for F in $T; do $F > $W/$F.res 2>&1 < /dev/null & N=$((N + 1)); [ $((N % ${JOBS:-4})) = 0 ] && wait; done; wait
 for F in $T; do cat $W/$F.res; grep -q '^ok' $W/$F.res || echo "FAIL  $F: no result at all" | tee -a $W/$F.res; done; for F in $T; do grep -q "^ok" $W/$F.res || { echo "FAIL  $F: no result"; exit 1; }; done; ! grep -q FAIL $W/*.res
